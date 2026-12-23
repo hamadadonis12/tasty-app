@@ -18,75 +18,73 @@ import type { MessageKey } from "@/lib/i18n/translate";
 import { signoutUrl } from "@/lib/signout-proof";
 import { menuFor } from "@/lib/menu";
 
-/** Each page, the permission it needs (audit AP-06), and its area of the menu. */
+/**
+ * Each page, the permission it needs (audit AP-06), and its area of the menu.
+ *
+ * Grouped as the portal redesign (Dec 2026) draws it: what is happening now,
+ * the drivers and deliveries, restaurants, customers, the business, and the
+ * platform. Every page that was in the menu still is; only its place moved.
+ */
 const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey; icon: IconName; needs: string | string[] }[] }[] = [
-  { group: null, items: [{ href: "/", label: "src_layout.overview", icon: "home", needs: "admin.dashboard.view" }] },
   {
     group: "group.operations",
     items: [
-      { href: "/deliveries", label: "src_layout.deliveries", icon: "truck", needs: "admin.delivery.view" },
+      { href: "/", label: "src_layout.overview", icon: "home", needs: "admin.dashboard.view" },
       { href: "/orders", label: "orders.title", icon: "orders", needs: "admin.order.view" },
-      { href: "/dispatch", label: "nav.dispatch", icon: "list", needs: "admin.dispatch.view" },
-      { href: "/delivery-failures", label: "nav.failures", icon: "alert", needs: "admin.delivery.view" },
-      // Live operations map and live support chat (close-out).
-      { href: "/live-map", label: "nav.liveMap", icon: "map", needs: "admin.delivery.view" },
+      // Every refund in one place (portal redesign; was Finance > payments owed back).
+      { href: "/refunds", label: "nav.refunds", icon: "wallet", needs: "admin.finance.manage" },
       { href: "/support/chats", label: "nav.supportChat", icon: "message", needs: "admin.support.manage" },
       { href: "/support", label: "ops.support", icon: "help", needs: "admin.support.manage" },
-    ],
-  },
-  {
-    // Support tools (tracker G-129, G-82, G-127/#51); driver agreement and payout accounts (G-121).
-    group: "group.people",
-    items: [
-      { href: "/customers", label: "nav.customers", icon: "users", needs: "admin.order.view" },
-      { href: "/drivers", label: "src_layout.drivers", icon: "user", needs: "admin.driver.view" },
-      { href: "/drivers/documents", label: "nav.documents", icon: "file", needs: "admin.driver.view" },
-      { href: "/drivers/agreements", label: "nav.driverTerms", icon: "file", needs: "admin.driver.view" },
-      { href: "/drivers/payout-accounts", label: "nav.payoutAccounts", icon: "card", needs: "admin.driver.view" },
-      // Courier companies running their own drivers (docs/fleet/README.md).
-      { href: "/fleets", label: "nav.fleets", icon: "truck", needs: "admin.fleet.manage" },
-      { href: "/accounts", label: "nav.accounts", icon: "shield", needs: "admin.owner.manage" },
-      // Administrators, their roles and cities (tracker B1).
-      { href: "/team", label: "nav.team", icon: "users", needs: "admin.administrator.manage" },
-      // What the platform emailed and whether it went (staging report, finding 1).
-      { href: "/emails", label: "nav.emails", icon: "message", needs: ["admin.owner.manage", "admin.administrator.manage", "admin.audit.view"] },
-    ],
-  },
-  {
-    // Operations features (audits G-115, G-118, G-120, G-121, G-131).
-    group: "group.restaurants",
-    items: [
-      { href: "/restaurants", label: "src_layout.restaurants", icon: "store", needs: "admin.restaurant.manage" },
-      { href: "/applications", label: "nav.applications", icon: "file", needs: "admin.restaurant.manage" },
-      { href: "/catalogue", label: "ops.catalogue", icon: "menu", needs: "admin.catalogue.manage" },
-      // Approval queues for restaurant offers and reported reviews (admin design close-out).
-      { href: "/offers", label: "nav.restaurantOffers", icon: "tag", needs: "admin.promotion.manage" },
-      { href: "/reviews", label: "nav.reportedReviews", icon: "message", needs: "admin.catalogue.manage" },
-      // Restaurant papers, contracts and payout accounts (close-out A5).
-      { href: "/restaurant-kyc", label: "nav.restaurantKyc", icon: "file", needs: "admin.restaurant.status" },
-    ],
-  },
-  {
-    group: "group.money",
-    items: [
-      { href: "/finance", label: "ops.finance", icon: "wallet", needs: "admin.finance.manage" },
-      { href: "/finance/overview", label: "nav.financeOverview", icon: "chart", needs: "admin.finance.manage" },
-      // The customer wallet: money held, transfers, settings (docs/ops/wallet.md).
-      { href: "/wallet", label: "nav.wallet", icon: "wallet", needs: "admin.finance.manage" },
-      { href: "/vouchers", label: "nav.vouchers", icon: "tag", needs: "admin.growth.manage" },
-      { href: "/pricing", label: "nav.pricing", icon: "tag", needs: "admin.pricing.manage" },
-      { href: "/promotions", label: "src_layout.promotions", icon: "extras", needs: "admin.promotion.manage" },
-      // Promoted banners in the customer app (owner request, like HungerStation).
-      { href: "/ads", label: "nav.ads", icon: "trending", needs: "admin.ads.manage" },
       { href: "/disputes", label: "ops.disputes", icon: "scale", needs: "admin.dispute.manage" },
     ],
   },
   {
-    group: "group.growth",
+    // One home for logistics in this console: fleets run their own drivers in the fleet portal.
+    group: "group.logistics",
     items: [
+      { href: "/live-map", label: "nav.liveMap", icon: "map", needs: "admin.delivery.view" },
+      { href: "/dispatch", label: "nav.dispatch", icon: "list", needs: "admin.dispatch.view" },
+      { href: "/deliveries", label: "src_layout.deliveries", icon: "truck", needs: "admin.delivery.view" },
+      { href: "/delivery-failures", label: "nav.failures", icon: "alert", needs: "admin.delivery.view" },
+      { href: "/drivers", label: "src_layout.drivers", icon: "user", needs: "admin.driver.view" },
+      { href: "/drivers/documents", label: "nav.documents", icon: "file", needs: "admin.driver.view" },
+      { href: "/drivers/agreements", label: "nav.driverTerms", icon: "file", needs: "admin.driver.view" },
+      { href: "/drivers/payout-accounts", label: "nav.payoutAccounts", icon: "card", needs: "admin.driver.view" },
+      { href: "/fleets", label: "nav.fleets", icon: "truck", needs: "admin.fleet.manage" },
+    ],
+  },
+  {
+    group: "group.restaurants",
+    items: [
+      { href: "/restaurants", label: "src_layout.restaurants", icon: "store", needs: "admin.restaurant.manage" },
+      { href: "/applications", label: "nav.applications", icon: "file", needs: "admin.restaurant.manage" },
+      { href: "/restaurant-kyc", label: "nav.restaurantKyc", icon: "file", needs: "admin.restaurant.status" },
+      { href: "/catalogue", label: "ops.catalogue", icon: "menu", needs: "admin.catalogue.manage" },
+      { href: "/offers", label: "nav.restaurantOffers", icon: "tag", needs: "admin.promotion.manage" },
+      { href: "/reviews", label: "nav.reportedReviews", icon: "message", needs: "admin.catalogue.manage" },
+      // Till (POS) connections and their webhooks (docs/integrations/pos-api.md).
+      { href: "/integrations", label: "nav.integrations", icon: "plug", needs: "admin.partner.manage" },
+    ],
+  },
+  {
+    group: "group.customers",
+    items: [
+      { href: "/customers", label: "nav.customers", icon: "users", needs: "admin.order.view" },
+      { href: "/wallet", label: "nav.wallet", icon: "wallet", needs: "admin.finance.manage" },
+      { href: "/accounts", label: "nav.accounts", icon: "shield", needs: "admin.owner.manage" },
+    ],
+  },
+  {
+    group: "group.business",
+    items: [
+      { href: "/finance", label: "ops.finance", icon: "wallet", needs: "admin.finance.manage" },
+      { href: "/finance/overview", label: "nav.financeOverview", icon: "chart", needs: "admin.finance.manage" },
       { href: "/analytics", label: "nav.analytics", icon: "chart", needs: "admin.report.view" },
+      { href: "/pricing", label: "nav.pricing", icon: "tag", needs: "admin.pricing.manage" },
+      { href: "/promotions", label: "src_layout.promotions", icon: "extras", needs: "admin.promotion.manage" },
+      { href: "/vouchers", label: "nav.vouchers", icon: "tag", needs: "admin.growth.manage" },
+      { href: "/ads", label: "nav.ads", icon: "trending", needs: "admin.ads.manage" },
       { href: "/growth", label: "ops.growth", icon: "trending", needs: "admin.growth.manage" },
-      // TastyLife Plus and the points rules (docs/ops/tastylife-plus.md).
       { href: "/plus", label: "nav.plus", icon: "extras", needs: "admin.growth.manage" },
       { href: "/points-rules", label: "nav.pointsRules", icon: "tag", needs: "admin.growth.manage" },
       { href: "/messages", label: "nav.messages", icon: "message", needs: "admin.broadcast.send" },
@@ -96,35 +94,30 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
   {
     group: "group.platform",
     items: [
+      { href: "/cities", label: "ops.cities", icon: "map", needs: "admin.city.manage" },
+      { href: "/zones", label: "nav.zones", icon: "map", needs: "admin.city.manage" },
+      { href: "/team", label: "nav.team", icon: "users", needs: "admin.administrator.manage" },
       { href: "/risk", label: "nav.risk", icon: "shield", needs: "admin.risk.manage" },
       { href: "/features", label: "nav.features", icon: "toggle", needs: "admin.feature.manage" },
-      // What the apps read at start, and the public status page (enterprise gaps A8).
       { href: "/app-settings", label: "nav.appSettings", icon: "settings", needs: "admin.feature.manage" },
-      // Its own permission, so operations can post an incident (staging report, finding 3).
       { href: "/status-page", label: "nav.statusPage", icon: "alert", needs: "admin.status_page.manage" },
-      // Is the push service running and set up, phones with a token, last results, a test (owner request, 13 Dec 2026).
       { href: "/push-health", label: "nav.pushHealth", icon: "bell", needs: "admin.feature.manage" },
-      // Partner API keys and webhooks (tracker G-126).
+      // Outside partner apps: API keys and webhooks (tracker G-126).
       { href: "/partners", label: "nav.partners", icon: "plug", needs: "admin.partner.manage" },
-      // POS integrations (docs/integrations/pos-api.md).
-      { href: "/integrations", label: "nav.integrations", icon: "plug", needs: "admin.partner.manage" },
-      // Which addresses may open this console (docs/ops/admin-vpn.md).
+      { href: "/emails", label: "nav.emails", icon: "message", needs: ["admin.owner.manage", "admin.administrator.manage", "admin.audit.view"] },
       { href: "/network", label: "nav.network", icon: "globe", needs: "admin.network.manage" },
-      { href: "/cities", label: "ops.cities", icon: "map", needs: "admin.city.manage" },
-      // Drawing delivery zones (enterprise gaps A4).
-      { href: "/zones", label: "nav.zones", icon: "map", needs: "admin.city.manage" },
       { href: "/audit", label: "src_layout.audit", icon: "list", needs: "admin.audit.view" },
     ],
   },
 ];
 
-/** The icon beside each folding section of the menu (portal design 2027). */
+/** The icon beside each folding section of the menu. */
 const GROUP_ICON: Partial<Record<MessageKey, IconName>> = {
-  "group.operations": "truck",
-  "group.people": "users",
+  "group.operations": "home",
+  "group.logistics": "truck",
   "group.restaurants": "store",
-  "group.money": "wallet",
-  "group.growth": "trending",
+  "group.customers": "users",
+  "group.business": "wallet",
   "group.platform": "settings",
 };
 

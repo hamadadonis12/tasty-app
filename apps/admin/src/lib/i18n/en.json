@@ -3221,5 +3221,13 @@
   "moreLanguages.body": "Text",
   "moreLanguages.name": "Name",
   "moreLanguages.description": "Description",
-  "moreLanguages.editNames": "Edit names"
+  "moreLanguages.editNames": "Edit names",
+  "group.logistics": "Logistics",
+  "group.customers": "Customers",
+  "group.business": "Business",
+  "nav.refunds": "Refunds",
+  "refunds.intro": "Every payment whose money goes back to the customer: refunds on their way, refunds the provider refused (settle them by hand), and payments that arrived after the order was cancelled.",
+  "refunds.howTitle": "Automatic refunds",
+  "refunds.howValue": "5 tries",
+  "refunds.howHint": "Then it moves to Refused, to settle by hand."
 }

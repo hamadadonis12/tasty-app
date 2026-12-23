@@ -23,6 +23,9 @@ importers:
       '@fontsource-variable/instrument-sans':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource-variable/plus-jakarta-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       leaflet:
         specifier: 1.9.4
         version: 1.9.4
@@ -96,6 +99,9 @@ importers:
       '@fontsource-variable/instrument-sans':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource-variable/plus-jakarta-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       leaflet:
         specifier: 1.9.4
         version: 1.9.4
@@ -132,7 +138,7 @@ importers:
         version: 10.16.0(jiti@2.7.0)
       eslint-config-next:
         specifier: 16.5.0
-        version: 16.5.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
+        version: 16.5.0(@typescript-eslint/parser@8.71.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
       tailwindcss:
         specifier: ^4
         version: 4.3.3
@@ -208,7 +214,7 @@ importers:
         version: 10.16.0(jiti@2.7.0)
       eslint-config-next:
         specifier: 16.5.0
-        version: 16.5.0(@typescript-eslint/parser@8.71.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
+        version: 16.5.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
       tailwindcss:
         specifier: ^4
         version: 4.3.3

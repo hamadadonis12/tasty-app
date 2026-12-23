@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/plus-jakarta-sans";
 @import "leaflet/dist/leaflet.css";
 
 /*
@@ -11,36 +11,36 @@
  * (needs a look), tomato (late, over a limit).
  */
 :root {
-  --ground: #f2f3f5;
+  --ground: #f4f1ed;
   --map: #e9ebee;
   --panel: rgba(255, 255, 255, 0.94);
   --panel-solid: #ffffff;
-  --raised: #f0f1f4;
-  --hover: #f0f1f4;
+  --raised: #f6f3ef;
+  --hover: #f6f3ef;
   --current: #fff4e8;
-  --line: #e4e6ea;
-  --line-soft: #eef0f3;
-  --line-strong: #d8dbe0;
+  --line: #e6e1db;
+  --line-soft: #f1ece6;
+  --line-strong: #d8d1c8;
   --track: #e9ebee;
   --bar: #c5c9d0;
   --shift: #fff4e8;
   --avatar: #e6e8ec;
-  --strong: #0e0f11;
-  --ink: #23262c;
-  --ink-2: #5e636c;
-  --ink-3: #6e737b;
+  --strong: #141414;
+  --ink: #141414;
+  --ink-2: #5f5a55;
+  --ink-3: #6b655f;
   --saffron: #ff9930;
   --saffron-hover: #f2861a;
   --on-saffron: #0e0f11;
   --saffron-text: #a35a00;
-  --mint: #0e7a44;
+  --mint: #1b6b34;
   --amber: #9a5b00;
   --tomato: #c4262e;
   --tomato-text: #b42318;
-  --mint-text: #0e7a44;
+  --mint-text: #1b6b34;
   --overlay: rgba(14, 15, 17, 0.45);
-  --display: "Geist Variable", system-ui, sans-serif;
-  --ui: "Geist Variable", system-ui, sans-serif;
+  --display: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --ui: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -140,7 +140,7 @@ a {
   top: 0;
   flex: 0 0 236px;
   height: 100vh;
-  background: var(--panel-solid);
+  background: #0f0f10;
   border-right: 1px solid var(--line);
   padding: 20px 14px;
   display: flex;
@@ -165,9 +165,10 @@ a {
 }
 
 .rail-link[aria-current="page"] {
-  background: var(--saffron);
-  color: var(--on-saffron);
+  background: #232325;
+  color: #ffffff;
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--saffron);
 }
 
 .page {

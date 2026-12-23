@@ -33,12 +33,11 @@ export function Rail({ fleetName, userName, roleLabel, isOwner, drivers, locale 
   ];
 
   return (
-    <aside className="rail">
+    // Always dark, in both themes, like the restaurant and admin portals (portal redesign, Dec 2026).
+    <aside className="rail theme-dark">
       <div className="flex items-center gap-2.5 px-1.5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo.png" alt="" width={50} height={41} className="h-[41px] w-[50px] shrink-0 [:root[data-theme=dark]_&]:hidden" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo-light.png" alt="" width={50} height={41} className="hidden h-[41px] w-[50px] shrink-0 [:root[data-theme=dark]_&]:block" />
+        <img src="/brand/logo-light.png" alt="" width={50} height={41} className="h-[41px] w-[50px] shrink-0" />
         <div className="min-w-0">
           <div className="display text-[15px] text-strong">{t("brand.name")}</div>
           <div className="truncate text-xs text-ink-3">{fleetName}</div>

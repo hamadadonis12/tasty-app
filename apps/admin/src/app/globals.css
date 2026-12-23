@@ -9,7 +9,7 @@
  * its text looks exactly the same either way.
  */
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 /*
  * The portal look (docs/product/portal-design.md).
@@ -26,15 +26,15 @@
  * other values, so pages never name a colour of their own.
  */
 :root {
-  --tl-page: #f2f3f5;
+  --tl-page: #f4f1ed;
   --tl-surface: #ffffff;
-  --tl-surface-muted: #f0f1f4;
-  --tl-border: #e4e6ea;
-  --tl-border-strong: #d8dbe0;
+  --tl-surface-muted: #f6f3ef;
+  --tl-border: #e6e1db;
+  --tl-border-strong: #d8d1c8;
 
-  --tl-text: #0e0f11;
-  --tl-text-muted: #5e636c;
-  --tl-text-subtle: #6e737b;
+  --tl-text: #141414;
+  --tl-text-muted: #5f5a55;
+  --tl-text-subtle: #6b655f;
 
   /* The logo orange, as in the apps (packages/design-tokens). Paired with
      near-black text, like the logo: white on this orange is too faint to read. */
@@ -42,9 +42,9 @@
   --tl-brand-hover: #f2861a;
   --tl-brand-soft: #fff4e8;
   --tl-brand-text: #a35a00;
-  --tl-on-brand: #0e0f11;
+  --tl-on-brand: #141414;
 
-  --tl-success: #0e7a44;
+  --tl-success: #1b6b34;
   --tl-success-soft: #e6f6ee;
   --tl-warning: #9a5b00;
   --tl-warning-soft: #fff3dc;
@@ -57,18 +57,18 @@
      a grey for what it is compared with. Orange stays for buttons and
      "you are here", so a chart never looks like something to press. */
   --tl-chart-1: #ff9930;
-  --tl-chart-compare: #b4b8c0;
-  --tl-chart-grid: #eef0f3;
+  --tl-chart-compare: #c9c1b8;
+  --tl-chart-grid: #f1ece6;
 
   /* Behind a pop-up (the phone menu drawer). */
   --tl-overlay: rgb(16 24 40 / 0.45);
 
   /* The menu is the same near-black in both modes (portal design 2027). */
-  --tl-nav-bg: #0e0f11;
-  --tl-nav-line: #23262c;
-  --tl-nav-hover: #1a1c20;
-  --tl-nav-text: #b4b8c0;
-  --tl-nav-heading: #6e737b;
+  --tl-nav-bg: #0f0f10;
+  --tl-nav-line: #232325;
+  --tl-nav-hover: #1a1a1b;
+  --tl-nav-text: #bdb4aa;
+  --tl-nav-heading: #6e6862;
   --tl-nav-strong: #ffffff;
 
   --tl-sidebar-width: 15.5rem;
@@ -220,10 +220,10 @@
   --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
   --shadow-lg: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
 
-  /* Geist (portal design 2027), served with the portal itself - no outside
+  /* Plus Jakarta Sans (portal redesign, Dec 2026), served with the portal itself - no outside
      font host - and the system face until it has loaded. */
   --font-sans:
-    "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 @layer base {

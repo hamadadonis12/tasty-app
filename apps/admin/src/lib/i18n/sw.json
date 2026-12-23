@@ -3221,5 +3221,13 @@
   "moreLanguages.body": "Maandishi",
   "moreLanguages.name": "Jina",
   "moreLanguages.description": "Maelezo",
-  "moreLanguages.editNames": "Hariri majina"
+  "moreLanguages.editNames": "Hariri majina",
+  "group.logistics": "Usafirishaji",
+  "group.customers": "Wateja",
+  "group.business": "Biashara",
+  "nav.refunds": "Marejesho",
+  "refunds.intro": "Kila malipo ambayo pesa zake zinarudi kwa mteja: marejesho yanayoendelea, marejesho ambayo mtoa huduma alikataa (yamalize kwa mkono), na malipo yaliyofika baada ya agizo kughairiwa.",
+  "refunds.howTitle": "Marejesho ya moja kwa moja",
+  "refunds.howValue": "Majaribio 5",
+  "refunds.howHint": "Kisha yanaenda kwa Yaliyokataliwa, ili kumaliza kwa mkono."
 }
