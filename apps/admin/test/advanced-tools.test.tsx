@@ -189,6 +189,20 @@ describe("live support chat", () => {
 
     assert.equal((await actions.replyToChat(null, form({ chat: CHAT, body: "" }))).ok, false);
   });
+
+  it("portal redesign: cancels and refunds from the order page with why, who pays and a note", async () => {
+    apiAnswers(() => ({ body: { data: { status: "cancelled" } } }));
+    assert.equal((await actions.cancelOrder(null, form({ order: ORDER, reason_code: "item_unavailable", who_pays: "restaurant", note: "no" }))).ok, false);
+    assert.equal((await actions.cancelOrder(null, form({ order: ORDER, reason_code: "late_order", who_pays: "restaurant", note: "Out of chicken" }))).ok, false);
+    assert.equal((await actions.cancelOrder(null, form({ order: ORDER, reason_code: "operations", who_pays: "nobody", note: "Out of chicken" }))).ok, false);
+    assert.equal(apiCalls.length, 0);
+
+    const done = await actions.cancelOrder(null, form({ order: ORDER, reason_code: "item_unavailable", who_pays: "restaurant", note: "Out of chicken" }));
+    assert.equal(done.ok, true);
+    const call = apiCalls.find((c) => c.path === `/admin/orders/${ORDER}/cancel`);
+    assert.deepEqual(call?.body, { reason_code: "item_unavailable", who_pays: "restaurant", note: "Out of chicken" });
+    assert.ok(call && key(call));
+  });
 });
 
 describe("vouchers", () => {

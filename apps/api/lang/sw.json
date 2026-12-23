@@ -1192,5 +1192,8 @@
     "Enter a phone number we can reach, like 081 234 5678.": "Weka namba tunayoweza kupiga, kama 081 234 5678.",
     "You already added this driver. They join as soon as they sign up in the driver app.": "Tayari umemwongeza dereva huyu. Atajiunga mara tu atakapojisajili kwenye programu ya madereva.",
     "Another delivery company already added this driver.": "Kampuni nyingine ya usafirishaji tayari imemwongeza dereva huyu.",
-    "This driver already joined, or was already taken off the list.": "Dereva huyu tayari amejiunga, au tayari ameondolewa kwenye orodha."
+    "This driver already joined, or was already taken off the list.": "Dereva huyu tayari amejiunga, au tayari ameondolewa kwenye orodha.",
+    "This order can no longer be cancelled.": "Agizo hili haliwezi kughairiwa tena.",
+    "No driver has this order. Choose the restaurant or TastyLife.": "Hakuna dereva aliye na agizo hili. Chagua mgahawa au TastyLife.",
+    "Order :reference cancelled: :note": "Agizo :reference limeghairiwa: :note"
 }

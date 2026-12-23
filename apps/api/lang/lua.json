@@ -1192,5 +1192,8 @@
     "Enter a phone number we can reach, like 081 234 5678.": "Funda nomba utudi mua kubikila, bu mudi 081 234 5678.",
     "You already added this driver. They join as soon as they sign up in the driver app.": "Wakadi mumubueje mutumi eu. Neabuele ku diende pakuifunda mu application wa batumi.",
     "Another delivery company already added this driver.": "Kompanyi mukuabu wa dipeta wakadi mumubueje mutumi eu.",
-    "This driver already joined, or was already taken off the list.": "Mutumi eu wakadi mubuele, anyi bakadi bamumbushe mu liste."
+    "This driver already joined, or was already taken off the list.": "Mutumi eu wakadi mubuele, anyi bakadi bamumbushe mu liste.",
+    "This order can no longer be cancelled.": "Dilomba edi kadiena mua kuimanyibua kabidi.",
+    "No driver has this order. Choose the restaurant or TastyLife.": "Kakuena mutumi udi ne dilomba edi. Sungula restaurant anyi TastyLife.",
+    "Order :reference cancelled: :note": "Dilomba :reference diimanyibua: :note"
 }

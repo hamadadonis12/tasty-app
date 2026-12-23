@@ -55,5 +55,8 @@
     "Enter a phone number we can reach, like 081 234 5678.": "Sónika nimero ya beto lenda kubinga, bonso 081 234 5678.",
     "You already added this driver. They join as soon as they sign up in the driver app.": "Nge me yikisa dezia ntambusi yai. Yandi ta kota kaka ntangu yandi ta sonika zina na application ya bantambusi.",
     "Another delivery company already added this driver.": "Kompani ya nkaka ya kunata bima me yikisa dezia ntambusi yai.",
-    "This driver already joined, or was already taken off the list.": "Ntambusi yai me kota dezia, to bo me katula yandi dezia na liste."
+    "This driver already joined, or was already taken off the list.": "Ntambusi yai me kota dezia, to bo me katula yandi dezia na liste.",
+    "This order can no longer be cancelled.": "Komande yai ke lenda diaka kukatulwa ve.",
+    "No driver has this order. Choose the restaurant or TastyLife.": "Ntambusi mosi ve ke na komande yai. Pona restaurant to TastyLife.",
+    "Order :reference cancelled: :note": "Komande :reference me katulwa: :note"
 }

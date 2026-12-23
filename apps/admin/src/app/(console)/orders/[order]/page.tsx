@@ -15,8 +15,12 @@ import { mayRevealPhone } from "@/lib/contact";
 import { currentUser } from "@/lib/session";
 import { PageHeader, SummaryCard } from "@/components/page";
 import { Tabs } from "@/components/tabs";
+import { CancelOrderPanel } from "@/components/cancel-order";
 
 export const dynamic = "force-dynamic";
+
+/** Statuses an order can still be cancelled from (the API checks again). */
+const CANCELLABLE = new Set(["scheduled", "placed", "accepted", "preparing", "ready", "dispatched", "picked_up"]);
 
 /** One order: what was in it, where it stands, who moved it and why (NF-135). */
 export default async function OrderPage({ params }: { params: Promise<{ order: string }> }) {
@@ -66,6 +70,11 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           { label: t("orders.placed"), value: shortDateTime(order.placed_at, locale), hint: order.delivered_at ? `${t("src_deliveries_delivery_page.delivered")} ${shortDateTime(order.delivered_at, locale)}` : undefined },
         ]}
       />
+
+      {/* Cancel and refund, while the order can still be stopped (portal redesign, Dec 2026). */}
+      {CANCELLABLE.has(order.status) && (
+        <CancelOrderPanel orderId={order.id} total={order.total_centimes} currency={cur} paid={order.paid_at !== null} hasDriver={order.deliveries.some((d) => d.driver !== null && !["delivered", "cancelled", "reassigned"].includes(d.stage))} />
+      )}
 
       {/* Waiting for a risk review before dispatch (audit G-118). */}
       {(order.on_risk_hold || order.risk_flags.length > 0) && (

@@ -296,6 +296,24 @@ export async function chatRefund(_s: OperationResult | null, form: FormData): Pr
   return send(`/admin/orders/${order}/support-refund`, "POST", { reason, chat_id: uuid(chat) ? chat : null }, "chat.refundRequested", [`/support/chats/${chat}`], true);
 }
 
+/**
+ * Cancel and refund from the order page (portal redesign, Dec 2026): a reason
+ * the customer reads, who pays, and a note. A paid order is refunded by the
+ * usual automatic refund.
+ */
+export async function cancelOrder(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const order = text(form, "order");
+  const note = text(form, "note");
+  const reason = text(form, "reason_code");
+  const whoPays = text(form, "who_pays");
+  if (!uuid(order)) return refuse("ops.failed");
+  if (note.length < 5) return refuse("cancel.noteNeeded");
+  if (!["operations", "item_unavailable", "kitchen_closed", "too_busy", "customer_asked", "no_driver"].includes(reason)) return refuse("cancel.reasonNeeded");
+  if (!["tastylife", "restaurant", "driver"].includes(whoPays)) return refuse("cancel.whoPaysNeeded");
+
+  return send(`/admin/orders/${order}/cancel`, "POST", { reason_code: reason, who_pays: whoPays, note }, "cancel.done", [`/orders/${order}`, "/orders", "/refunds"], true);
+}
+
 export async function saveCannedReply(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   const id = text(form, "reply");
   const body = { title: text(form, "title"), body_en: text(form, "body_en"), body_fr: text(form, "body_fr"), ...moreLanguages(form, ["body"]) };
