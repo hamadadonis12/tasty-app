@@ -10,15 +10,15 @@ export const LOCALE_NAMES: Record<(typeof LOCALES)[number], string> = { fr: "Fra
 export type Locale = (typeof LOCALES)[number];
 
 export const en = {
-  "brand.name": "TastyLife Fleet",
-  "nav.label": "Fleet portal",
+  "brand.name": "TastyLife Logistics",
+  "nav.label": "Logistics portal",
   "nav.live": "Live map",
   "nav.drivers": "Drivers",
   "nav.shifts": "Shifts",
   "nav.money": "Cash and payouts",
   "nav.team": "Team",
   "nav.signOut": "Sign out",
-  "role.owner": "Fleet owner",
+  "role.owner": "Company owner",
   "role.dispatcher": "Dispatcher",
   "common.unreachable": "Could not reach TastyLife. Try again in a moment.",
   "common.cancel": "Cancel",
@@ -37,7 +37,7 @@ export const en = {
   "theme.dark": "Dark",
   "theme.system": "Automatic",
 
-  "login.title": "Sign in to your fleet",
+  "login.title": "Sign in to your company",
   "login.intro": "Run your drivers, shifts and cash for TastyLife.",
   "login.identifier": "Email or phone",
   "login.password": "Password",
@@ -51,7 +51,7 @@ export const en = {
   "login.failed": "Could not sign you in",
   "login.forgot": "Forgot your password?",
   "login.expired": "Your session ended. Sign in again.",
-  "login.denied": "This account cannot use the fleet portal.",
+  "login.denied": "This account cannot use the logistics portal.",
   "login.asideTitle": "Every driver, every order, live.",
   "login.asideBody": "See your drivers on the map, fill tonight's shifts and keep cash in check, all in one place.",
 
@@ -63,7 +63,7 @@ export const en = {
   "forgot.enterEmail": "Enter your email.",
   "forgot.back": "Back to sign in",
 
-  "setPassword.welcome": "Welcome to TastyLife Fleet",
+  "setPassword.welcome": "Welcome to TastyLife Logistics",
   "setPassword.choose": "Choose a new password",
   "setPassword.introInvite": "Choose a password to finish setting up your account.",
   "setPassword.introReset": "Choose a new password for your account.",
@@ -102,7 +102,7 @@ export const en = {
   "live.etaLabel": "to customer",
   "live.lateLabel": "late",
   "live.emptyList": "Nobody in this list right now.",
-  "live.noDrivers": "No drivers in your fleet yet. Add a new sign-up on the Drivers page, or ask TastyLife to move your drivers to your fleet.",
+  "live.noDrivers": "No drivers in your company yet. Add a new sign-up on the Drivers page, or ask TastyLife to move your drivers to your company.",
   "live.selectHint": "Choose a driver on a delivery to see their order here.",
   "live.order": "Order {reference} to {area}",
   "live.arrives": "arrives about {time}",
@@ -164,8 +164,8 @@ export const en = {
   "drivers.addTitle": "Add a driver who signed up",
   "drivers.addIntro": "They sign up in the TastyLife Driver app first. TastyLife still checks their papers before they get orders.",
   "drivers.phone": "Their phone number",
-  "drivers.addSubmit": "Add to my fleet",
-  "drivers.added": "{name} is in your fleet.",
+  "drivers.addSubmit": "Add to my company",
+  "drivers.added": "{name} is in your company.",
   "drivers.colDriver": "Driver",
   "drivers.colStatus": "Status",
   "drivers.colVehicle": "Vehicle",
@@ -203,9 +203,9 @@ export const en = {
   "drivers.cashOver": "Over the limit: no cash orders until handed in",
   "drivers.recordHandIn": "Record hand-in",
   "drivers.handInTitle": "Cash {name} gave you",
-  "drivers.handInIntro": "Their balance goes down. Your fleet then holds this cash for TastyLife.",
+  "drivers.handInIntro": "Their balance goes down. Your company then holds this cash for TastyLife.",
   "drivers.amount": "Amount in {currency}",
-  "drivers.handInDone": "Recorded. Your fleet now holds {amount}.",
+  "drivers.handInDone": "Recorded. Your company now holds {amount}.",
   "drivers.nextShifts": "Next shifts",
   "drivers.noShifts": "No shift booked.",
   "drivers.pause": "Pause",
@@ -214,7 +214,7 @@ export const en = {
   "drivers.resume": "Resume",
   "drivers.letGo": "Let go",
   "drivers.letGoTitle": "Let {name} go",
-  "drivers.letGoIntro": "They leave your fleet and get no orders until TastyLife decides. This cannot be undone from here.",
+  "drivers.letGoIntro": "They leave your company and get no orders until TastyLife decides. This cannot be undone from here.",
   "drivers.pausedBecause": "Paused: {reason}",
   "drivers.joined": "In TastyLife since {date}",
 
@@ -247,14 +247,14 @@ export const en = {
   "money.title": "Cash and payouts",
   "money.next": "Next payout",
   "money.estimate": "Estimate until the weekly statement is made on {date}.",
-  "money.owes": "Your drivers hold more cash than they earned: this is what your fleet owes TastyLife. Hand the cash in to bring it down.",
+  "money.owes": "Your drivers hold more cash than they earned: this is what your company owes TastyLife. Hand the cash in to bring it down.",
   "money.deliveries": "Deliveries",
   "money.tips": "Tips",
   "money.cashHeld": "Cash still held, taken off",
   "money.driversCash": "Cash held by drivers",
   "money.limitNote": "Bars show each driver against the {amount} limit.",
   "money.noDriverCash": "None of your drivers holds cash.",
-  "money.fleetCash": "Cash your fleet holds for TastyLife",
+  "money.fleetCash": "Cash your company holds for TastyLife",
   "money.fleetCashNote": "Hand it in to TastyLife. It is taken off your payout until then.",
   "money.received": "From {name}",
   "money.handedIn": "Handed in to TastyLife",
@@ -290,7 +290,7 @@ export const en = {
 export type MessageKey = keyof typeof en;
 
 export const fr: Record<MessageKey, string> = {
-  "brand.name": "TastyLife Fleet",
+  "brand.name": "TastyLife Logistics",
   "nav.label": "Portail flotte",
   "nav.live": "Carte en direct",
   "nav.drivers": "Livreurs",
@@ -343,7 +343,7 @@ export const fr: Record<MessageKey, string> = {
   "forgot.enterEmail": "Saisissez votre e-mail.",
   "forgot.back": "Retour à la connexion",
 
-  "setPassword.welcome": "Bienvenue sur TastyLife Fleet",
+  "setPassword.welcome": "Bienvenue sur TastyLife Logistics",
   "setPassword.choose": "Choisissez un nouveau mot de passe",
   "setPassword.introInvite": "Choisissez un mot de passe pour terminer la création de votre compte.",
   "setPassword.introReset": "Choisissez un nouveau mot de passe pour votre compte.",
@@ -571,7 +571,7 @@ export const fr: Record<MessageKey, string> = {
 
 /** Lingala. */
 export const ln: Record<MessageKey, string> = {
-  "brand.name": "TastyLife Fleet",
+  "brand.name": "TastyLife Logistics",
   "nav.label": "Portail ya flotte",
   "nav.live": "Carte ya sikoyo",
   "nav.drivers": "Ba livreur",
@@ -621,7 +621,7 @@ export const ln: Record<MessageKey, string> = {
   "forgot.pending": "Ezali kotinda…",
   "forgot.enterEmail": "Kotisa email na yo.",
   "forgot.back": "Zonga na kokota",
-  "setPassword.welcome": "Boyei malamu na TastyLife Fleet",
+  "setPassword.welcome": "Boyei malamu na TastyLife Logistics",
   "setPassword.choose": "Pona mot de passe ya sika",
   "setPassword.introInvite": "Pona mot de passe mpo na kosilisa kobongisa compte na yo.",
   "setPassword.introReset": "Pona mot de passe ya sika mpo na compte na yo.",
@@ -841,7 +841,7 @@ export const ln: Record<MessageKey, string> = {
 
 /** Swahili. */
 export const sw: Record<MessageKey, string> = {
-  "brand.name": "TastyLife Fleet",
+  "brand.name": "TastyLife Logistics",
   "nav.label": "Tovuti ya meli",
   "nav.live": "Ramani ya moja kwa moja",
   "nav.drivers": "Madereva",
@@ -891,7 +891,7 @@ export const sw: Record<MessageKey, string> = {
   "forgot.pending": "Inatuma…",
   "forgot.enterEmail": "Weka barua pepe yako.",
   "forgot.back": "Rudi kuingia",
-  "setPassword.welcome": "Karibu TastyLife Fleet",
+  "setPassword.welcome": "Karibu TastyLife Logistics",
   "setPassword.choose": "Chagua nenosiri jipya",
   "setPassword.introInvite": "Chagua nenosiri ili kumaliza kuweka akaunti yako.",
   "setPassword.introReset": "Chagua nenosiri jipya kwa akaunti yako.",
@@ -1111,7 +1111,7 @@ export const sw: Record<MessageKey, string> = {
 
 /** Tshiluba. */
 export const lua: Record<MessageKey, string> = {
-  "brand.name": "TastyLife Fleet",
+  "brand.name": "TastyLife Logistics",
   "nav.label": "Portail wa flotte",
   "nav.live": "Carte wa mpindieu",
   "nav.drivers": "Ba livreur",
@@ -1161,7 +1161,7 @@ export const lua: Record<MessageKey, string> = {
   "forgot.pending": "Bidi bituma…",
   "forgot.enterEmail": "Uja email webe.",
   "forgot.back": "Pingana ku dibuela",
-  "setPassword.welcome": "Wakatulua bimpe ku TastyLife Fleet",
+  "setPassword.welcome": "Wakatulua bimpe ku TastyLife Logistics",
   "setPassword.choose": "Sungula mot de passe mupiamupia",
   "setPassword.introInvite": "Sungula mot de passe bua kujikija dilongolola dia compte webe.",
   "setPassword.introReset": "Sungula mot de passe mupiamupia bua compte webe.",

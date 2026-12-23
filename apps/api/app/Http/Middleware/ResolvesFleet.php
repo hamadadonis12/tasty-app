@@ -40,11 +40,11 @@ final class ResolvesFleet
         }
 
         if (! $fleet->isActive()) {
-            return ApiResponse::error(ErrorCode::Forbidden, ['reason' => $fleet->getAttribute('suspended_reason')], __('TastyLife has paused this fleet. Contact your TastyLife account manager.'));
+            return ApiResponse::error(ErrorCode::Forbidden, ['reason' => $fleet->getAttribute('suspended_reason')], __('TastyLife has paused this delivery company. Contact your TastyLife account manager.'));
         }
 
         if ($need === 'owner' && ! $member->isOwner()) {
-            return ApiResponse::error(ErrorCode::Forbidden, [], __('Only the fleet owner can do this.'));
+            return ApiResponse::error(ErrorCode::Forbidden, [], __('Only the company owner can do this.'));
         }
 
         $request->attributes->set('fleet_member', $member);

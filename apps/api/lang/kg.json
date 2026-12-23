@@ -51,5 +51,9 @@
     "That discount code belongs to another account.": "Code ya réduction yai kele ya compte ya nkaka.",
     "No customer has that id.": "Client mosi ve kele ti identifiant yai.",
     ":percent% off, up to :amount": ":percent % ya réduction, tii :amount",
-    "A code given to one customer cannot be shown to every customer.": "Code yina bo me pesa na client mosi lenda monisama ve na ba client yonso."
+    "A code given to one customer cannot be shown to every customer.": "Code yina bo me pesa na client mosi lenda monisama ve na ba client yonso.",
+    "Enter a phone number we can reach, like 081 234 5678.": "Sónika nimero ya beto lenda kubinga, bonso 081 234 5678.",
+    "You already added this driver. They join as soon as they sign up in the driver app.": "Nge me yikisa dezia ntambusi yai. Yandi ta kota kaka ntangu yandi ta sonika zina na application ya bantambusi.",
+    "Another delivery company already added this driver.": "Kompani ya nkaka ya kunata bima me yikisa dezia ntambusi yai.",
+    "This driver already joined, or was already taken off the list.": "Ntambusi yai me kota dezia, to bo me katula yandi dezia na liste."
 }

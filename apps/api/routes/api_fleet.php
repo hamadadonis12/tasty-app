@@ -9,6 +9,7 @@ use App\Http\Api\V1\Fleet\FleetCashController;
 use App\Http\Api\V1\Fleet\FleetDeliveryController;
 use App\Http\Api\V1\Fleet\FleetDriverActionController;
 use App\Http\Api\V1\Fleet\FleetDriverController;
+use App\Http\Api\V1\Fleet\FleetInviteController;
 use App\Http\Api\V1\Fleet\FleetLiveController;
 use App\Http\Api\V1\Fleet\FleetMoneyController;
 use App\Http\Api\V1\Fleet\FleetShiftController;
@@ -29,6 +30,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('delivery')->middleware(['idempotency', 'throttle:account-actions'])->name('deliveries.release');
 
         Route::get('drivers', [FleetDriverController::class, 'index'])->name('drivers.index');
+        // Add a driver who has no app yet; they join when they sign up (portal redesign).
+        Route::get('driver-invites', [FleetInviteController::class, 'index'])->name('driver-invites.index');
+        Route::post('driver-invites', [FleetInviteController::class, 'store'])->middleware(['idempotency', 'throttle:account-actions'])->name('driver-invites.store');
+        Route::delete('driver-invites/{invite}', [FleetInviteController::class, 'destroy'])->whereUuid('invite')->name('driver-invites.destroy');
+        Route::post('drivers/{driver}/documents', [FleetInviteController::class, 'document'])->whereUuid('driver')->middleware('throttle:account-actions')->name('drivers.documents.store');
         Route::post('drivers', [FleetDriverActionController::class, 'store'])->middleware(['idempotency', 'throttle:account-actions'])->name('drivers.store');
         Route::get('drivers/{driver}', [FleetDriverController::class, 'show'])->whereUuid('driver')->name('drivers.show');
         Route::post('drivers/{driver}/pause', [FleetDriverActionController::class, 'pause'])->whereUuid('driver')->name('drivers.pause');

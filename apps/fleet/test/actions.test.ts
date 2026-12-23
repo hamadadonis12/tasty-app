@@ -93,7 +93,7 @@ describe("drivers", () => {
 
     const result = await actions.addDriver("+243810000001", "key-1");
 
-    assert.deepEqual(result, { ok: true, message: "Jean Mbala is in your fleet." });
+    assert.deepEqual(result, { ok: true, message: "Jean Mbala is in your company." });
     assert.equal(apiCalls[0].method, "POST");
     assert.equal(apiCalls[0].path, "/fleet/drivers");
     assert.deepEqual(apiCalls[0].body, { phone: "+243810000001" });
@@ -128,7 +128,7 @@ describe("drivers", () => {
     const result = await actions.recordHandIn("d-1", 2_000_000, "CDF", "", "key-3");
 
     assert.equal(result.ok, true);
-    assert.match(result.message ?? "", /^Recorded\. Your fleet now holds 50[\s\u202f\u00a0]000 FC\.$/);
+    assert.match(result.message ?? "", /^Recorded\. Your company now holds 50[\s\u202f\u00a0]000 FC\.$/);
     assert.deepEqual(apiCalls[0].body, { amount_minor: 2_000_000, currency: "CDF", note: null });
     assert.equal(apiCalls[0].headers["idempotency-key"], "key-3");
     assert.deepEqual(revalidated, ["/drivers", "/money"]);

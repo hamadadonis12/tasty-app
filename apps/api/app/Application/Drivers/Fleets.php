@@ -15,6 +15,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\City;
 use App\Models\Driver;
 use App\Models\DriverShift;
+use App\Models\FleetDriverInvite;
 use App\Models\FleetMember;
 use App\Models\FleetPartner;
 use App\Models\User;
@@ -157,7 +158,7 @@ final class Fleets implements FleetRoster
     {
         if ($member->isOwner() && FleetMember::query()->where('fleet_partner_id', $member->fleet_partner_id)->where('role', FleetMember::OWNER)->count() === 1) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'member' => [__('A fleet always keeps one owner. Add another owner first.')],
+                'member' => [__('A delivery company always keeps one owner. Add another owner first.')],
             ]);
         }
 
@@ -177,7 +178,7 @@ final class Fleets implements FleetRoster
     {
         if ($fleet !== null && (int) $fleet->city_id !== (int) $driver->getAttribute('city_id')) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'fleet_id' => [__('The driver works in another city than this fleet.')],
+                'fleet_id' => [__('The driver works in another city than this company.')],
             ]);
         }
 
@@ -227,14 +228,14 @@ final class Fleets implements FleetRoster
         if ($driver->getAttribute('fleet_partner_id') !== null) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'phone' => [(int) $driver->getAttribute('fleet_partner_id') === (int) $fleet->id
-                    ? __('This driver is already in your fleet.')
-                    : __('This driver works for another fleet.')],
+                    ? __('This driver is already in your company.')
+                    : __('This driver works for another delivery company.')],
             ]);
         }
 
         if ($driver->kyc_status !== KycStatus::Pending || (int) $driver->getAttribute('city_id') !== (int) $fleet->city_id) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => [__('Only new drivers waiting for approval in your city can be added here. Ask TastyLife to move an approved driver to your fleet.')],
+                'phone' => [__('Only new drivers waiting for approval in your city can be added here. Ask TastyLife to move an approved driver to your company.')],
             ]);
         }
 
@@ -294,6 +295,84 @@ final class Fleets implements FleetRoster
     }
 
     /** One of the fleet's own drivers, or not found. */
+    // --- Adding a driver who has no app yet (portal redesign, Dec 2026) --------
+
+    /**
+     * The fleet adds a driver by name, phone and vehicle. Someone already
+     * signed up with that number is brought in at once (claimNewDriver's
+     * rules); otherwise the details wait, and the driver joins the fleet the
+     * moment they sign up in the driver app with that number.
+     *
+     * @param  array{name: string, phone: string, vehicle_type: string, plate?: ?string}  $data
+     * @return array{driver: ?Driver, invite: ?FleetDriverInvite}
+     */
+    public function addDriver(FleetPartner $fleet, array $data, User $actor): array
+    {
+        $number = PhoneNumber::tryParse($data['phone']) ?? throw DomainException::of(ErrorCode::ValidationFailed, [
+            'phone' => [__('Enter a phone number we can reach, like 081 234 5678.')],
+        ]);
+
+        if (User::wherePhone($number->e164)->exists()) {
+            return ['driver' => $this->claimNewDriver($fleet, $number->e164, $actor), 'invite' => null];
+        }
+
+        return DB::transaction(function () use ($fleet, $data, $number, $actor): array {
+            $open = FleetDriverInvite::query()->where('phone', $number->e164)
+                ->whereNull('joined_at')->whereNull('cancelled_at')->lockForUpdate()->first();
+            if ($open !== null) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'phone' => [(int) $open->getAttribute('fleet_partner_id') === (int) $fleet->id
+                        ? __('You already added this driver. They join as soon as they sign up in the driver app.')
+                        : __('Another delivery company already added this driver.')],
+                ]);
+            }
+
+            $invite = FleetDriverInvite::create([
+                'fleet_partner_id' => $fleet->id,
+                'phone' => $number->e164,
+                'name' => trim($data['name']),
+                'vehicle_type' => $data['vehicle_type'],
+                'plate' => isset($data['plate']) && trim((string) $data['plate']) !== '' ? mb_strtoupper(trim((string) $data['plate'])) : null,
+                'invited_by' => $actor->id,
+            ]);
+            $this->audit->record('fleet.driver.invited', $fleet, $actor, after: ['name' => $invite->getAttribute('name')]);
+
+            return ['driver' => null, 'invite' => $invite];
+        });
+    }
+
+    /** The fleet takes back a driver it added who has not signed up yet. */
+    public function cancelInvite(int $fleetId, string $invitePublicId, User $actor): void
+    {
+        $invite = FleetDriverInvite::query()->where('fleet_partner_id', $fleetId)->where('public_id', $invitePublicId)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        if (! $invite->isOpen()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['invite' => [__('This driver already joined, or was already taken off the list.')]]);
+        }
+        $invite->forceFill(['cancelled_at' => now()])->save();
+        $this->audit->record('fleet.driver.invite_cancelled', $invite->fleet, $actor, after: ['name' => $invite->getAttribute('name')]);
+    }
+
+    /**
+     * Called when a driver signs up: a fleet waiting for this phone number
+     * gets them, in the fleet's city. A suspended fleet does not.
+     */
+    public function joinFromInvite(Driver $driver, string $phoneE164): ?FleetPartner
+    {
+        $invite = FleetDriverInvite::query()->where('phone', $phoneE164)
+            ->whereNull('joined_at')->whereNull('cancelled_at')->lockForUpdate()->first();
+        $fleet = $invite?->fleet;
+        if ($invite === null || $fleet === null || $fleet->getAttribute('status') !== 'active' || $driver->getAttribute('fleet_partner_id') !== null) {
+            return null;
+        }
+
+        $driver->forceFill(['managed_by' => 'fleet', 'fleet_partner_id' => $fleet->id, 'city_id' => $fleet->getAttribute('city_id')])->save();
+        $invite->forceFill(['driver_id' => $driver->id, 'joined_at' => now()])->save();
+        $this->audit->record('fleet.driver.joined_from_invite', $driver, null, after: ['fleet' => $fleet->getAttribute('name')]);
+
+        return $fleet;
+    }
+
     public function driverOf(int $fleetId, string $driverPublicId): Driver
     {
         return Driver::query()->where('fleet_partner_id', $fleetId)->where('public_id', $driverPublicId)
@@ -354,7 +433,7 @@ final class Fleets implements FleetRoster
             ->when($except !== null, fn ($q) => $q->whereKeyNot($except))->exists();
 
         if ($taken) {
-            throw DomainException::of(ErrorCode::ValidationFailed, ['name' => [__('A fleet with this name already works in this city.')]]);
+            throw DomainException::of(ErrorCode::ValidationFailed, ['name' => [__('A delivery company with this name already works in this city.')]]);
         }
     }
 }
