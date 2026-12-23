@@ -387,6 +387,47 @@ final class FleetPartnersTest extends TestCase
         $this->actingAs($owner)->getJson('/api/v1/fleet/shifts?date=2026-12-16')->assertJsonPath('data.hours.19.booked', 0);
     }
 
+    #[Test]
+    public function a_driver_sees_the_shifts_their_fleet_booked_and_no_one_elses(): void
+    {
+        [$fleet, $owner] = $this->fleet();
+        $fleet->forceFill(['require_shift' => true])->save();
+        $driver = $this->fleetDriver($fleet);
+        $other = $this->fleetDriver($fleet);
+        $start = Carbon::parse('2026-12-16 18:00', 'Africa/Kinshasa');
+
+        foreach ([$driver, $other] as $who) {
+            $this->actingAs($owner)->postJson('/api/v1/fleet/shifts', [
+                'driver_id' => $who->public_id, 'starts_at' => $start->toIso8601String(), 'ends_at' => $start->copy()->addHours(4)->toIso8601String(),
+            ])->assertCreated();
+        }
+        // Tomorrow morning, and one more than a week away (not shown).
+        $this->actingAs($owner)->postJson('/api/v1/fleet/shifts', [
+            'driver_id' => $driver->public_id, 'starts_at' => $start->copy()->addHours(14)->toIso8601String(), 'ends_at' => $start->copy()->addHours(18)->toIso8601String(),
+        ])->assertCreated();
+        $this->actingAs($owner)->postJson('/api/v1/fleet/shifts', [
+            'driver_id' => $driver->public_id, 'starts_at' => $start->copy()->addDays(9)->toIso8601String(), 'ends_at' => $start->copy()->addDays(9)->addHours(2)->toIso8601String(),
+        ])->assertCreated();
+
+        $this->actingAs($driver->user)->getJson('/api/v1/driver/shifts')->assertOk()
+            ->assertJsonPath('data.fleet', 'Kin Express Logistics')
+            ->assertJsonPath('data.required', true)
+            ->assertJsonPath('data.timezone', 'Africa/Kinshasa')
+            ->assertJsonPath('data.on_shift', false)
+            ->assertJsonCount(2, 'data.shifts')
+            ->assertJsonPath('data.shifts.0.starts_at', $start->copy()->utc()->toIso8601String());
+
+        // At 19:00 the first shift is on.
+        Carbon::setTestNow($start->copy()->addHour()->utc());
+        $this->actingAs($driver->user)->getJson('/api/v1/driver/shifts')->assertJsonPath('data.on_shift', true);
+
+        // A TastyLife driver has no fleet and no shifts.
+        $own = Driver::factory()->readyInGombe()->create();
+        $this->actingAs($own->user)->getJson('/api/v1/driver/shifts')->assertOk()
+            ->assertJsonPath('data.fleet', null)
+            ->assertJsonCount(0, 'data.shifts');
+    }
+
     // --- Cash -------------------------------------------------------------------
 
     #[Test]

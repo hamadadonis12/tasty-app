@@ -437,5 +437,12 @@
   "foodIsReady": "Biakudia mbilongolola",
   "offerPayWithTip": "+ {tip} pourboire · {total} bionso",
   "cashCollectFirst": "Angata {amount} mu makuta kumpala, pashishe lomba code.",
-  "cashCollectedConfirm": "Ndi muangate {amount} mu makuta"
+  "cashCollectedConfirm": "Ndi muangate {amount} mu makuta",
+  "shiftOnNow": "Udi mu mudimu too ne {time}",
+  "shiftNext": "Mudimu udi ulonda: {day}, {from} – {to}",
+  "shiftToday": "lelu",
+  "shiftTomorrow": "makelela",
+  "shiftNoneBooked": "Kakuena mudimu mulongolola to",
+  "shiftOnlyDuring": "{fleet} udi ukutumina ma commande anu mu bikondo bia mudimu webe bilongolola.",
+  "shiftMore": "{count, plural, =1{Mudimu 1 mukuabu lumingu elu} other{Midimu {count} mikuabu lumingu elu}}"
 }

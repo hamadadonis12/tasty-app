@@ -1143,6 +1143,15 @@ class AppLocalizationsSw extends AppLocalizations {
   String get foodIsReady => 'Chakula kiko tayari';
 
   @override
+  String get shiftToday => 'leo';
+
+  @override
+  String get shiftTomorrow => 'kesho';
+
+  @override
+  String get shiftNoneBooked => 'Hakuna zamu iliyopangwa';
+
+  @override
   String hello(String name) {
     return 'Habari, $name';
   }
@@ -1452,5 +1461,31 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String cashCollectedConfirm(String amount) {
     return 'Nimekusanya $amount pesa taslimu';
+  }
+
+  @override
+  String shiftOnNow(String time) {
+    return 'Uko zamu hadi $time';
+  }
+
+  @override
+  String shiftNext(String day, String from, String to) {
+    return 'Zamu ijayo: $day, $from – $to';
+  }
+
+  @override
+  String shiftOnlyDuring(String fleet) {
+    return '$fleet inakutumia oda tu wakati wa zamu zako zilizopangwa.';
+  }
+
+  @override
+  String shiftMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zamu $count zaidi wiki hii',
+      one: 'Zamu 1 zaidi wiki hii',
+    );
+    return '$_temp0';
   }
 }

@@ -25,6 +25,7 @@ class FakeDriverRepository implements DriverRepository {
   Result<ActiveDelivery>? handoverResult;
   Result<EarningsSummary>? earningsResult;
   Result<CashStatus>? cashResult;
+  Result<DriverShiftSchedule>? shiftsResult;
   Result<DemandMap>? demandResult;
   Result<List<DeliveryHistoryEntry>>? historyResult;
   Result<RealtimeBatch>? eventsResult;
@@ -329,6 +330,12 @@ class FakeDriverRepository implements DriverRepository {
   Future<Result<CashStatus>> cashStatus() async {
     calls.add('cash');
     return cashResult ?? const Success(CashStatus.empty);
+  }
+
+  @override
+  Future<Result<DriverShiftSchedule>> shifts() async {
+    calls.add('shifts');
+    return shiftsResult ?? const Success(DriverShiftSchedule.empty);
   }
 
   @override

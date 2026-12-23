@@ -207,3 +207,44 @@ class WaitingStatement {
     currency: json['currency'] as String? ?? 'CDF',
   );
 }
+
+/// One shift a fleet partner booked for the driver.
+class DriverShiftSlot {
+  const DriverShiftSlot({required this.startsAt, required this.endsAt});
+
+  final DateTime startsAt;
+  final DateTime endsAt;
+}
+
+/// `GET /driver/shifts`: the shifts the driver's fleet booked, the one going
+/// on now and the next seven days. [fleet] is null for a TastyLife driver,
+/// who has no shifts.
+class DriverShiftSchedule {
+  const DriverShiftSchedule({this.fleet, this.required = false, this.onShift = false, this.shifts = const []});
+
+  static const empty = DriverShiftSchedule();
+
+  final String? fleet;
+
+  /// The fleet sends orders only during a booked shift.
+  final bool required;
+  final bool onShift;
+  final List<DriverShiftSlot> shifts;
+
+  factory DriverShiftSchedule.fromJson(Map<String, dynamic> json) {
+    final slots = <DriverShiftSlot>[];
+    for (final raw in (json['shifts'] as List<dynamic>? ?? const [])) {
+      if (raw is! Map<String, dynamic>) continue;
+      final start = DateTime.tryParse(raw['starts_at'] as String? ?? '');
+      final end = DateTime.tryParse(raw['ends_at'] as String? ?? '');
+      if (start == null || end == null) continue;
+      slots.add(DriverShiftSlot(startsAt: start, endsAt: end));
+    }
+    return DriverShiftSchedule(
+      fleet: json['fleet'] as String?,
+      required: json['required'] == true,
+      onShift: json['on_shift'] == true,
+      shifts: slots,
+    );
+  }
+}
