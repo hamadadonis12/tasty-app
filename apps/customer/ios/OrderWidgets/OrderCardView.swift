@@ -25,8 +25,8 @@ struct OrderCardModel {
   }
 }
 
-/// The card's colours: ink on TastyLife orange on the lock screen and the
-/// home screen; white and orange on the Dynamic Island's black.
+/// The card's colours: white and orange on frosted glass on the lock screen
+/// and the home screen; white and orange on the Dynamic Island's black.
 struct OrderCardStyle {
   var foreground: Color
   var secondary: Color
@@ -35,13 +35,16 @@ struct OrderCardStyle {
   var buttonBackground: Color
   var buttonText: Color
 
-  static let onOrange = OrderCardStyle(
-    foreground: .tastyInk,
-    secondary: Color.tastyInk.opacity(0.75),
-    segmentFill: .tastyInk,
-    segmentEmpty: Color.tastyInk.opacity(0.2),
-    buttonBackground: .tastyInk,
-    buttonText: .white
+  /// The glass card on the lock screen and the home screen: white text and
+  /// TastyLife orange on frosted dark glass, the same colours as the Dynamic
+  /// Island so the order looks the same everywhere.
+  static let glass = OrderCardStyle(
+    foreground: .white,
+    secondary: Color.white.opacity(0.75),
+    segmentFill: .tastyOrange,
+    segmentEmpty: Color.white.opacity(0.22),
+    buttonBackground: .tastyOrange,
+    buttonText: .tastyInk
   )
 
   static let island = OrderCardStyle(
@@ -67,7 +70,7 @@ struct OrderCardStyle {
 /// estimate, no chip unless the server said, no driver before one.
 struct OrderCardView: View {
   let model: OrderCardModel
-  var style: OrderCardStyle = .onOrange
+  var style: OrderCardStyle = .glass
   var showsHeader = true
   var showsBottomRow = true
 

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- TastyLife orange, with ink text, on the glass widget. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#FF0A0A0A" />
+    <solid android:color="#FFFF9930" />
     <corners android:radius="16dp" />
 </shape>

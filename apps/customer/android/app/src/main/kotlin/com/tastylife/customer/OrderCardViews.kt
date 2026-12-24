@@ -31,12 +31,15 @@ import java.util.Date
  *   [=====][===  ][     ]  three-part bar
  *   driver initial  first name / "model | plate"      [Track order]
  *   (before a driver: restaurant logo  TL-3Z6MEN       [Track order])
+ *
+ * [glass] is the home screen widget's frosted glass look: "On time" in
+ * orange rather than ink.
  */
 object OrderCardViews {
     /** Logos are drawn small: a widget and a notification cap their bitmaps. */
     private const val LOGO_PX = 96
 
-    fun fill(context: Context, views: RemoteViews, order: OrderWidgetStore.Order, compact: Boolean = false) {
+    fun fill(context: Context, views: RemoteViews, order: OrderWidgetStore.Order, compact: Boolean = false, glass: Boolean = false) {
         views.setTextViewText(R.id.card_restaurant, order.restaurant)
         views.setTextViewText(R.id.card_headline, order.headline)
 
@@ -54,12 +57,14 @@ object OrderCardViews {
         when (order.onTime) {
             true -> {
                 views.setTextViewText(R.id.card_chip, OrderWidgetStore.label(context, "onTime", R.string.order_card_on_time))
-                views.setInt(R.id.card_chip, "setBackgroundResource", R.drawable.order_card_chip_on_time)
+                views.setInt(R.id.card_chip, "setBackgroundResource", if (glass) R.drawable.order_widget_chip_on_time else R.drawable.order_card_chip_on_time)
+                if (glass) views.setTextColor(R.id.card_chip, 0xFF0A0A0A.toInt())
                 views.setViewVisibility(R.id.card_chip, View.VISIBLE)
             }
             false -> {
                 views.setTextViewText(R.id.card_chip, OrderWidgetStore.label(context, "late", R.string.order_card_late))
                 views.setInt(R.id.card_chip, "setBackgroundResource", R.drawable.order_card_chip_late)
+                if (glass) views.setTextColor(R.id.card_chip, 0xFFFFFFFF.toInt())
                 views.setViewVisibility(R.id.card_chip, View.VISIBLE)
             }
             null -> views.setViewVisibility(R.id.card_chip, View.GONE)

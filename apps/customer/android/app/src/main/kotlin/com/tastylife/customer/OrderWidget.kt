@@ -56,7 +56,7 @@ class OrderWidgetProvider : AppWidgetProvider() {
 
             views.setViewVisibility(R.id.order_widget_empty, View.GONE)
             views.setViewVisibility(R.id.order_widget_active, View.VISIBLE)
-            OrderCardViews.fill(context, views, order)
+            OrderCardViews.fill(context, views, order, glass = true)
             views.setOnClickPendingIntent(R.id.order_widget_root, OrderCardViews.open(context, order.deepLink, 1))
             return views
         }
