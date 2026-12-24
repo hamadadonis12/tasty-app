@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The brand orange (TastyColors.primary), rounded like the launcher's own widgets. -->
+<!-- Frosted glass, the same as the iPhone widget: warm dark glass with a thin
+     light edge. A home screen widget cannot blur the wallpaper, so these are
+     the glass colours. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#FFFF9930" />
+    <gradient
+        android:angle="315"
+        android:endColor="#F216120F"
+        android:startColor="#F23A2B20" />
+    <stroke android:width="1dp" android:color="#38FFFFFF" />
     <corners android:radius="20dp" />
 </shape>

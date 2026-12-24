@@ -68,29 +68,29 @@ struct CurrentOrderView: View {
       appLogo: order.appLogo,
       labels: order.labels
     )
-    OrderCardView(model: model, style: .onOrange, showsBottomRow: family != .systemSmall)
+    OrderCardView(model: model, style: .glass, showsBottomRow: family != .systemSmall)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
   }
 
   private func empty(_ snapshot: OrderWidgetSnapshot?) -> some View {
     VStack(spacing: 8) {
-      Image(systemName: "takeoutbag.and.cup.and.straw.fill").font(.title2).foregroundColor(.tastyInk)
+      Image(systemName: "takeoutbag.and.cup.and.straw.fill").font(.title2).foregroundColor(.white)
       Text(snapshot?.label("noOrder", String(localized: "No active order")) ?? String(localized: "No active order"))
-        .font(.subheadline).multilineTextAlignment(.center).foregroundColor(.tastyInk)
+        .font(.subheadline).multilineTextAlignment(.center).foregroundColor(.white)
       // The whole small widget opens the app; the medium one has a button.
       if family == .systemMedium {
         Link(destination: TastyLinks.home) {
           Text(snapshot?.label("order", String(localized: "Order")) ?? String(localized: "Order"))
             .font(.subheadline).bold()
             .padding(.horizontal, 16).padding(.vertical, 6)
-            .background(Color.tastyInk).foregroundColor(.white)
+            .background(Color.tastyOrange).foregroundColor(.tastyInk)
             .clipShape(Capsule())
         }
       } else {
         Text(snapshot?.label("order", String(localized: "Order")) ?? String(localized: "Order"))
           .font(.caption).bold()
           .padding(.horizontal, 12).padding(.vertical, 4)
-          .background(Color.tastyInk).foregroundColor(.white)
+          .background(Color.tastyOrange).foregroundColor(.tastyInk)
           .clipShape(Capsule())
       }
     }

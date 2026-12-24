@@ -12,10 +12,12 @@ import WidgetKit
 struct OrderLiveActivityWidget: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: OrderActivityAttributes.self) { context in
-      OrderCardView(model: Self.model(context.attributes, context.state), style: .onOrange)
+      // Frosted glass: a see-through dark tint, which the lock screen blurs
+      // over the wallpaper, with the card in white and orange.
+      OrderCardView(model: Self.model(context.attributes, context.state), style: .glass)
         .padding(14)
-        .activityBackgroundTint(Color.tastyOrange)
-        .activitySystemActionForegroundColor(Color.tastyInk)
+        .activityBackgroundTint(Color.tastyGlass)
+        .activitySystemActionForegroundColor(.white)
         .widgetURL(context.state.link)
     } dynamicIsland: { context in
       let model = Self.model(context.attributes, context.state)

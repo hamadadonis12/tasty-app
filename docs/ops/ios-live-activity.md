@@ -7,7 +7,7 @@ What the customer sees while an order is on its way:
 
 - **Live Activity** (iOS 16.1 and later): the order card on the lock screen
   and, on iPhones that have one, in the Dynamic Island, laid out like
-  HungerStation's in TastyLife's orange (see "The card" below). Tapping it,
+  HungerStation's, on frosted glass (see "The card" below). Tapping it,
   or its "Track order" button, opens the order.
 - **Home screen widget** (small and medium): the current order in the same
   layout, or "No active order" with an Order button.
@@ -25,6 +25,14 @@ Burger Lab is preparing your order
 [==========][=====     ][          ]
 (P) Papy   TVS Apache | KN 1234 AB                [Track order]
 ```
+
+**Glass.** On the lock screen the card is frosted glass: a see-through dark
+tint (`Color.tastyGlass`) that the lock screen blurs over the wallpaper, with
+white text and TastyLife orange for the bar, "On time" and "Track order",
+the same colours as the Dynamic Island, which Apple always draws black. The
+home screen widget cannot blur the wallpaper, so it gets the same warm dark
+glass colours (`LinearGradient.tastyGlass`); on iOS 26 with the Clear or
+Tinted look the system replaces it with its own glass.
 
 - **Top row**: the restaurant's name, and the TastyLife logo on the right.
 - **Sentence**: the same words as the app's order card ("Waiting for Burger

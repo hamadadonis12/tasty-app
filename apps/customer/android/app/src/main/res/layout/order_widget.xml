@@ -30,7 +30,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="#FF0A0A0A"
+                android:textColor="#FFFFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -53,7 +53,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textColor="#E60A0A0A"
+            android:textColor="#BFFFFFFF"
             android:textSize="13sp" />
 
         <!-- The arrival window, large and bold, with "On time" / "Running late". -->
@@ -70,7 +70,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:maxLines="1"
-                android:textColor="#FF0A0A0A"
+                android:textColor="#FFFFFFFF"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
@@ -78,12 +78,12 @@
                 android:id="@+id/card_chip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/order_card_chip_on_time"
+                android:background="@drawable/order_widget_chip_on_time"
                 android:paddingLeft="8dp"
                 android:paddingTop="2dp"
                 android:paddingRight="8dp"
                 android:paddingBottom="2dp"
-                android:textColor="#FFFFFFFF"
+                android:textColor="#FF0A0A0A"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -104,8 +104,8 @@
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
                 android:max="100"
-                android:progressBackgroundTint="#400A0A0A"
-                android:progressTint="#FF0A0A0A" />
+                android:progressBackgroundTint="#38FFFFFF"
+                android:progressTint="#FFFF9930" />
 
             <ProgressBar
                 android:id="@+id/card_segment_2"
@@ -115,8 +115,8 @@
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
                 android:max="100"
-                android:progressBackgroundTint="#400A0A0A"
-                android:progressTint="#FF0A0A0A" />
+                android:progressBackgroundTint="#38FFFFFF"
+                android:progressTint="#FFFF9930" />
 
             <ProgressBar
                 android:id="@+id/card_segment_3"
@@ -125,8 +125,8 @@
                 android:layout_height="5dp"
                 android:layout_weight="1"
                 android:max="100"
-                android:progressBackgroundTint="#400A0A0A"
-                android:progressTint="#FF0A0A0A" />
+                android:progressBackgroundTint="#38FFFFFF"
+                android:progressTint="#FFFF9930" />
         </LinearLayout>
 
 
@@ -143,9 +143,9 @@
                 android:id="@+id/card_avatar"
                 android:layout_width="30dp"
                 android:layout_height="30dp"
-                android:background="@drawable/order_card_avatar"
+                android:background="@drawable/order_widget_avatar"
                 android:gravity="center"
-                android:textColor="#FFFF9930"
+                android:textColor="#FF0A0A0A"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -173,7 +173,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="#FF0A0A0A"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -183,7 +183,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="#B30A0A0A"
+                    android:textColor="#BFFFFFFF"
                     android:textSize="12sp"
                     android:visibility="gone" />
             </LinearLayout>
@@ -199,7 +199,7 @@
                 android:paddingRight="14dp"
                 android:text="@string/order_card_track"
                 android:textAllCaps="false"
-                android:textColor="#FFFFFFFF"
+                android:textColor="#FF0A0A0A"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -219,7 +219,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="@string/order_widget_no_order"
-            android:textColor="#FF0A0A0A"
+            android:textColor="#FFFFFFFF"
             android:textSize="14sp" />
 
         <Button
@@ -231,6 +231,6 @@
             android:paddingLeft="16dp"
             android:paddingRight="16dp"
             android:text="@string/order_widget_order"
-            android:textColor="#FFFFFFFF" />
+            android:textColor="#FF0A0A0A" />
     </LinearLayout>
 </FrameLayout>
