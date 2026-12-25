@@ -326,8 +326,10 @@ class HomeOffersRow extends StatelessWidget {
         final deals = services.browse.offers.take(10).toList();
         // Taller than the other rails as the text grows: the name and the
         // facts line both wrap in a card 230 wide (320 px at 200%).
-        // Just the card's content (UI audit H4: no empty middle).
-        final height = 128 + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 250;
+        // Just the card's content (UI audit H4: no empty middle), with room
+        // for a facts line that wraps; it overflowed at 128 (12 px at normal
+        // text, 103 px at 320 px wide and 200%).
+        final height = 144 + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 400;
         if (deals.isEmpty) {
           // Grey cards hold the row's place while the first list loads.
           if (!loading) return const SizedBox.shrink();
@@ -609,8 +611,9 @@ class HomePopularNearYou extends StatelessWidget {
         if (picked.length < 2) return const SizedBox.shrink();
         const cardWidth = 240.0;
         // Extra room at large type: the name, the facts and the offer wrap
-        // in a card 240 wide (Home at 320 px and 200%).
-        final height = _railHeight(context, cardWidth * 9 / 16 + 92) + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 80;
+        // in a card 240 wide (Home at 320 px and 200%); 110, not 80, since
+        // the UI audit's type ramp and 4 px gap under the name.
+        final height = _railHeight(context, cardWidth * 9 / 16 + 92) + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 110;
         return _section(
           children: [
             HomeSectionHeader(title: tr('Popular near you')),

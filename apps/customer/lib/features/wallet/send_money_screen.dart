@@ -216,7 +216,6 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         );
 
   List<Widget> _details(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return [
       WalletSectionTitle(tr('To')),
       TextField(
