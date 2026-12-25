@@ -390,7 +390,7 @@ void main() {
         find.descendant(of: find.byKey(const Key('confirm-summary-total')), matching: find.byType(Text)).last,
       );
       expect(find.textContaining(total.data!), findsWidgets);
-      expect(find.textContaining('Confirm Order  ·  ${total.data}'), findsOneWidget);
+      expect(find.textContaining('Confirm order  ·  ${total.data}'), findsOneWidget);
       expect(find.byKey(const Key('confirm-summary-other')), findsNothing);
     });
 

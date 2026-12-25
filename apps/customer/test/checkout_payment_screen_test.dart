@@ -160,7 +160,7 @@ void main() {
     expect(find.text('WELCOME10 applied: 850 FC off'), findsOneWidget);
     expect(find.byKey(const Key('checkout-code-discount')), findsOneWidget);
     expect(total(tester), '9 150 FC');
-    expect(find.textContaining('Confirm Order  ·  9 150 FC'), findsOneWidget);
+    expect(find.textContaining('Confirm order  ·  9 150 FC'), findsOneWidget);
 
     await tester.tap(find.textContaining('Confirm order'));
     await settle(tester);
