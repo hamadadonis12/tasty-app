@@ -140,6 +140,14 @@ class TastyTypography {
 
   /// Full Material 3 [TextTheme] anchored on the Stitch ramp.
   ///
+  /// The everyday ramp (UI audit, Dec 2026), one size per level:
+  /// page title 24 (headlineSmall), app bar title 20 (titleLarge), section
+  /// title 18 bold (titleMedium), card title 15 bold (titleSmall), body 14
+  /// (bodyMedium; 15 for long reading, bodyLarge), details 13 grey
+  /// (bodySmall), buttons 15 bold (labelLarge), chips and meta 13
+  /// (labelMedium), badges 11 (labelSmall). Bold means "title or price";
+  /// screens take these styles instead of typing sizes and weights.
+  ///
   /// Color comes from the supplied [ColorScheme] so the same builder works
   /// for both light and dark themes.
   static TextTheme textThemeFor(ColorScheme scheme) {
@@ -183,37 +191,39 @@ class TastyTypography {
         color: onSurface,
       ),
       headlineSmall: _f(
-        fontSize: 22,
-        height: 1.25,
+        fontSize: 24,
+        height: 1.22,
+        letterSpacing: -0.3,
         fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       titleLarge: _f(
         fontSize: 20,
         height: 1.3,
-        fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
+        fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       titleMedium: _f(
-        fontSize: 17,
+        fontSize: 18,
         height: 1.3,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       titleSmall: _f(
         fontSize: 15,
         height: 1.3,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       bodyLarge: _f(
-        fontSize: 16,
+        fontSize: 15,
         height: 1.45,
         fontWeight: FontWeight.w400,
         color: onSurface,
       ),
       bodyMedium: _f(
-        fontSize: 15,
+        fontSize: 14,
         height: 1.45,
         fontWeight: FontWeight.w400,
         color: onSurface,
@@ -225,16 +235,14 @@ class TastyTypography {
         color: onSurfaceVariant,
       ),
       labelLarge: _f(
-        fontSize: 14,
-        height: 1.4,
-        letterSpacing: 0.1,
-        fontWeight: FontWeight.w600,
+        fontSize: 15,
+        height: 1.35,
+        fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       labelMedium: _f(
-        fontSize: 12,
-        height: 1.4,
-        letterSpacing: 0.12,
+        fontSize: 13,
+        height: 1.35,
         fontWeight: FontWeight.w500,
         color: onSurfaceVariant,
       ),

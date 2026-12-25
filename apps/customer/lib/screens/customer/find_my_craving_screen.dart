@@ -163,8 +163,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: Text(tr('Find My Craving')),
-        centerTitle: true,
+        title: Text(tr('Find my craving')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(TastySpacing.marginPage),
@@ -172,19 +171,15 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
           // Hero
           Container(
             padding: const EdgeInsets.all(20),
+            // Flat colour, no fade or shadow (UI audit: gradients only where
+            // text sits on a photo).
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  scheme.primaryContainer,
-                  scheme.primaryContainer.withValues(alpha: 0.4),
-                ],
-              ),
+              color: scheme.primaryContainer,
               borderRadius: TastyRadii.cardRadius,
-              boxShadow: TastyShadows.ambient,
             ),
             child: Row(
               children: [
-                const Text('🪄', style: TextStyle(fontSize: 36)),
+                Icon(Icons.restaurant_menu, size: 32, color: scheme.onPrimaryContainer),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -247,7 +242,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
             onPressed: _checking ? null : _findCraving,
             icon: _checking
                 ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.auto_awesome),
+                : const Icon(Icons.restaurant_menu),
             label: Text(tr('Find my craving')),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
@@ -326,7 +321,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
             else
               for (final rec in _recs) ...[
                 _RecCard(rec: rec),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
               ],
           ],
         ],
@@ -406,14 +401,14 @@ class _RecCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       rec.restaurant.cuisine,
                       style: text.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,

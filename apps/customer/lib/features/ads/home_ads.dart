@@ -93,7 +93,7 @@ class _HomeAdCarouselState extends State<HomeAdCarousel> {
     if (next == 0) {
       _pages.jumpToPage(0);
     } else {
-      _pages.nextPage(duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      _pages.nextPage(duration: TastyMotion.durationLg, curve: TastyMotion.standard);
     }
   }
 
@@ -149,7 +149,7 @@ class _HomeAdCarouselState extends State<HomeAdCarousel> {
                     children: [
                       for (var i = 0; i < banners.length; i++)
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                          duration: TastyMotion.durationSm,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           width: i == _page ? 18 : 6,
                           height: 6,
@@ -438,7 +438,7 @@ void _showPromoCode(BuildContext context, String code, String title) {
               SheetHeader(title: title),
               const SizedBox(height: TastySpacing.stackMd),
               Text(tr('Promo code'), style: text.labelMedium),
-              SelectableText(code, key: const Key('ad-promo-code'), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+              SelectableText(code, key: const Key('ad-promo-code'), style: text.headlineSmall),
               const SizedBox(height: 4),
               Text(tr('Type this code at checkout to use it.'), style: text.bodySmall),
               const SizedBox(height: TastySpacing.stackMd),

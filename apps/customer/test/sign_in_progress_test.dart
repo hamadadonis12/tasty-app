@@ -40,14 +40,14 @@ void main() {
             body: Center(
               child: FilledButton(
                 onPressed: () => showAuthGate(context, session: session, progress: progress),
-                child: const Text('Confirm Order'),
+                child: const Text('Confirm order'),
               ),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('Confirm Order'));
+    await tester.tap(find.text('Confirm order'));
     await tester.pumpAndSettle();
   }
 

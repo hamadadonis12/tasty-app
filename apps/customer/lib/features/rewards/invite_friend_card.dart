@@ -73,7 +73,7 @@ class _InviteFriendCardState extends State<InviteFriendCard> {
                         tr('Invite a friend, earn {points} points', {'points': '${status.rewardPoints}'}),
                         style: text.titleSmall,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         tr('Share your code {code}. You get the points after their first delivered order.', {'code': status.code}),
                         style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

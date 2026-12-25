@@ -226,9 +226,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         keyboardType: TextInputType.phone,
         decoration: walletInput(context, hint: tr('Their phone number'), prefixIcon: const Icon(Icons.person_search_outlined)),
       ),
-      const SizedBox(height: 6),
-      Text(tr('Only people with a TastyLife account. You see their name before anything is sent.'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
+      Text(tr('Only people with a TastyLife account. You see their name before anything is sent.'), style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 12),
       WalletBigAmount(
         caption: Text(
           tr('From your balance of {amount}', {'amount': formatMoney(_summary.balanceCentimes, _summary.currency)}),
@@ -244,9 +244,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           decoration: WalletBigAmount.fieldDecoration(context, hint: '0', semantics: tr('Amount (FC)')),
         ),
       ),
-      const SizedBox(height: 18),
-      Text(tr('Note (optional)'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 6),
+      const SizedBox(height: 16),
+      Text(tr('Note (optional)'), style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 8),
       TextField(
         key: const Key('send-note'),
         controller: _note,
@@ -255,7 +255,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         decoration: walletInput(context, hint: tr('Lunch, thanks!')),
       ),
       ?_errorText(context),
-      const SizedBox(height: 14),
+      const SizedBox(height: 12),
       WalletNote(tr('We text you a code to confirm. Money sent to the right person can\'t be taken back, so check the name.'), icon: Icons.shield_outlined),
     ];
   }
@@ -279,7 +279,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
               height: 46,
               alignment: Alignment.center,
               decoration: const BoxDecoration(color: Color(0xFF1D1915), shape: BoxShape.circle),
-              child: Text(_initials(prepared.recipient.name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: TastyColors.primary)),
+              child: Text(_initials(prepared.recipient.name), style: Theme.of(context).textTheme.titleSmall?.copyWith(color: TastyColors.primary)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -289,23 +289,23 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                   Text(
                     tr('Send {amount} to {name}?', {'amount': formatMoney(prepared.transfer.amountCentimes, prepared.transfer.currency), 'name': who}),
                     key: const Key('send-confirm-title'),
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
-                  Text(prepared.recipient.phone, key: const Key('send-recipient-phone'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-                  if (prepared.transfer.note != null) Text('“${prepared.transfer.note}”', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                  Text(prepared.recipient.phone, key: const Key('send-recipient-phone'), style: Theme.of(context).textTheme.bodySmall),
+                  if (prepared.transfer.note != null) Text('“${prepared.transfer.note}”', style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),
           ],
         ),
       ),
-      const SizedBox(height: 10),
-      Text(tr('Check the name. Money sent to the wrong person can only be returned by TastyLife support.'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 26),
-      Text(tr('Enter the code we texted you'), style: TextStyle(fontFamily: TastyTypography.displayFontFamily, fontSize: 18, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+      const SizedBox(height: 12),
+      Text(tr('Check the name. Money sent to the wrong person can only be returned by TastyLife support.'), style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 28),
+      Text(tr('Enter the code we texted you'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 4),
-      Text(tr('We sent a code to {phone}. Type it to send the money.', {'phone': prepared.codeSentTo}), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 14),
+      Text(tr('We sent a code to {phone}. Type it to send the money.', {'phone': prepared.codeSentTo}), style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 12),
       TextField(
         key: const Key('send-code'),
         controller: _code,
@@ -347,7 +347,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           ),
         ),
       ),
-      const SizedBox(height: 22),
+      const SizedBox(height: 24),
       Text(
         tr('{amount} sent to {name}', {
           'amount': formatMoney(prepared.transfer.amountCentimes, prepared.transfer.currency),
@@ -355,18 +355,18 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         }),
         key: const Key('send-success'),
         textAlign: TextAlign.center,
-        style: TextStyle(fontFamily: TastyTypography.displayFontFamily, fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: scheme.onSurface),
+        style: Theme.of(context).textTheme.headlineSmall,
       ),
       const SizedBox(height: 8),
-      Text(tr('They have been told.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 14),
+      Text(tr('They have been told.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 12),
       Center(
         child: Text.rich(
           TextSpan(children: [
             TextSpan(text: tr('New balance ')),
             TextSpan(text: formatMoney(widget.controller.balance, _summary.currency), style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSurface)),
           ]),
-          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
     ];

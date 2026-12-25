@@ -7,6 +7,7 @@ import '../../models/restaurant.dart';
 import '../../screens/customer/restaurant_detail_screen.dart';
 import '../../state/cart_controller.dart';
 import '../session/customer_services.dart';
+import '../../widgets/empty_state.dart';
 
 /// `favourites` - the restaurants the customer hearted, in one place
 /// (TL-048). There was no list anywhere: a heart filled and that was all.
@@ -37,14 +38,11 @@ class FavouritesScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
               children: [
-                Icon(Icons.favorite_border, size: 48, color: scheme.onSurfaceVariant),
-                const SizedBox(height: TastySpacing.stackMd),
-                Text(tr('No favourites yet'), key: const Key('favourites-empty'), style: text.titleMedium, textAlign: TextAlign.center),
-                const SizedBox(height: TastySpacing.stackSm),
-                Text(
-                  tr('Tap the heart on a restaurant to keep it here.'),
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                  textAlign: TextAlign.center,
+                TastyEmptyState(
+                  icon: Icons.favorite_border,
+                  title: tr('No favourites yet'),
+                  titleKey: const Key('favourites-empty'),
+                  message: tr('Tap the heart on a restaurant to keep it here.'),
                 ),
               ],
             );

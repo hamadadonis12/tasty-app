@@ -59,7 +59,7 @@ void main() {
         'confirmation page', (tester) async {
       await pump(tester, const CheckoutPaymentScreen());
 
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));
@@ -79,7 +79,7 @@ void main() {
     testWidgets('Back cannot return to the completed checkout', (tester) async {
       await pump(tester, const CheckoutPaymentScreen());
 
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));
@@ -91,7 +91,7 @@ void main() {
     testWidgets('a double tap places exactly one order', (tester) async {
       await pump(tester, const CheckoutPaymentScreen());
 
-      final confirm = find.textContaining('Confirm Order');
+      final confirm = find.textContaining('Confirm order');
 
       await tester.tap(confirm);
       // Tapped again before the first request has come back.
@@ -108,7 +108,7 @@ void main() {
         (tester) async {
       await pump(tester, const CheckoutPaymentScreen());
 
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));

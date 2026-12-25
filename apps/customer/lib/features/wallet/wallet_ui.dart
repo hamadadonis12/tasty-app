@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 /// Shared pieces of the wallet's own screens in the approved 2027 design
 /// (design "TastyLife Wallet: customer app", boards TopUp, Send, Receipt):
-/// a round back button with the title, a scrolling body and a fixed bar at
+/// the app's back button with the title, a scrolling body and a fixed bar at
 /// the bottom for the main button. Works in light and dark.
 class WalletPage extends StatelessWidget {
   const WalletPage({super.key, required this.title, required this.children, this.bottom});
@@ -24,22 +24,12 @@ class WalletPage extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 12, TastySpacing.marginPage, 8),
+              padding: const EdgeInsets.fromLTRB(4, 4, TastySpacing.marginPage, 8),
               child: Row(
                 children: [
-                  Material(
-                    color: scheme.surfaceContainer,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => Navigator.of(context).maybePop(),
-                      child: Tooltip(
-                        message: MaterialLocalizations.of(context).backButtonTooltip,
-                        child: SizedBox(width: 44, height: 44, child: Icon(Icons.chevron_left_rounded, size: 24, color: scheme.onSurface)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
+                  // The app's one back button (UI audit), not a grey circle.
+                  const BackButton(),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Semantics(
                       header: true,
@@ -270,22 +260,16 @@ class WalletChoiceRow extends StatelessWidget {
   }
 }
 
-/// A plain input box of the wallet screens: white, rounded, thin border.
+/// An input box of the wallet screens: the app's one filled box (UI audit:
+/// the wallet had its own white outlined boxes), with the label above.
 InputDecoration walletInput(BuildContext context, {String? hint, Widget? prefixIcon, String? label}) {
   final scheme = Theme.of(context).colorScheme;
-  final border = OutlineInputBorder(borderRadius: TastyRadii.mdRadius, borderSide: BorderSide(color: scheme.outlineVariant));
   return InputDecoration(
     hintText: hint,
     // An example, not something typed: clearly fainter than real text.
     hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.55)),
     labelText: label,
     prefixIcon: prefixIcon,
-    filled: true,
-    fillColor: scheme.surfaceContainerLowest,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-    border: border,
-    enabledBorder: border,
-    focusedBorder: border.copyWith(borderSide: BorderSide(color: scheme.onSurface, width: 1.5)),
   );
 }
 

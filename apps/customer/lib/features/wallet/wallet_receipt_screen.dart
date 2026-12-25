@@ -73,7 +73,6 @@ class WalletReceiptScreen extends StatelessWidget {
                   foregroundColor: scheme.onSurface,
                   side: BorderSide(color: scheme.surfaceContainerHighest),
                   shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
-                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 child: Text(tr('Copy reference')),
               ),
@@ -86,12 +85,7 @@ class WalletReceiptScreen extends StatelessWidget {
               child: FilledButton(
                 key: const Key('receipt-done'),
                 onPressed: () => Navigator.of(context).pop(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: scheme.onSurface,
-                  foregroundColor: scheme.surface,
-                  shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
-                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
+                // The app's orange main button (UI audit: no black ones).
                 child: Text(tr('Done')),
               ),
             ),
@@ -106,12 +100,12 @@ class WalletReceiptScreen extends StatelessWidget {
             height: 64,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: markColors.$1, shape: BoxShape.circle),
-            child: Text(mark, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: markColors.$2)),
+            child: Text(mark, style: Theme.of(context).textTheme.titleLarge?.copyWith(color: markColors.$2)),
           ),
         ),
-        const SizedBox(height: 10),
-        Text(title, key: const Key('receipt-title'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface)),
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
+        Text(title, key: const Key('receipt-title'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
         Text(
           (incoming ? '+' : '−') + formatMoney(line.amountCentimes.abs(), line.currency),
           key: const Key('receipt-amount'),
@@ -125,7 +119,7 @@ class WalletReceiptScreen extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -135,7 +129,7 @@ class WalletReceiptScreen extends StatelessWidget {
               children: [
                 Icon(Icons.check_rounded, size: 14, color: green),
                 const SizedBox(width: 6),
-                Text(_badge, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: green)),
+                Text(_badge, style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: green)),
               ],
             ),
           ),
@@ -159,13 +153,13 @@ class WalletReceiptScreen extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(row.$1, style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
+                      Text(row.$1, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Text(
                           row.$2,
                           textAlign: TextAlign.right,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: scheme.onSurface, fontFeatures: const [FontFeature.tabularFigures()]),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()]),
                         ),
                       ),
                     ],
@@ -174,11 +168,11 @@ class WalletReceiptScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         if (line.kind == 'payment')
           Text(
             tr('If the order is cancelled or an item is missing, the refund comes back to your wallet straight away.'),
-            style: TextStyle(fontSize: 13, height: 1.55, color: scheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.55),
           ),
       ],
     );

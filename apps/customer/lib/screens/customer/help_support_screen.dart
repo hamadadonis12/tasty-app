@@ -200,7 +200,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: Text(tr('Help & Support')),
+        title: Text(tr('Help and support')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(TastySpacing.marginPage),
@@ -263,14 +263,16 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           ),
           const SizedBox(height: TastySpacing.stackSm),
-          FilledButton.icon(
+          // One main button per screen (UI audit): the message is the
+          // outlined one.
+          OutlinedButton.icon(
             key: const Key('help-send-message'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const ContactSupportScreen()),
             ),
             icon: const Icon(Icons.chat_bubble_outline),
             label: Text(tr('Send us a message')),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           ),
           const SizedBox(height: TastySpacing.stackSm),
           // Full number and address, on rows that wrap (TL-012): the tiles

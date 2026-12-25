@@ -103,7 +103,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = _fieldKeys[first]?.currentContext;
       if (context != null && context.mounted) {
-        Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 250), alignment: 0.2);
+        Scrollable.ensureVisible(context, duration: TastyMotion.durationMd, alignment: 0.2);
       }
     });
   }
@@ -757,7 +757,6 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
           : (_) => setState(() => _fieldErrors.remove(field)),
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
         errorText: field == null ? null : _fieldErrors[field],
         errorMaxLines: 3,
       ),

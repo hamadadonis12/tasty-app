@@ -87,7 +87,6 @@ class OfferLabel extends StatelessWidget {
 /// header shows a restaurant's offers; the Offers screen one, with
 /// [restaurantName] saying where it is on.
 Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers, {String? restaurantName}) {
-  HapticFeedback.lightImpact();
   final scheme = Theme.of(context).colorScheme;
   final text = Theme.of(context).textTheme;
   return showModalBottomSheet<void>(
@@ -97,7 +96,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
     backgroundColor: scheme.surfaceContainerLowest,
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
     ),
     builder: (sheetContext) => SafeArea(
       child: Padding(
@@ -138,7 +137,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
                             child: Text(
                               offerLabel(offers[i]),
                               key: Key('offer-$i-label'),
-                              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                              style: text.titleMedium,
                             ),
                           ),
                         ],
@@ -206,7 +205,6 @@ class _CodeToCopy extends StatelessWidget {
             key: Key('offer-$index-copy'),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: code));
-              HapticFeedback.lightImpact();
               if (!context.mounted) return;
               Navigator.of(context).pop();
               if (!pageContext.mounted) return;

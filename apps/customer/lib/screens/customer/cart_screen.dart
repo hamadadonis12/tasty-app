@@ -19,6 +19,7 @@ import 'checkout_payment_screen.dart';
 import 'customize_order_screen.dart';
 import 'restaurant_detail_screen.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/empty_state.dart';
 
 /// Cart bag — listing every line in [CartController], stepper to adjust,
 /// swipe / icon to remove. Sticky "Checkout · subtotal" CTA at the bottom.
@@ -364,7 +365,7 @@ class _CartScreenState extends State<CartScreen> {
             // Clear the frosted app bar (status bar + toolbar) at the top.
             padding: EdgeInsets.fromLTRB(TastySpacing.marginPage, top, TastySpacing.marginPage, 140),
             itemCount: header.length + cart.items.length + footer.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (_, i) {
               if (i < header.length) return header[i];
               final line = i - header.length;
@@ -788,51 +789,18 @@ class _LineRow extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: TastyColors.brandOrangeTint,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.shopping_bag_outlined,
-                size: 44,
-                color: TastyColors.brandOrangeDeep,
-              ),
-            ),
-            const SizedBox(height: TastySpacing.stackLg),
-            Text(
-              tr('Your bag is empty'),
-              style: text.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tr('Browse restaurants and tap a dish to add it here.'),
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: TastySpacing.stackLg),
-            FilledButton.icon(
-              // To the restaurants, not back to the last menu (TL-053).
-              onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-              icon: const Icon(Icons.explore_outlined),
-              label: Text(tr('Browse restaurants')),
-              style: FilledButton.styleFrom(
-                backgroundColor: TastyColors.brandOrange,
-                foregroundColor: TastyColors.brandInk,
-              ),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: TastyEmptyState(
+          icon: Icons.shopping_bag_outlined,
+          title: tr('Your bag is empty'),
+          message: tr('Browse restaurants and tap a dish to add it here.'),
+          action: FilledButton.icon(
+            // To the restaurants, not back to the last menu (TL-053).
+            onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+            icon: const Icon(Icons.explore_outlined),
+            label: Text(tr('Browse restaurants')),
+          ),
         ),
       ),
     );

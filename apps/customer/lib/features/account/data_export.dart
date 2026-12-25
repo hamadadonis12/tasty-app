@@ -258,7 +258,7 @@ class DataExportScreen extends StatelessWidget {
               style: const pw.TextStyle(fontSize: 10, color: muted),
             ),
           for (final (heading, lines) in summary.sections) ...[
-            pw.SizedBox(height: 14),
+            pw.SizedBox(height: 12),
             pw.Text(heading, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             for (final line in lines) pw.Text(line, style: const pw.TextStyle(fontSize: 10)),

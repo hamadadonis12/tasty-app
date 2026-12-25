@@ -121,8 +121,11 @@ class FilterChips extends StatelessWidget {
                   showCheckmark: false,
                   label: Text(filter.label),
                   selected: on,
-                  selectedColor: scheme.primary,
-                  labelStyle: text.labelLarge?.copyWith(color: on ? scheme.onPrimary : scheme.onSurface),
+                  // The app's one chip (theme): 13 text, orange when picked.
+                  labelStyle: text.labelMedium?.copyWith(
+                    color: on ? scheme.onPrimary : scheme.onSurface,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                  ),
                   onSelected: (value) {
                     HapticFeedback.selectionClick();
                     final next = {...active};

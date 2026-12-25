@@ -134,7 +134,6 @@ class DealRestaurantRow extends StatelessWidget {
       child: InkWell(
         borderRadius: TastyRadii.cardRadius,
         onTap: () {
-          HapticFeedback.lightImpact();
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: r)));
         },
         child: Padding(
@@ -156,7 +155,7 @@ class DealRestaurantRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -180,10 +179,10 @@ class DealRestaurantRow extends StatelessWidget {
                         if (r.freeDelivery && !r.deals.any((d) => d.isFreeDelivery))
                           DealPill(label: tr('Free delivery'), icon: Icons.pedal_bike),
                         if (r.promoted && r.offers.isEmpty && r.deals.isEmpty && !r.freeDelivery)
-                          DealPill(label: tr('Featured'), icon: Icons.auto_awesome_outlined),
+                          DealPill(label: tr('Featured'), icon: Icons.storefront_outlined),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     if (r.status.state != BranchState.open) ...[
                       BranchStateChip(status: r.status),
                       const SizedBox(height: 4),

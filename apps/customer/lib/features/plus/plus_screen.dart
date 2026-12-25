@@ -160,7 +160,7 @@ class _PlusScreenState extends State<PlusScreen> {
                           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                           child: Text(tr('Try Plus free for {days} days', {'days': '${overview.trialDays}'})),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(
                           tr('Nothing to pay and nothing renews after. Once per customer.'),
                           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -304,7 +304,7 @@ class _PlanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(plan.name, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          Text(plan.name, style: text.titleMedium),
           const SizedBox(height: 4),
           Text(
             tr('{price} for {period}', {'price': formatMoney(plan.priceMinor, plan.currency), 'period': period}),

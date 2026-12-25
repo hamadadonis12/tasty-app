@@ -209,7 +209,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
             onChanged: (_) => setState(() => _chosen = null),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Row(
           children: [
             for (final (i, chip) in _chips.indexed)
@@ -229,7 +229,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
               ],
           ],
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 28),
         WalletSectionTitle(tr('Pay from')),
         if (summary.mobileMoneyTopUp)
           for (final network in _networks.entries)
@@ -253,7 +253,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
               onTap: _busy ? null : () => setState(() => _source = 'card:${card.id}'),
             ),
         if (!_source.startsWith('card:')) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           TextField(
             key: const Key('top-up-phone'),
             controller: _phone,
@@ -263,7 +263,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ),
         ],
         if (_waitingFor != null) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: TastyRadii.cardRadius),
@@ -277,10 +277,10 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ),
         ],
         if (_error != null) ...[
-          const SizedBox(height: 14),
-          Text(_error!, key: const Key('top-up-error'), style: TextStyle(color: scheme.error, fontSize: 14)),
+          const SizedBox(height: 12),
+          Text(_error!, key: const Key('top-up-error'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.error)),
         ],
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
         WalletNote(
           summary.topUpMaxCentimes > 0
               ? tr('You approve the payment on your phone with your mobile money PIN. Up to {max} at a time.', {'max': formatMoney(summary.topUpMaxCentimes, summary.currency)})
@@ -307,10 +307,11 @@ class _Preset extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? scheme.onSurface : scheme.surfaceContainerLowest,
+        // Orange when picked, like every choice in the app (UI audit).
+        color: selected ? scheme.primary : scheme.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
           borderRadius: TastyRadii.mdRadius,
-          side: BorderSide(color: selected ? scheme.onSurface : scheme.surfaceContainerHighest),
+          side: BorderSide(color: selected ? scheme.primary : scheme.surfaceContainerHighest),
         ),
         child: InkWell(
           borderRadius: TastyRadii.mdRadius,
@@ -323,11 +324,9 @@ class _Preset extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
                     label,
-                    style: TextStyle(
-                      fontFamily: TastyTypography.displayFontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? scheme.surface : scheme.onSurface,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: selected ? scheme.onPrimary : scheme.onSurface,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),

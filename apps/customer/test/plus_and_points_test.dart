@@ -116,18 +116,21 @@ void main() {
     });
   });
 
-  group('the craving search on Home', () {
+  group('the craving search', () {
     setUp(installFakeNetworkImages);
     tearDown(teardownFakeBackend);
 
-    testWidgets('is a button in the search bar that opens Find My Craving', (tester) async {
+    testWidgets('is not on Home (UI audit) and opens from search', (tester) async {
       await guestBrowsingSession(FakeBackend());
       await pumpShell(tester);
 
-      final button = find.byKey(const Key('home-ask-craving'));
-      expect(button, findsOneWidget);
-      expect(find.text('Ask for a craving'), findsOneWidget);
-      await tester.tap(button);
+      // Home's search bar is search only: no craving button beside it.
+      expect(find.byKey(const Key('home-ask-craving')), findsNothing);
+      expect(find.text('Ask for a craving'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('home-search')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('search-find-my-craving')));
       await tester.pumpAndSettle();
       expect(find.byType(FindMyCravingScreen), findsOneWidget);
     });

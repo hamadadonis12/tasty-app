@@ -1,5 +1,4 @@
 import 'dart:io' show Platform;
-import 'dart:math' as math;
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/foundation.dart';
@@ -123,7 +122,7 @@ class PaymentProgressSheet extends StatelessWidget {
                     height: 72,
                     child: Center(
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
+                        duration: TastyMotion.durationMd,
                         child: switch (s.stage) {
                           PaymentProgressStage.processing => const ProcessingArt(key: ValueKey('art')),
                           PaymentProgressStage.success => const _ResultMark(key: ValueKey('ok'), success: true),
@@ -134,7 +133,7 @@ class PaymentProgressSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(title, textAlign: TextAlign.center, style: text.titleMedium),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     detail,
                     textAlign: TextAlign.center,
@@ -156,7 +155,7 @@ class PaymentProgressSheet extends StatelessWidget {
                     ),
                   ],
                   if (s.stage == PaymentProgressStage.failed) ...[
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
                     FilledButton(
                       key: const Key('payment-progress-try-again'),
                       onPressed: onTryAgain,
@@ -189,112 +188,24 @@ class PaymentProgressSheet extends StatelessWidget {
 
 Color _green(Brightness b) => b == Brightness.dark ? const Color(0xFF81C784) : const Color(0xFF2E7D32);
 
-/// A switch whose knob slides, then a card: the two take turns, as the
-/// processing art in HungerStation's sheet.
-class ProcessingArt extends StatefulWidget {
+/// The waiting mark: an orange progress ring, the same as "Placing your
+/// order" (UI audit: the old art was a sliding switch, which read as a
+/// setting). Still while [PaymentProgress.animate] is off, so tests settle.
+class ProcessingArt extends StatelessWidget {
   const ProcessingArt({super.key});
 
   @override
-  State<ProcessingArt> createState() => _ProcessingArtState();
-}
-
-class _ProcessingArtState extends State<ProcessingArt> with SingleTickerProviderStateMixin {
-  late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
-
-  @override
-  void initState() {
-    super.initState();
-    if (PaymentProgress.animate) _loop.repeat();
-  }
-
-  @override
-  void dispose() {
-    _loop.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final deep = dark ? const Color(0xFF8F87E8) : const Color(0xFF3C3489);
-    final soft = dark ? const Color(0xFF534AB7) : const Color(0xFF7F77DD);
-    return AnimatedBuilder(
-      animation: _loop,
-      builder: (context, _) {
-        final t = _loop.value;
-        final showCard = t >= 0.5;
-        // Within each half: the knob slides across and back.
-        final half = (t % 0.5) / 0.5;
-        final knob = Curves.easeInOut.transform(math.min(1.0, half < 0.5 ? half * 2 : (1 - half) * 2));
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: showCard
-              ? Container(
-                  key: const ValueKey('card'),
-                  width: 72,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: soft,
-                    border: Border.all(color: deep, width: 3),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      const SizedBox(height: 10),
-                      Container(height: 7, color: TastyColors.primary),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Container(
-                          width: 14,
-                          height: 8,
-                          decoration: BoxDecoration(color: TastyColors.primary, borderRadius: BorderRadius.circular(2)),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : Container(
-                  key: const ValueKey('switch'),
-                  width: 64,
-                  height: 34,
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(color: deep, borderRadius: BorderRadius.circular(17)),
-                  child: Stack(
-                    children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Opacity(
-                          opacity: 1 - knob,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final o in [0.6, 1.0]) ...[
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(color: soft.withValues(alpha: o), shape: BoxShape.circle),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment(-1 + 2 * knob, 0),
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-        );
-      },
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: CircularProgressIndicator(
+        strokeWidth: 4,
+        value: PaymentProgress.animate ? null : 0.25,
+        color: scheme.primary,
+        backgroundColor: scheme.primary.withValues(alpha: 0.15),
+      ),
     );
   }
 }
@@ -311,8 +222,8 @@ class _ResultMark extends StatelessWidget {
     final color = success ? _green(b) : TastyColors.discountFor(b);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: PaymentProgress.animate ? 0.3 : 1, end: 1),
-      duration: const Duration(milliseconds: 450),
-      curve: Curves.easeOutBack,
+      duration: TastyMotion.durationLg,
+      curve: TastyMotion.emphasizedDecelerate,
       builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
       child: Container(
         width: 64,

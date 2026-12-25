@@ -23,6 +23,7 @@ import 'restaurant_detail_screen.dart';
 import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
 import '../../services/analytics.dart';
+import '../../widgets/empty_state.dart';
 
 /// `smart_search_experience` — global search across dishes + restaurants.
 ///
@@ -282,9 +283,10 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           onSubmitted: _commitSearch,
+          // The app's one filled box (UI audit: search had its own outline).
           decoration: InputDecoration(
             hintText: tr('Burgers, shawarma, crêpes, Burger Lab…'),
-            border: InputBorder.none,
+            isDense: true,
           ),
         ),
         actions: [
@@ -424,13 +426,13 @@ class _IdleState extends StatelessWidget {
                     padding: const EdgeInsets.all(TastySpacing.stackMd),
                     child: Row(
                       children: [
-                        Icon(Icons.auto_awesome, color: scheme.onSurface),
+                        Icon(Icons.restaurant_menu, color: scheme.onSurface),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(tr('Find My Craving'), style: text.titleSmall),
+                              Text(tr('Find my craving'), style: text.titleSmall),
                               Text(
                                 tr('Pick a mood and see restaurants that match.'),
                                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -675,36 +677,12 @@ class _NoResults extends StatelessWidget {
   const _NoResults();
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.search_off,
-                size: 40,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: TastySpacing.stackLg),
-            Text(tr('No matches'), style: text.headlineSmall),
-            const SizedBox(height: 6),
-            Text(
-              tr('Try a different cuisine, restaurant, or dish name.'),
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: TastyEmptyState(
+          icon: Icons.search_off,
+          title: tr('No matches'),
+          message: tr('Try a different cuisine, restaurant, or dish name.'),
         ),
       ),
     );

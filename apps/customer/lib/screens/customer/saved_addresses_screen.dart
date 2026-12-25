@@ -221,7 +221,7 @@ class _AddressCard extends StatelessWidget {
                             [label, if (address.isDefault) tr('default')].join(' · '),
                             style: text.titleSmall,
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             address.address,
                             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),

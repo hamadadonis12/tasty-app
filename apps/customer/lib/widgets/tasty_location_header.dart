@@ -10,7 +10,7 @@ import 'listenable_selector.dart';
 import 'tasty_density.dart';
 import '../l10n/tr.dart';
 
-/// Toters-style app header: a tinted bar with the active delivery location on
+/// Toters-style app header: a bar with the active delivery location on
 /// the left and quick access to the cart on the right.
 ///
 /// There is no wallet chip. The API has no wallet, so any balance shown here
@@ -44,12 +44,9 @@ class TastyLocationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final topInset = MediaQuery.paddingOf(context).top;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Warm cream tint in light mode; an elevated dark surface in dark mode so
-    // the (light) text and icons stay readable instead of washing out.
-    final headerBg = isDark
-        ? scheme.surfaceContainerHigh
-        : TastyColors.brandOrangeTint;
+    // The page's own colour (UI audit H8): one background for the whole top
+    // of Home, not a tinted band above the greeting.
+    final headerBg = scheme.surface;
 
     return Container(
       color: headerBg,
@@ -111,7 +108,7 @@ class TastyLocationHeader extends StatelessWidget {
           onTap: () => _openAddress(context),
           child: const _LocationLabel(),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -147,7 +144,7 @@ class _LocationBlock extends StatelessWidget {
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        children: [_LocationLabel(), SizedBox(height: 2), _AddressLine()],
+        children: [_LocationLabel(), SizedBox(height: 4), _AddressLine()],
       ),
     );
   }
@@ -171,7 +168,7 @@ class _LocationLabel extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              style: text.titleMedium,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -296,7 +293,7 @@ class _CartsButton extends StatelessWidget {
                                 style: text.labelSmall?.copyWith(
                                   color: TastyColors.brandInk,
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 9.5,
+                                  fontSize: 11,
                                 ),
                               ),
                             ),
@@ -304,7 +301,7 @@ class _CartsButton extends StatelessWidget {
                       ],
                     ),
                     if (showLabel) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         tr('Bag'),
                         maxLines: 1,

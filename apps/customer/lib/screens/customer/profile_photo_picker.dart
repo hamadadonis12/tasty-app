@@ -89,13 +89,12 @@ Future<void> _pickPhoto(BuildContext sheetCtx, ImageSource source) async {
 /// Opens the profile-photo picker. Lets the customer take a photo, choose one
 /// from their gallery, or remove their current photo.
 Future<void> showProfilePhotoPicker(BuildContext context) async {
-  HapticFeedback.lightImpact();
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: false, // draws its own handle
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
     ),
     builder: (sheetCtx) {
       final scheme = Theme.of(sheetCtx).colorScheme;
@@ -122,7 +121,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(tr('Change your photo'), style: text.titleLarge),
               const SizedBox(height: TastySpacing.stackMd),
 
@@ -216,7 +215,7 @@ class _PhotoSourceButton extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                style: text.labelLarge,
               ),
             ],
           ),

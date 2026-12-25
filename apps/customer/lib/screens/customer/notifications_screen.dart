@@ -8,6 +8,7 @@ import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/trust/signed_in_devices_screen.dart';
 import '../../l10n/tr.dart';
 import '../../services/campaign_link.dart';
+import '../../widgets/empty_state.dart';
 
 /// `notifications_updates` — live log of every notification the user has
 /// received, grouped by date (Today / This Week / Earlier).
@@ -392,28 +393,12 @@ class _EmptyNote extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final theme = Theme.of(context).textTheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.cardRadius,
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.notifications_none, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-        ],
-      ),
+    // The first line is the title, the rest the explanation.
+    final lines = text.split('\n');
+    return TastyEmptyState(
+      icon: Icons.notifications_none,
+      title: lines.first,
+      message: lines.length > 1 ? lines.skip(1).join(' ') : null,
     );
   }
 }
@@ -481,7 +466,7 @@ class _Item extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(event.title, style: text.titleSmall),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(event.subtitle, style: text.bodySmall),
                       // A marketing message's picture; nothing if it cannot load.
                       if (event.imageUrl != null)
@@ -499,7 +484,7 @@ class _Item extends StatelessWidget {
                             ),
                           ),
                         ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         _formatRelativeTime(event.timestamp),
                         style: text.labelSmall?.copyWith(

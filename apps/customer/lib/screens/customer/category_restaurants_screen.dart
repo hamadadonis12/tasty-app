@@ -61,7 +61,6 @@ class _CategoryRestaurantsScreenState extends State<CategoryRestaurantsScreen> {
       appBar: AppBar(
         leading: const BackButton(),
         title: Text(widget.categoryLabel),
-        centerTitle: true,
       ),
       body: ListenableBuilder(
         listenable: catalogue,
@@ -148,7 +147,7 @@ class _CategoryRestaurantsScreenState extends State<CategoryRestaurantsScreen> {
                 textAlign: TextAlign.center,
                 style: text.titleMedium,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 tr('Try a different category from the home screen.'),
                 textAlign: TextAlign.center,

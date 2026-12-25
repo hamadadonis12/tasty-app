@@ -197,9 +197,8 @@ class _PayStepState extends State<PayStep> {
           FilledButton(
             key: const Key('checkout-pay'),
             onPressed: widget.onPay,
+            // Solid orange like every main button (UI audit).
             style: FilledButton.styleFrom(
-              backgroundColor: scheme.primaryContainer,
-              foregroundColor: scheme.onPrimaryContainer,
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
             child: Text(
@@ -208,7 +207,7 @@ class _PayStepState extends State<PayStep> {
                   : payment.timedOut
                       ? tr('Check again')
                       : tr('Try again'),
-              style: text.titleSmall?.copyWith(color: scheme.onPrimaryContainer),
+              style: text.titleSmall?.copyWith(color: scheme.onPrimary),
             ),
           ),
         if (!waiting && failure != null && widget.onPayAnotherWay != null)

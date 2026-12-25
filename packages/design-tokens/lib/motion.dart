@@ -2,17 +2,20 @@ import 'package:flutter/animation.dart';
 
 /// Motion tokens — durations and easing curves used across the apps.
 ///
-/// Aligned with Material 3 motion guidelines: short transitions for
-/// state changes, medium for component-level motion, long for hero
-/// transitions across screens.
+/// Three everyday speeds (UI audit, Dec 2026), so movement feels the same
+/// everywhere: quick ([durationSm], 150) for presses and small state
+/// changes, normal ([durationMd], 250) for things that change on screen,
+/// slow ([durationLg], 400) for sheets, pages and carousels. One easing,
+/// [standard]. [durationXs] and [durationXl] are for the rare tick or long
+/// glide.
 class TastyMotion {
   TastyMotion._();
 
   // ---------- Duration tokens ----------
   static const Duration durationXs = Duration(milliseconds: 100);
-  static const Duration durationSm = Duration(milliseconds: 200);
-  static const Duration durationMd = Duration(milliseconds: 300);
-  static const Duration durationLg = Duration(milliseconds: 500);
+  static const Duration durationSm = Duration(milliseconds: 150);
+  static const Duration durationMd = Duration(milliseconds: 250);
+  static const Duration durationLg = Duration(milliseconds: 400);
   static const Duration durationXl = Duration(milliseconds: 700);
 
   // ---------- Easing tokens ----------

@@ -50,7 +50,7 @@ class _BagBarState extends State<BagBar> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    _pop = AnimationController(vsync: this, duration: TastyMotion.durationLg);
     _count = _cart.itemCount;
     _cart.addListener(_onCart);
   }
