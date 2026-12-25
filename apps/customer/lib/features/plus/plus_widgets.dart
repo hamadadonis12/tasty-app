@@ -99,9 +99,11 @@ class _PlusCardState extends State<PlusCard> {
           subtitle = tr('Extra points on every order');
         }
 
+        // A normal white card with an orange mark (UI audit: the grey card
+        // read as switched off).
         return Material(
           key: const Key('plus-card'),
-          color: scheme.tertiaryContainer,
+          color: scheme.surfaceContainerLowest,
           borderRadius: TastyRadii.cardRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -110,7 +112,7 @@ class _PlusCardState extends State<PlusCard> {
               padding: const EdgeInsets.all(TastySpacing.gutterCard),
               child: Row(
                 children: [
-                  Icon(Icons.workspace_premium, color: scheme.onTertiaryContainer, size: 32),
+                  Icon(Icons.workspace_premium, color: scheme.primary, size: 32),
                   const SizedBox(width: TastySpacing.stackMd),
                   Expanded(
                     child: Column(
@@ -122,17 +124,17 @@ class _PlusCardState extends State<PlusCard> {
                           children: [
                             Text(
                               'TastyLife Plus',
-                              style: text.titleMedium?.copyWith(color: scheme.onTertiaryContainer, fontWeight: FontWeight.w800),
+                              style: text.titleSmall,
                             ),
                             if (member) const PlusBadge(),
                           ],
                         ),
                         const SizedBox(height: 4),
-                        Text(subtitle, style: text.bodySmall?.copyWith(color: scheme.onTertiaryContainer)),
+                        Text(subtitle, style: text.bodySmall),
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right, color: scheme.onTertiaryContainer),
+                  Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
                 ],
               ),
             ),

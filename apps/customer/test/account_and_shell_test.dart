@@ -204,8 +204,8 @@ void main() {
 
           final settings = find.byType(AccountProfileScreen);
           final bar = tester.getRect(find.descendant(of: settings, matching: find.byType(AppBar)));
-          // The bar's title: "Account" is also the first group's heading.
-          final title = tester.getRect(find.descendant(of: find.descendant(of: settings, matching: find.byType(AppBar)), matching: find.text('Account')));
+          // The bar's title: "Profile", as the tab says.
+          final title = tester.getRect(find.descendant(of: find.descendant(of: settings, matching: find.byType(AppBar)), matching: find.text('Profile')));
           final back = tester.getRect(find.descendant(of: settings, matching: find.byType(BackButton)));
           final list = find.byKey(const Key('account-list'));
 

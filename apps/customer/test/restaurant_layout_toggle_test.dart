@@ -40,7 +40,7 @@ void main() {
     final outer = tester.state<ScrollableState>(find.byType(Scrollable).first);
     var stalled = 0;
     for (var i = 0; i < 80; i++) {
-      if (find.text('All Restaurants').evaluate().isNotEmpty) break;
+      if (find.text('All restaurants').evaluate().isNotEmpty) break;
       final pos = outer.position;
       final next = (pos.pixels + 400).clamp(
         pos.minScrollExtent,

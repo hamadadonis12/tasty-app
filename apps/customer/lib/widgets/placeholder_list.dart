@@ -107,7 +107,7 @@ class _RestaurantRowShape extends StatelessWidget {
                 FractionallySizedBox(widthFactor: 0.6, child: PlaceholderBox(height: 16)),
                 SizedBox(height: 8),
                 FractionallySizedBox(widthFactor: 0.8, child: PlaceholderBox(height: 12)),
-                SizedBox(height: 10),
+                SizedBox(height: 12),
                 FractionallySizedBox(widthFactor: 0.5, child: PlaceholderBox(height: 12)),
               ],
             ),

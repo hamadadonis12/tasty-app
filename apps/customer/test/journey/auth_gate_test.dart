@@ -56,7 +56,7 @@ void main() {
                 onPressed: () async {
                   outcome = await showAuthGate(context, session: session);
                 },
-                child: const Text('Confirm Order'),
+                child: const Text('Confirm order'),
               ),
             ),
           ),
@@ -64,7 +64,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Confirm Order'));
+    await tester.tap(find.text('Confirm order'));
     await tester.pumpAndSettle();
 
     return outcome;

@@ -20,7 +20,6 @@ import '../../services/campaign_link.dart';
 import '../../services/cases_link.dart';
 import '../../services/order_link.dart';
 import '../../widgets/shell_insets.dart';
-import '../../widgets/update_banner.dart';
 import '../../l10n/tr.dart';
 
 /// The five-tab shell that owns the bottom nav: Home, Offer zone, Orders,
@@ -200,15 +199,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // A newer version is recommended (RM-42); Later puts it away.
-          ListenableBuilder(
-            listenable: CustomerServices.instance.session,
-            builder: (context, _) {
-              final session = CustomerServices.instance.session;
-              if (!session.updateSuggested) return const SizedBox.shrink();
-              return UpdateBanner(session: session);
-            },
-          ),
+          // "A new version" is a small card at the top of Home now (UI
+          // audit H1), not a bar over every tab.
           // The orders on their way, as a floating card above the glass tab
           // bar (HungerStation pass): one card, or a pager with dots when
           // there are a few. Driven by the backend's orders, not by a

@@ -16,6 +16,7 @@ import 'orders_controller.dart';
 import 'pay_now.dart';
 import 'reorder.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/empty_state.dart';
 
 /// Every order this customer has placed, as the backend recorded it.
 ///
@@ -338,7 +339,7 @@ class _OrderCard extends StatelessWidget {
                     Text(
                       window,
                       key: Key('history-window-${order.id}'),
-                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: text.titleSmall,
                     ),
                 ],
                 if (order.canPayNow) ...[
@@ -417,9 +418,6 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-
     // Centred when it fits, scrollable when it does not - which it does not at
     // 320px with 2.0 text scaling.
     return SingleChildScrollView(
@@ -430,13 +428,7 @@ class _Message extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(headline, style: text.titleMedium, textAlign: TextAlign.center),
-            const SizedBox(height: TastySpacing.stackSm),
-            Text(
-              detail,
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
+            TastyEmptyState(icon: Icons.receipt_long_outlined, title: headline, message: detail),
             if (action != null) ...[
               const SizedBox(height: TastySpacing.stackMd),
               FilledButton(

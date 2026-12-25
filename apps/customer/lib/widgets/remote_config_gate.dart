@@ -1,3 +1,4 @@
+import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../api/app_version.dart';
@@ -239,7 +240,7 @@ class _SoftUpdateCard extends StatelessWidget {
     return Material(
       key: const Key('remote-config-soft-update'),
       elevation: 6,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: TastyRadii.cardRadius,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
         child: Column(

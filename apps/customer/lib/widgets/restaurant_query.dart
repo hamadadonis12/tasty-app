@@ -473,7 +473,7 @@ class _CuisineSheetState extends State<_CuisineSheet> {
       final on = cuisine == null ? _chosen.isEmpty : _chosen.contains(cuisine);
       return InkWell(
         key: Key('cuisine-${cuisine ?? 'all'}'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => setState(() {
           if (cuisine == null) {
             _chosen = {};
@@ -493,7 +493,7 @@ class _CuisineSheetState extends State<_CuisineSheet> {
               ),
               child: Icon(cuisine == null ? Icons.apps_rounded : _icon(cuisine), color: on ? scheme.onPrimary : scheme.onSurface),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               cuisine ?? tr('All'),
               maxLines: 2,

@@ -12,6 +12,7 @@ import '../session/customer_services.dart';
 import 'dispute_form.dart';
 import 'refund_words.dart';
 import 'support_screens.dart';
+import '../../widgets/empty_state.dart';
 
 /// Where a reported problem is, in words.
 String disputeStatusLabel(String status) => switch (status) {
@@ -162,15 +163,14 @@ class _MyCasesScreenState extends State<MyCasesScreen> {
                   style: text.bodySmall?.copyWith(color: scheme.error),
                 ),
               ),
-            if (rows.isEmpty) ...[
-              Text(tr('No cases yet'), key: const Key('cases-empty'), style: text.titleMedium, textAlign: TextAlign.center),
-              const SizedBox(height: TastySpacing.stackSm),
-              Text(
-                tr('When you report a problem with an order or write to us, it appears here with our answer.'),
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                textAlign: TextAlign.center,
-              ),
-            ] else
+            if (rows.isEmpty)
+              TastyEmptyState(
+                icon: Icons.forum_outlined,
+                title: tr('No cases yet'),
+                titleKey: const Key('cases-empty'),
+                message: tr('When you report a problem with an order or write to us, it appears here with our answer.'),
+              )
+            else
               for (final row in rows) Padding(padding: const EdgeInsets.only(bottom: TastySpacing.stackSm), child: row),
           ],
         ),

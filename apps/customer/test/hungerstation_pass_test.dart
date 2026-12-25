@@ -449,7 +449,7 @@ void main() {
       expect(find.text('12 Avenue du Commerce'), findsOneWidget);
       expect(find.byKey(const Key('checkout-pickup-directions')), findsOneWidget);
       expect(find.text('Pick-up time'), findsOneWidget);
-      expect(find.text('Delivery Time'), findsNothing);
+      expect(find.text('Delivery time'), findsNothing);
       expect(find.byKey(const Key('confirm-summary-delivery')), findsNothing);
     });
 

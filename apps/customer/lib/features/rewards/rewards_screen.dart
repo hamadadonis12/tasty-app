@@ -508,7 +508,7 @@ class _ChallengeCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               next == null
                   ? tr('All done for this month. A new challenge starts next month.')
@@ -544,7 +544,7 @@ class _ChallengeCard extends StatelessWidget {
                           tr('Order {n}', {'n': '${m.orders}'}),
                           style: text.labelSmall?.copyWith(color: m.reached ? scheme.onPrimary : scheme.onSurfaceVariant),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
                           '+${formatPoints(m.points)}',
                           maxLines: 1,

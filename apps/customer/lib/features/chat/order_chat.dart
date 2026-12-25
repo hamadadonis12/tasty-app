@@ -339,7 +339,7 @@ class _Bubble extends StatelessWidget {
               Text(message.text, style: text.bodyMedium?.copyWith(color: mine ? scheme.onPrimaryContainer : scheme.onSurface)),
               if (message.masked)
                 Text(tr('A phone number or email was hidden.'), style: text.bodySmall?.copyWith(fontStyle: FontStyle.italic)),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

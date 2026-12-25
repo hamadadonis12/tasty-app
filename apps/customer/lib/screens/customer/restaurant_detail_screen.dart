@@ -464,7 +464,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   /// The rating, as it is (plan R5): the average and how many customers gave
   /// one. No breakdown the API does not send, and no invented reviews.
   void _showRatings() {
-    HapticFeedback.lightImpact();
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     showModalBottomSheet<void>(
@@ -472,7 +471,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       showDragHandle: false, // draws its own handle
       backgroundColor: scheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
       ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -575,7 +574,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   }
 
   void _openCategorySheet() {
-    HapticFeedback.lightImpact();
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     showModalBottomSheet<void>(
@@ -584,7 +582,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       backgroundColor: scheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(20),
+          top: Radius.circular(TastyRadii.xl),
         ),
       ),
       builder: (sheetCtx) => SafeArea(
@@ -609,7 +607,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(tr('Categories'), style: text.titleLarge),
               const SizedBox(height: TastySpacing.stackSm),
               Flexible(
@@ -703,7 +701,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 surfaceTintColor: Colors.transparent,
                 leadingWidth: 56,
                 leading: _circleButton(Icons.arrow_back, () {
-                  HapticFeedback.lightImpact();
                   Navigator.of(context).maybePop();
                 }, label: tr('Back')),
                 actions: [
@@ -1451,7 +1448,7 @@ class _ReviewCard extends StatelessWidget {
               const SizedBox(height: 4),
               stars(score.toDouble(), 16),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(review.comment, style: text.bodyMedium),
           ],
         ),
@@ -1617,7 +1614,7 @@ class _InfoTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: text.titleSmall),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(body, style: text.bodyMedium),
                     ],
                   ),
@@ -1764,7 +1761,7 @@ class _MenuItemTile extends StatelessWidget {
                         // How often it was ordered here (Home 2027), from 10
                         // orders up, as a round figure.
                         if (item.orderCount != null) ...[
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           Row(
                             key: Key('menu-item-orders-${item.id}'),
                             children: [

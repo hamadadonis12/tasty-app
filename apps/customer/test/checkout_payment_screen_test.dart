@@ -162,7 +162,7 @@ void main() {
     expect(total(tester), '9 150 FC');
     expect(find.textContaining('Confirm Order  ·  9 150 FC'), findsOneWidget);
 
-    await tester.tap(find.textContaining('Confirm Order'));
+    await tester.tap(find.textContaining('Confirm order'));
     await settle(tester);
     await settle(tester);
 
@@ -226,7 +226,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('pay-mpesa')));
       await settle(tester);
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await settle(tester);
       await settle(tester);
 
@@ -282,7 +282,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('pay-mpesa')));
       await settle(tester);
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await settle(tester);
       await settle(tester);
       expect(find.byKey(const Key('checkout-pay-step')), findsOneWidget);
@@ -316,7 +316,7 @@ void main() {
       addBurger();
       await pump(tester);
 
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 300));

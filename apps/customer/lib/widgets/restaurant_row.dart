@@ -140,7 +140,6 @@ class RestaurantFactsLine extends StatelessWidget {
 
 /// Opens the restaurant's menu.
 void openRestaurant(BuildContext context, Restaurant restaurant) {
-  HapticFeedback.lightImpact();
   Navigator.of(context).push(
     MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)),
   );
@@ -304,14 +303,14 @@ class RestaurantRow extends StatelessWidget {
               final name = Text(restaurant.name, style: text.titleSmall);
               final details = <Widget>[
                 if (_subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(_subtitle, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
                 if (closed) ...[
                   const SizedBox(height: 4),
                   BranchStateChip(status: restaurant.status),
                 ],
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 RestaurantFactsLine(restaurant: restaurant),
                 // The best offer, when it has one (plan F4).
                 if (restaurant.offers.isNotEmpty) OfferLabel(key: Key('offer-label-${restaurant.id}'), offers: restaurant.offers),

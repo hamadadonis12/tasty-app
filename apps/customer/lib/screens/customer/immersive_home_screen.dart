@@ -23,13 +23,12 @@ import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../domain/models/order_models.dart';
 import '../../widgets/tasty_location_header.dart';
+import '../../widgets/update_banner.dart';
 import 'category_restaurants_screen.dart';
-import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import 'home_personal_sections.dart';
 import '../../services/remote_config.dart';
 import '../../widgets/remote_config_gate.dart';
-import 'find_my_craving_screen.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
 import '../../l10n/tr.dart';
@@ -104,8 +103,8 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
     final keys = _keys;
     return [
       if (keys.contains('cuisines')) ...?_row(context, 'cuisines'),
-      SliverToBoxAdapter(
-        child: HomePopularNearYou(onSeeAll: () => _scrollToList()),
+      const SliverToBoxAdapter(
+        child: HomePopularNearYou(),
       ),
       for (final key in _aboveList.skip(1))
         if (keys.contains(key)) ...?_row(context, key),
@@ -116,16 +115,6 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
         for (final key in _keys)
           if (!_aboveList.contains(key)) ...?_row(context, key),
       ];
-
-  /// "See all" on "Popular near you": down to the full list.
-  final _listKey = GlobalKey();
-
-  void _scrollToList() {
-    final target = _listKey.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(target, duration: TastyMotion.durationMd, curve: TastyMotion.standard);
-    }
-  }
 
   // What the customer chose to narrow the restaurant list: kept here so the
   // pinned filter bar and the list below it share it.
@@ -148,13 +137,14 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
         // promoted (plan F9).
         'points' => [
             SliverToBoxAdapter(
+              // Carries its own space under it, so an empty carousel leaves
+              // no gap (UI audit H3: uneven gaps between sections).
               child: _PromoCarousel(
                 onPointsTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const CustomerRewardsScreen()),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackLg)),
           ],
         'cuisines' => [
             SliverToBoxAdapter(
@@ -164,7 +154,7 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackLg)),
+            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
           ],
         // Promoted restaurants from the ads, each marked "Ad"; nothing when
         // none.
@@ -219,11 +209,20 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackMd - 2),
           ),
+          // A newer version is recommended (RM-42): one small card here,
+          // until Later or Update.
+          SliverToBoxAdapter(
+            child: ListenableBuilder(
+              listenable: CustomerServices.instance.session,
+              builder: (context, _) {
+                final session = CustomerServices.instance.session;
+                if (!session.updateSuggested) return const SizedBox.shrink();
+                return UpdateBanner(session: session);
+              },
+            ),
+          ),
           SliverToBoxAdapter(
             child: _CinematicHero(
-              onEtaTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
-              ),
               onSearchTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SmartSearchScreen()),
               ),
@@ -239,15 +238,9 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
           // when it has nothing true to show.
           ..._rowsAboveList(context),
           SliverToBoxAdapter(
-            key: _listKey,
             child: _SectionHeader(
-              title: tr('All Restaurants'),
+              title: tr('All restaurants'),
               trailing: const BrowseLayoutToggle(),
-              onSeeAll: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => CategoryRestaurantsScreen(categoryLabel: tr('All Restaurants'), tags: const []),
-                ),
-              ),
             ),
           ),
           // Filters, cuisines and quick switches stay at the top while the
@@ -308,13 +301,14 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
 }
 
 class _CinematicHero extends StatelessWidget {
-  const _CinematicHero({this.onEtaTap, this.onSearchTap});
-  final VoidCallback? onEtaTap;
+  const _CinematicHero({this.onSearchTap});
   final VoidCallback? onSearchTap;
 
   // Home 2027 (HungerStation comparison): no big photograph any more. A
-  // one-line greeting, the search bar, and the order pill while an order is
-  // on its way, so the offers and the restaurants start in the first screen.
+  // one-line greeting and the search bar, so the offers and the restaurants
+  // start in the first screen. The live order is the card above the tab bar
+  // (UI audit: no "Track order" pill and no craving button here; Find My
+  // Craving is in search).
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -337,54 +331,26 @@ class _CinematicHero extends StatelessWidget {
                     key: const Key('home-greeting'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    style: text.headlineSmall,
                   ),
                 ),
-              ),
-              // Only while the customer has an order on its way.
-              ListenableSelector<bool>(
-                listenable: AppState.instance,
-                select: () => AppState.instance.session?.activeOrder == null,
-                builder: (context, noOrder, _) => noOrder
-                    ? const SizedBox.shrink()
-                    : Material(
-                        color: scheme.primary,
-                        shape: const StadiumBorder(),
-                        child: InkWell(
-                          key: const Key('home-active-order-pill'),
-                          customBorder: const StadiumBorder(),
-                          onTap: onEtaTap,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.pedal_bike, color: scheme.onPrimary, size: 16),
-                                const SizedBox(width: 6),
-                                Text(tr('Track order'), style: text.labelLarge?.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w700)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
               ),
             ],
           ),
           const SizedBox(height: TastySpacing.stackSm),
+          // The same filled box as every input (UI audit 12).
           Material(
-            color: scheme.surfaceContainerLowest,
-            shape: RoundedRectangleBorder(
-              borderRadius: TastyRadii.fullRadius,
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
+            color: scheme.surfaceContainerHigh,
+            borderRadius: TastyRadii.buttonRadius,
             child: InkWell(
               key: const Key('home-search'),
-              customBorder: const StadiumBorder(),
+              borderRadius: TastyRadii.buttonRadius,
               onTap: onSearchTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-                child: LayoutBuilder(
-                  builder: (context, bar) => Row(
+              child: SizedBox(
+                height: 48,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
                     children: [
                       Icon(Icons.search, color: scheme.onSurfaceVariant, size: 22),
                       const SizedBox(width: 10),
@@ -394,11 +360,6 @@ class _CinematicHero extends StatelessWidget {
                           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                           overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      // The craving search, its own tap; at most 55% of the bar.
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: bar.maxWidth * 0.55),
-                        child: const _AskForCravingButton(),
                       ),
                     ],
                   ),
@@ -480,14 +441,9 @@ class _PromoStories extends StatelessWidget {
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: p.featured
-                        ? LinearGradient(
-                            begin: Alignment.topRight,
-                            end: Alignment.bottomLeft,
-                            colors: [scheme.primaryContainer, scheme.primary],
-                          )
-                        : null,
-                    color: p.featured ? null : scheme.outlineVariant,
+                    // One quiet ring for every cuisine (UI audit H5: no
+                    // orange fade competing with the buttons).
+                    color: scheme.outlineVariant,
                   ),
                   child: Container(
                     padding: const EdgeInsets.all(2),
@@ -531,73 +487,23 @@ class _PromoItem {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    required this.onSeeAll,
-    this.trailing,
-  });
+  const _SectionHeader({required this.title, this.trailing});
   final String title;
-  final VoidCallback onSeeAll;
 
-  /// Optional control shown before the "See All" link.
+  /// Optional control at the end of the line (the list/grid switch). No
+  /// "See all" on Home (UI audit H2): the full list is right below.
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final seeAll = GestureDetector(
-      onTap: onSeeAll,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            tr('See All'),
-            style: text.labelMedium?.copyWith(color: scheme.onSurface),
-          ),
-          Icon(Icons.chevron_right, color: scheme.onSurface, size: 18),
-        ],
-      ),
-    );
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = isCompactLayout(
-            context,
-            constraints.maxWidth + TastySpacing.marginPage * 2,
-          );
-          // Stacked when the type is large: side by side, the heading was left
-          // with so little width that "All Restaurants" broke mid-word.
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, style: text.titleMedium),
-                const SizedBox(height: 4),
-                // Wraps to a second line rather than run off the edge.
-                Wrap(
-                  spacing: TastySpacing.stackSm,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [?trailing, seeAll],
-                ),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: Text(title, style: text.titleMedium)),
-              if (trailing != null) ...[
-                trailing!,
-                const SizedBox(width: TastySpacing.stackSm),
-              ],
-              seeAll,
-            ],
-          );
-        },
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: text.titleMedium)),
+          ?trailing,
+        ],
       ),
     );
   }
@@ -627,10 +533,7 @@ class _PointsBanner extends StatelessWidget {
       borderRadius: TastyRadii.cardRadius,
       child: InkWell(
         borderRadius: TastyRadii.cardRadius,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
+        onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -815,7 +718,7 @@ class _PromoCarouselState extends State<_PromoCarousel> {
           // The first answer is on its way: hold the banner's place (F8).
           if (catalogue.status == DiscoveryStatus.loading) {
             return const Padding(
-              padding: EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackLg, TastySpacing.marginPage, 0),
+              padding: EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.sectionGap),
               child: PlaceholderList(kind: PlaceholderKind.rail, count: 1),
             );
           }
@@ -825,7 +728,7 @@ class _PromoCarouselState extends State<_PromoCarousel> {
         final scheme = Theme.of(context).colorScheme;
         final height = 140 + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 90;
         return Padding(
-          padding: const EdgeInsets.only(top: TastySpacing.stackLg),
+          padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
           child: Column(
             key: const Key('home-carousel'),
             mainAxisSize: MainAxisSize.min,
@@ -1028,61 +931,4 @@ String capitaliseName(String name) {
     startOfWord = char == ' ' || char == '-' || char == '\'' || char == '’';
   }
   return buffer.toString();
-}
-
-/// "Ask for a craving": opens the craving search from Home's search bar.
-/// The words go at large text sizes, leaving the icon, so the bar never
-/// overflows on a small phone.
-class _AskForCravingButton extends StatelessWidget {
-  const _AskForCravingButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final withWords = textScaleOf(context) <= 1.3;
-
-    return Semantics(
-      button: true,
-      label: tr('Ask for a craving'),
-      child: Material(
-        key: const Key('home-ask-craving'),
-        color: scheme.primaryContainer,
-        borderRadius: TastyRadii.fullRadius,
-        child: InkWell(
-          borderRadius: TastyRadii.fullRadius,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FindMyCravingScreen()));
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 36, minWidth: 36),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: withWords ? 10 : 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.auto_awesome, color: scheme.onPrimaryContainer, size: 18),
-                  if (withWords) ...[
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: ExcludeSemantics(
-                        child: Text(
-                          tr('Ask for a craving'),
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

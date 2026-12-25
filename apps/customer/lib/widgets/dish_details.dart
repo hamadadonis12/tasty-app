@@ -220,7 +220,7 @@ class CombosSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(combo.name, style: text.titleSmall),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         combo.items.join(' + '),
                         style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

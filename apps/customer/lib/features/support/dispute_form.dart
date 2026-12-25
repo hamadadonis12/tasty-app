@@ -455,7 +455,6 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
           decoration: InputDecoration(
             labelText: _needsWords ? tr('What happened?') : tr('Anything to add? (optional)'),
             alignLabelWithHint: true,
-            border: const OutlineInputBorder(),
             errorText: _commentError,
           ),
         ),

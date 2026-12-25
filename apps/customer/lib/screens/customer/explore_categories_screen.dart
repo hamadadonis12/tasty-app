@@ -78,7 +78,6 @@ class ExploreCategoriesScreen extends StatelessWidget {
         actions: [
           IconButton(
             onPressed: () {
-              HapticFeedback.lightImpact();
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SmartSearchScreen()),
               );
@@ -226,7 +225,7 @@ class _CategoryRow extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       item.subtitle,
                       style: text.bodySmall?.copyWith(

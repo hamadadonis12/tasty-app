@@ -27,8 +27,9 @@ class TastySpacing {
   /// premium apps all use 16, which fits more content above the fold).
   static const double marginPage = 16;
 
-  /// 32 dp. Distance between two top-level page sections.
-  static const double sectionGap = 32;
+  /// 28 dp. Distance between two top-level page sections, the same
+  /// everywhere (UI audit, Dec 2026).
+  static const double sectionGap = 28;
 
   // Ready-made EdgeInsets for the most common cases.
   static const EdgeInsets pagePadding = EdgeInsets.symmetric(horizontal: marginPage);

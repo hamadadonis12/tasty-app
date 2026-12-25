@@ -44,22 +44,9 @@ class _SplashScreen1State extends State<SplashScreen1> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
+      // Flat background, no radial glow (UI audit: no decorative gradients).
       body: Stack(
         children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.3),
-                  radius: 0.9,
-                  colors: [
-                    scheme.primaryContainer.withValues(alpha: 0.25),
-                    scheme.surface,
-                  ],
-                ),
-              ),
-            ),
-          ),
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,

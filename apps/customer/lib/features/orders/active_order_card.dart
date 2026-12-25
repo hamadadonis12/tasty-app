@@ -1,3 +1,4 @@
+import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -93,7 +94,7 @@ class _ActiveOrdersPagerState extends State<ActiveOrdersPager> {
             children: [
               for (var i = 0; i < orders.length; i++)
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: TastyMotion.durationSm,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   width: i == _page ? 16 : 6,
                   height: 6,
@@ -224,7 +225,7 @@ class ActiveOrderCard extends StatelessWidget {
                                 style: text.bodyMedium?.copyWith(color: scheme.onSurface),
                               ),
                               if (windowText != null) ...[
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 4),
                                 Row(
                                   children: [
                                     Flexible(
@@ -253,7 +254,7 @@ class ActiveOrderCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Padding(
                     padding: const EdgeInsets.only(right: 4),
                     child: OrderStepsBar(step: step(order)),

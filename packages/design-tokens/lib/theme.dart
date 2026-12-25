@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -101,6 +102,9 @@ class TastyTheme {
   static ThemeData _buildTheme(ColorScheme scheme) {
     final textTheme = TastyTypography.textThemeFor(scheme);
     final isDark = scheme.brightness == Brightness.dark;
+    // iPhone: a pressed card or row dims a little, with no Android ripple
+    // (UI audit, micro-interactions). Android keeps its ripple.
+    final apple = defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
 
     return ThemeData(
       useMaterial3: true,
@@ -108,7 +112,8 @@ class TastyTheme {
       brightness: scheme.brightness,
       scaffoldBackgroundColor: scheme.surface,
       canvasColor: scheme.surface,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: apple ? NoSplash.splashFactory : InkSparkle.splashFactory,
+      highlightColor: apple ? scheme.onSurface.withValues(alpha: 0.06) : null,
       visualDensity: VisualDensity.standard,
 
       // Feel native per platform: iOS/macOS get the interactive Cupertino
@@ -175,7 +180,7 @@ class TastyTheme {
           shadowColor: Colors.transparent,
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: textTheme.labelLarge,
           shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
@@ -185,7 +190,7 @@ class TastyTheme {
           foregroundColor: scheme.onPrimary,
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: textTheme.labelLarge,
           shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
@@ -197,7 +202,7 @@ class TastyTheme {
           minimumSize: const Size(0, 52),
           side: BorderSide(color: scheme.outlineVariant),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: textTheme.labelLarge,
           shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
@@ -206,7 +211,7 @@ class TastyTheme {
           // Links and text actions read as dark text, not orange.
           foregroundColor: scheme.onSurface,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: textTheme.labelLarge,
           shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
@@ -237,13 +242,15 @@ class TastyTheme {
       ),
 
       // ---------- Chips ----------
+      // One chip everywhere (UI audit): 13 text, orange when selected.
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerLow,
-        selectedColor: scheme.primaryContainer,
-        labelStyle: textTheme.labelMedium,
+        selectedColor: scheme.primary,
+        checkmarkColor: scheme.onPrimary,
+        labelStyle: textTheme.labelMedium?.copyWith(color: scheme.onSurface),
         secondaryLabelStyle:
-            textTheme.labelMedium?.copyWith(color: scheme.onPrimaryContainer),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            textTheme.labelMedium?.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w700),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         side: BorderSide.none,
         shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),
       ),
@@ -256,12 +263,12 @@ class TastyTheme {
         modalElevation: 0,
         elevation: 0,
         // One sheet style everywhere (design benchmark, Dec 2026): a small
-        // handle, 20 corners on top, the content, the action pinned below.
+        // handle, 24 corners on top, the content, the action pinned below.
         showDragHandle: true,
         dragHandleSize: const Size(36, 4),
         dragHandleColor: scheme.outlineVariant,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
         ),
       ),
       dialogTheme: DialogThemeData(

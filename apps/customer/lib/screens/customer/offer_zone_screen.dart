@@ -159,7 +159,6 @@ class _OfferZoneScreenState extends State<OfferZoneScreen> {
       );
       return;
     }
-    HapticFeedback.lightImpact();
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));
   }
 
@@ -412,7 +411,7 @@ class _MealDealCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,

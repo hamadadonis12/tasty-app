@@ -76,14 +76,9 @@ class AddressMapPlaceholder extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       key: const Key('address-map-placeholder'),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            scheme.surfaceContainer,
-            scheme.primaryContainer.withValues(alpha: 0.25),
-          ],
-        ),
-      ),
+      // Flat, no peach fade (UI audit: gradients only where text sits on a
+      // photo).
+      decoration: BoxDecoration(color: scheme.surfaceContainerHigh),
       child: Center(child: Icon(Icons.location_on, color: scheme.primary, size: 32)),
     );
   }

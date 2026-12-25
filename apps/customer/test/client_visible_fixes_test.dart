@@ -306,7 +306,7 @@ void main() {
 
       await pump(tester, const CheckoutPaymentScreen());
       await tester.enterText(find.byType(TextField).first, 'Gate is blue');
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));
@@ -328,7 +328,7 @@ void main() {
 
       await pump(tester, const CheckoutPaymentScreen());
       await tester.enterText(find.byKey(const Key('checkout-instructions')), 'First try');
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('checkout-placing')), findsOneWidget);
@@ -340,7 +340,7 @@ void main() {
       // Nothing was sent.
       expect(backend.lastDeliveryInstructions, isNot('First try'));
 
-      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.tap(find.textContaining('Confirm order'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 600));

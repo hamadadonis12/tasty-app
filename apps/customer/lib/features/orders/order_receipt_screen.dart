@@ -269,7 +269,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                     ],
                     if (order.totals != null) ...[
                       const Divider(height: TastySpacing.stackLg),

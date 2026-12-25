@@ -91,7 +91,7 @@ class LegalScreen extends StatelessWidget {
       tr('Before you confirm, checkout shows the dishes, the delivery fee, any other fee and the total. The restaurant may refuse an order or take off a dish it cannot make; you are then told in the app and you do not pay for what was taken off. Orders are for personal use.'),
     ),
     (
-      tr('Payments & Refunds'),
+      tr('Payments and refunds'),
       tr('Checkout shows the ways to pay that work for your order. You can always pay in cash: to the driver when your order arrives, or at the counter when you collect it. Where mobile money (M-Pesa, Orange Money, Airtel Money) is offered at checkout, your order goes to the restaurant once it is paid. If an order is cancelled before it reaches you, you do not pay for it: a mobile-money payment is refunded automatically to the number that paid, and points you used are given back. How long a refund takes depends on your operator; if it has not arrived after 7 days, contact us from Help & Support with your order reference.'),
     ),
     (
@@ -107,7 +107,7 @@ class LegalScreen extends StatelessWidget {
       tr('If something is missing, wrong or late, tell us from Help & Support. Choose the order, describe the problem and keep the request reference: our team answers in the app. We review every request and, where we agree something went wrong, we put it right.'),
     ),
     (
-      tr('Courier & Restaurant Conduct'),
+      tr('Courier and restaurant conduct'),
       tr('Drivers and restaurants follow our standards for hygiene, safety and respectful conduct. Report any concern from Help & Support and our Kinshasa operations team will follow up.'),
     ),
     (

@@ -37,7 +37,6 @@ Future<void> showOptionsSheet(
   bool allowScheduling = false,
   List<String> preselected = const [],
 }) {
-  HapticFeedback.lightImpact();
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: false, // its handle sits over the photo
@@ -361,7 +360,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   /// Add found a choice missing (plan O2): scroll to the first such group,
   /// flash it once, buzz, and say what is missing. Nothing is added.
   Future<void> _showMissing(int group) async {
-    HapticFeedback.vibrate();
+    HapticFeedback.heavyImpact();
     setState(() {
       _attempted = true;
       _flashing = group;
@@ -563,9 +562,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(tr('Quick choices'), style: text.titleSmall),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(tr('What people order most with this dish.'), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           SizedBox(
             height: 96,
             child: ListView.separated(
@@ -613,7 +612,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Text(
                               c.names.join(', '),
                               maxLines: 2,
@@ -710,7 +709,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                 ),
               ),
             ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           if (grp.multiSelect)
             for (var i = 0; i < grp.options.length; i++)
               _option(
@@ -915,7 +914,6 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             decoration: InputDecoration(
               labelText: tr('Anything the kitchen should know?'),
               hintText: tr('For example: no onions, sauce on the side'),
-              border: const OutlineInputBorder(),
             ),
           ),
         ),
@@ -1040,6 +1038,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     final text = Theme.of(context).textTheme;
     final total = _unitPrice * _quantity;
     final logoAsset = widget.restaurant?.logoAsset;
+    // No photo: a short header with the logo, so the dish's name is not
+    // pushed half way down the screen by a grey box (UI audit).
+    final hasPhoto = _item.image.trim().isNotEmpty;
 
     // Bottom padding must clear the sticky Add bar + the device's bottom nav
     // inset, or the last option hides behind it.
@@ -1056,7 +1057,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
         color: scheme.surface,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
         ),
         child: Stack(
           children: [
@@ -1065,7 +1066,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
               slivers: [
                 SliverToBoxAdapter(
                   child: SizedBox(
-                    height: 220,
+                    height: hasPhoto ? 220 : 120,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -1087,7 +1088,6 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           top: 4,
                           right: 4,
                           child: _circleButton(Icons.close, () {
-                            HapticFeedback.lightImpact();
                             Navigator.of(context).maybePop();
                           }, label: tr('Close')),
                         ),
@@ -1115,12 +1115,11 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             slivers: [
               SliverAppBar(
                 pinned: true,
-                expandedHeight: 320,
+                expandedHeight: hasPhoto ? 320 : 150,
                 backgroundColor: scheme.surface,
                 surfaceTintColor: Colors.transparent,
                 leadingWidth: 56,
                 leading: _circleButton(Icons.arrow_back, () {
-                  HapticFeedback.lightImpact();
                   Navigator.of(context).maybePop();
                 }, label: tr('Back')),
                 // No heart here: dishes cannot be saved, and a button that

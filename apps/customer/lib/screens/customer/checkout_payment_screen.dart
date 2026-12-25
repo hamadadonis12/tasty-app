@@ -220,7 +220,6 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// Change where the order goes, then show it and price it again (TL-038,
   /// TL-047): the card used to keep the old street until a restart.
   Future<void> _editAddress() async {
-    HapticFeedback.lightImpact();
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const DeliveryAddressSetupScreen()),
     );
@@ -928,7 +927,6 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       appBar: AppBar(
         leading: const BackButton(),
         title: Text(tr('Checkout')),
-        centerTitle: true,
       ),
       body: Stack(children: [ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -1009,7 +1007,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SectionHeader(icon: Icons.location_on, label: tr('Delivery Address')),
+                  _SectionHeader(icon: Icons.location_on, label: tr('Delivery address')),
                   const SizedBox(height: TastySpacing.stackSm),
                   // Follows the session, so the address picked or edited
                   // shows at once (TL-038, TL-047).
@@ -1036,7 +1034,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             builder: (context, _) => _SectionHeader(
               icon: Icons.schedule,
               // A pickup is collected, not delivered (TL-050).
-              label: _checkout.isPickup ? tr('Pick-up time') : tr('Delivery Time'),
+              label: _checkout.isPickup ? tr('Pick-up time') : tr('Delivery time'),
             ),
           ),
           const SizedBox(height: TastySpacing.stackSm),
@@ -1090,7 +1088,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
-          _SectionHeader(icon: Icons.credit_card, label: tr('Payment Method')),
+          _SectionHeader(icon: Icons.credit_card, label: tr('Payment method')),
           const SizedBox(height: TastySpacing.stackSm),
           // Pay all or part from the wallet (docs/ops/wallet.md); the rest
           // by the way chosen below.
@@ -1270,7 +1268,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(tr('Order Summary'), style: text.titleMedium),
+                      child: Text(tr('Order summary'), style: text.titleMedium),
                     ),
                     TextButton(
                       onPressed: () async {
@@ -1326,7 +1324,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                         ),
                         if (!_checkout.isPickup)
                           _SummaryRow(
-                            label: tr('Delivery Fee'),
+                            label: tr('Delivery fee'),
                             value: quote == null
                                 ? _pending
                                 : _fc(quote.deliveryFeeCentimes),
@@ -1530,9 +1528,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 key: const Key('checkout-confirm'),
                 // Not while the problems above stand: each has its own fix.
                 onPressed: _placing || _checking || _issues.isNotEmpty ? null : _confirmOrder,
+                // Solid orange like every main button (UI audit: the pale
+                // peach read as switched off).
                 style: FilledButton.styleFrom(
-                  backgroundColor: scheme.primaryContainer,
-                  foregroundColor: scheme.onPrimaryContainer,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 // Waiting is a state with words, not a bare spinner: what is
@@ -1545,7 +1543,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                           SizedBox(
                             height: 16,
                             width: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimaryContainer),
+                            child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimary),
                           ),
                           const SizedBox(width: 10),
                           Flexible(
@@ -1553,7 +1551,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                               _waitLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: text.titleSmall?.copyWith(color: scheme.onPrimaryContainer),
+                              style: text.titleSmall?.copyWith(color: scheme.onPrimary),
                             ),
                           ),
                         ],
@@ -1568,7 +1566,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                           children: [
                             Icon(
                               Icons.lock_outline,
-                              color: scheme.onPrimaryContainer,
+                              color: scheme.onPrimary,
                               size: 18,
                             ),
                             const SizedBox(width: 8),
@@ -1577,14 +1575,14 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                                 _issues.isNotEmpty
                                     ? tr('Fix the problems above to order')
                                     : _quote == null
-                                    ? tr('Confirm Order')
-                                    : tr('Confirm Order  ·  {amount}', {
+                                    ? tr('Confirm order')
+                                    : tr('Confirm order  ·  {amount}', {
                                         'amount': _fc(_quote!.payableCentimes),
                                       }),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(
-                                  color: scheme.onPrimaryContainer,
+                                  color: scheme.onPrimary,
                                 ),
                               ),
                             ),
@@ -1793,7 +1791,7 @@ class _ConfirmSummary extends StatelessWidget {
 
     Widget row(String label, String value, {Key? key, bool strong = false}) {
       final style = strong
-          ? text.titleSmall?.copyWith(fontWeight: FontWeight.w800)
+          ? text.titleSmall
           : text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
       return Padding(
         key: key,
@@ -1906,7 +1904,7 @@ class _AddressCard extends StatelessWidget {
               // plain band with a pin only for a build without a Maps key.
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
+                  top: Radius.circular(TastyRadii.xl),
                 ),
                 child: p == null
                     ? const SizedBox(height: 110, width: double.infinity, child: AddressMapPlaceholder())
@@ -2011,7 +2009,7 @@ class _AddressCard extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 TextField(
                   key: const Key('checkout-instructions'),
                   controller: controller,
@@ -2067,13 +2065,13 @@ class _PickupCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(address!.trim(), key: const Key('checkout-pickup-address'), style: text.bodyMedium),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             tr('You collect it at {restaurant}. No delivery fee.', {'restaurant': restaurant}),
             key: const Key('checkout-pickup-note'),
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           TextButton.icon(
             key: const Key('checkout-pickup-directions'),
             style: TextButton.styleFrom(padding: EdgeInsets.zero),
@@ -2572,7 +2570,7 @@ class _PlacingSheetState extends State<_PlacingSheet> with SingleTickerProviderS
                     children: [
                       Text(widget.destination, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
                       if (widget.line.isNotEmpty && widget.line != widget.destination) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(widget.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ],

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import '../../domain/models/browse_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/browse/quick_add.dart';
-import '../../features/orders/order_history_screen.dart';
 import '../../features/orders/reorder.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/session/customer_session.dart';
@@ -20,7 +19,6 @@ import '../../widgets/restaurant_row.dart' show FavouriteHeart, RestaurantFactsL
 import '../../widgets/placeholder_list.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_density.dart';
-import 'offers_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
 
@@ -40,13 +38,13 @@ Future<void> refreshHome() async {
   ]);
 }
 
-/// A heading with an optional "See all".
+/// A section heading on Home. No "See all" (UI audit H2): each row scrolls
+/// sideways, and the full lists are one tab away (Offer zone, Orders).
 class HomeSectionHeader extends StatelessWidget {
-  const HomeSectionHeader({super.key, required this.title, this.onSeeAll, this.subtitle});
+  const HomeSectionHeader({super.key, required this.title, this.subtitle});
 
   final String title;
   final String? subtitle;
-  final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
@@ -54,25 +52,12 @@ class HomeSectionHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: text.titleMedium),
-                if (subtitle != null)
-                  Text(subtitle!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-              ],
-            ),
-          ),
-          if (onSeeAll != null)
-            TextButton(
-              onPressed: onSeeAll,
-              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: Text(tr('See All'), style: text.labelMedium?.copyWith(color: scheme.onSurface)),
-            ),
+          Text(title, style: text.titleMedium),
+          if (subtitle != null)
+            Text(subtitle!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ],
       ),
     );
@@ -341,7 +326,8 @@ class HomeOffersRow extends StatelessWidget {
         final deals = services.browse.offers.take(10).toList();
         // Taller than the other rails as the text grows: the name and the
         // facts line both wrap in a card 230 wide (320 px at 200%).
-        final height = 160 + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 250;
+        // Just the card's content (UI audit H4: no empty middle).
+        final height = 128 + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 250;
         if (deals.isEmpty) {
           // Grey cards hold the row's place while the first list loads.
           if (!loading) return const SizedBox.shrink();
@@ -365,10 +351,7 @@ class HomeOffersRow extends StatelessWidget {
         }
         return _section(
           children: [
-            HomeSectionHeader(
-              title: tr('Offers'),
-              onSeeAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OffersScreen())),
-            ),
+            HomeSectionHeader(title: tr('Offers')),
             const SizedBox(height: TastySpacing.stackMd),
             SizedBox(
               key: const Key('home-offers'),
@@ -412,7 +395,6 @@ class _DealCard extends StatelessWidget {
       child: InkWell(
         borderRadius: TastyRadii.cardRadius,
         onTap: () {
-          HapticFeedback.lightImpact();
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: r)));
         },
         child: Padding(
@@ -426,9 +408,9 @@ class _DealCard extends StatelessWidget {
                     ? Icons.local_offer_outlined
                     : r.freeDelivery
                         ? Icons.pedal_bike
-                        : Icons.auto_awesome_outlined,
+                        : Icons.storefront_outlined,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   RestaurantLogoBadge(restaurantId: r.assetKey ?? r.id, restaurantName: r.name, size: 40),
@@ -440,8 +422,8 @@ class _DealCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const Spacer(),
-              RestaurantFactsLine(restaurant: r, style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(height: TastySpacing.stackSm),
+              RestaurantFactsLine(restaurant: r, style: text.bodySmall),
             ],
           ),
         ),
@@ -485,13 +467,7 @@ class HomeOrderAgain extends StatelessWidget {
         final height = _railHeight(context, 176);
         return _section(
           children: [
-            // "See All": every order, not the cuisine list (TL-053).
-            HomeSectionHeader(
-              title: tr('Order again'),
-              onSeeAll: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CustomerOrderHistoryScreen()),
-              ),
-            ),
+            HomeSectionHeader(title: tr('Order again')),
             const SizedBox(height: TastySpacing.stackMd),
             SizedBox(
               key: const Key('home-order-again'),
@@ -605,10 +581,7 @@ class _OrderAgainCard extends StatelessWidget {
 /// (only branches that reach it, each with its time to this spot), so
 /// nothing here guesses a distance. Hidden with fewer than two.
 class HomePopularNearYou extends StatelessWidget {
-  const HomePopularNearYou({super.key, this.onSeeAll});
-
-  /// "See all": the full list further down Home.
-  final VoidCallback? onSeeAll;
+  const HomePopularNearYou({super.key});
 
   /// The order of the row: arrival time in 10-minute steps, then reviews,
   /// then rating, then name, so the same list always gives the same row.
@@ -640,7 +613,7 @@ class HomePopularNearYou extends StatelessWidget {
         final height = _railHeight(context, cardWidth * 9 / 16 + 92) + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 80;
         return _section(
           children: [
-            HomeSectionHeader(title: tr('Popular near you'), onSeeAll: onSeeAll),
+            HomeSectionHeader(title: tr('Popular near you')),
             const SizedBox(height: TastySpacing.stackMd),
             SizedBox(
               key: const Key('home-popular-near-you'),
@@ -697,7 +670,7 @@ class _PopularCard extends StatelessWidget {
           ),
           const SizedBox(height: TastySpacing.stackSm),
           Text(r.name, style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           RestaurantFactsLine(restaurant: r),
           if (r.offers.isNotEmpty) OfferLabel(offers: r.offers, maxLines: 2),
         ],

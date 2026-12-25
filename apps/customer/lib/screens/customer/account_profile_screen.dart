@@ -163,7 +163,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       // No back arrow on the Profile tab, where there is nothing to go back
       // to (TL-053); the app bar adds one when this screen is pushed. No
       // gear either: the settings are the rows below.
-      appBar: AppBar(title: Text(tr('Account'))),
+      // "Profile", as the tab says (UI audit).
+      appBar: AppBar(title: Text(tr('Profile'))),
       // The last rows clear the floating tab bar (TL-043) and the live-order
       // card above it (staging QA Q4): it covered Legal and Download my
       // data. ShellBottomInset is the larger of what the shell reports and
@@ -228,7 +229,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 ListenableBuilder(
                   listenable: AppState.instance,
                   builder: (ctx, _) => Text(
@@ -375,7 +376,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     _Tile(
                       key: const Key('account-help'),
                       icon: Icons.help_outline,
-                      title: tr('Help & support'),
+                      title: tr('Help and support'),
                       onTap: () => _push(context, const HelpSupportScreen()),
                     ),
                   ]),

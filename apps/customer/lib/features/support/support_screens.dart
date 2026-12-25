@@ -11,6 +11,7 @@ import '../auth/auth_gate.dart';
 import '../auth/sign_in_invitation.dart';
 import '../checkout/idempotency_key.dart';
 import '../session/customer_services.dart';
+import '../../widgets/empty_state.dart';
 
 /// Writing to support and reading the answers, inside the app (TL-011).
 ///
@@ -205,7 +206,7 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                 key: const Key('support-order'),
                 initialValue: _orderId,
                 isExpanded: true,
-                decoration: const InputDecoration(border: OutlineInputBorder()),
+                decoration: const InputDecoration(),
                 items: [
                   DropdownMenuItem<String?>(value: null, child: Text(tr('Not about an order'))),
                   for (final o in _orders)
@@ -264,7 +265,6 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                   labelText: tr('What happened?'),
                   hintText: tr('For example: the drink was missing.'),
                   alignLabelWithHint: true,
-                  border: const OutlineInputBorder(),
                   errorText: _messageError,
                 ),
               ),
@@ -326,7 +326,6 @@ class _SupportRequestsScreenState extends State<SupportRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final requests = _requests;
 
@@ -360,12 +359,11 @@ class _SupportRequestsScreenState extends State<SupportRequestsScreen> {
       body = ListView(
         padding: const EdgeInsets.all(TastySpacing.marginPage),
         children: [
-          Text(tr('No requests yet'), key: const Key('support-requests-empty'), style: text.titleMedium, textAlign: TextAlign.center),
-          const SizedBox(height: TastySpacing.stackSm),
-          Text(
-            tr('When you write to us, your request and our answers appear here.'),
-            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            textAlign: TextAlign.center,
+          TastyEmptyState(
+            icon: Icons.forum_outlined,
+            title: tr('No requests yet'),
+            titleKey: const Key('support-requests-empty'),
+            message: tr('When you write to us, your request and our answers appear here.'),
           ),
         ],
       );
@@ -560,7 +558,6 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
                       labelText: tr('Add a message'),
-                      border: const OutlineInputBorder(),
                       errorText: _error,
                     ),
                   ),
@@ -606,7 +603,7 @@ class _Bubble extends StatelessWidget {
               support ? tr('TastyLife support') : tr('You'),
               style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             SelectableText(
               message.body,
               style: text.bodyMedium?.copyWith(color: support ? scheme.onSurface : scheme.onPrimaryContainer),

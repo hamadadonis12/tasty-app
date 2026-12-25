@@ -471,7 +471,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               color: scheme.surface,
               elevation: 8,
               shadowColor: scheme.shadow,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
               clipBehavior: Clip.antiAlias,
               child: ListView(
                 controller: controller,
@@ -955,10 +955,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           Text([restaurant, if ((order.branch ?? '').isNotEmpty && order.branch != restaurant) order.branch!].join(' · '),
               style: text.titleSmall),
           if (address.isNotEmpty) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(address, key: const Key('tracking-pickup-address'), style: text.bodyMedium),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           TextButton.icon(
             key: const Key('tracking-pickup-directions'),
             style: TextButton.styleFrom(padding: EdgeInsets.zero),
@@ -1097,8 +1097,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           if (arrival != null)
             Row(
               children: [
-                // The server's window, large: the first thing to read.
-                Flexible(
+                // The server's window, large: the first thing to read. Always
+                // one line (UI audit: a Flexible beside a Spacer only got half
+                // the row, so "11:10 – 11:25" broke in two).
+                Expanded(
                   child: Semantics(
                     label: late
                         ? tr('Running a little late. New time {from} – {to}', {
@@ -1110,10 +1112,16 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                             'to': _time(CityClock.wall(arrival.to)),
                           }),
                     excludeSemantics: true,
-                    child: Text(
-                      '${_time(CityClock.wall(arrival.from))} – ${_time(CityClock.wall(arrival.to))}',
-                      key: const Key('tracking-window'),
-                      style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        '${_time(CityClock.wall(arrival.from))} – ${_time(CityClock.wall(arrival.to))}',
+                        key: const Key('tracking-window'),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: text.headlineSmall,
+                      ),
                     ),
                   ),
                 ),
@@ -1129,7 +1137,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                       child: Icon(Icons.info_outline, size: 18, color: scheme.onSurfaceVariant),
                     ),
                   ),
-                const Spacer(),
+                const SizedBox(width: TastySpacing.stackSm),
                 if (arrival.isOnTime && !late)
                   _chip(
                     context,
@@ -1148,7 +1156,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               // Only when the backend gave one. No local arithmetic.
               tr('Arriving around {arrivingAt}', {'arrivingAt': _time(CityClock.wall(_tracking.arrivingAt!))}),
               key: const Key('tracking-window'),
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              style: text.titleLarge,
             ),
           if (!finished && !cancelled) ...[
             const SizedBox(height: TastySpacing.stackMd),
@@ -1158,10 +1166,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           Text(
             _tracking.statusLabel,
             key: const Key('tracking-status'),
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: text.titleMedium,
           ),
           if (_statusDetail(order) case final detail?) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(detail, key: const Key('tracking-status-detail'), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           ],
           // Moved twice, or late by the server's reckoning: help is offered,
@@ -1289,7 +1297,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                 children: [
                   // A first name, which is what you need to greet somebody
                   // at a gate. Not a surname or a photo.
-                  Text(_tracking.driverFirstName!, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(_tracking.driverFirstName!, style: text.titleMedium),
                   if (_tracking.driverVehicleType != null)
                     Text(
                       _tracking.driverVehicleType!,
@@ -1421,9 +1429,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               style: text.bodyMedium?.copyWith(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: TastySpacing.stackMd),
-            FilledButton(
+            // Both choices the same weight (UI audit): a late order is no
+            // reason to push the customer towards cancelling. The dialog
+            // that follows still asks once more.
+            OutlinedButton(
               key: const Key('tracking-late-cancel'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: _cancelling ? null : () => _confirmLateCancel(context, order, rule),
               child: Text(_cancelling ? tr('Cancelling…') : _lateCancelLabel(rule), textAlign: TextAlign.center),
             ),
