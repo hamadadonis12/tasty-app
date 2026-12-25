@@ -23,18 +23,28 @@ struct OrderLiveActivityWidget: Widget {
       let model = Self.model(context.attributes, context.state)
       return DynamicIsland {
         // Expanded: the same card as the lock screen, around the camera.
+        // Each region keeps clear of the island's round corners, which used
+        // to cut the TastyLife logo and the "Track order" button.
         DynamicIslandExpandedRegion(.leading) {
-          HStack(spacing: 6) {
-            CardLogo(names: [model.restaurantLogo, model.appLogo], size: 24)
-            Text(model.state.restaurant).font(.caption.weight(.semibold)).lineLimit(1).foregroundColor(.white)
+          HStack(spacing: 8) {
+            CardLogo(names: [model.restaurantLogo, model.appLogo], size: 26)
+            Text(model.state.restaurant).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundColor(.white)
           }
+          .padding(.leading, 6)
+          .padding(.top, 4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          CardLogo(names: [model.appLogo], size: 24)
+          CardLogo(names: [model.appLogo], size: 26)
+            .padding(.trailing, 6)
+            .padding(.top, 4)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          OrderCardView(model: model, style: .island, showsHeader: false)
-            .padding(.top, 4)
+          // The restaurant's logo is already at the top: not again in the
+          // bottom row.
+          OrderCardView(model: model, style: .island, showsHeader: false, showsRestaurantLogoInRow: false)
+            .padding(.top, 6)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 6)
         }
       } compactLeading: {
         CardLogo(names: [model.restaurantLogo, model.appLogo], size: 22)

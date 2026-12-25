@@ -66,13 +66,17 @@ struct OrderCardStyle {
 ///   (o) Papy  TVS Apache | KN 1234 AB                 [Track order]
 ///
 /// Before a driver is assigned the bottom row shows the restaurant's logo and
-/// the order reference instead. Nothing is invented: no time without an
+/// the order reference instead (the logo only where the top does not show it
+/// already). Before an arrival time, the status sentence is the main line. Nothing is invented: no time without an
 /// estimate, no chip unless the server said, no driver before one.
 struct OrderCardView: View {
   let model: OrderCardModel
   var style: OrderCardStyle = .glass
   var showsHeader = true
   var showsBottomRow = true
+  /// Before a driver, the bottom row shows the restaurant's logo; off in the
+  /// Dynamic Island, whose top already shows it.
+  var showsRestaurantLogoInRow = true
 
   private var state: OrderCardState { model.state }
 
@@ -89,11 +93,23 @@ struct OrderCardView: View {
         .foregroundColor(style.foreground)
       }
 
-      Text(state.headline)
-        .font(.subheadline)
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
-        .foregroundColor(style.secondary)
+      // With an arrival time, the time is the big line and the sentence sits
+      // above it in grey. Without one (waiting for the restaurant), the
+      // sentence is the main line: bold and white, not a faint grey line
+      // over an empty space.
+      if state.etaToDate == nil {
+        Text(state.headline)
+          .font(.headline)
+          .lineLimit(2)
+          .minimumScaleFactor(0.85)
+          .foregroundColor(style.foreground)
+      } else {
+        Text(state.headline)
+          .font(.subheadline)
+          .lineLimit(1)
+          .minimumScaleFactor(0.85)
+          .foregroundColor(style.secondary)
+      }
 
       HStack(alignment: .center, spacing: 8) {
         if let from = state.etaFromDate, let to = state.etaToDate {
@@ -137,20 +153,23 @@ struct OrderCardView: View {
           }
         }
       } else {
-        CardLogo(names: [model.restaurantLogo, model.appLogo], size: 28)
+        if showsRestaurantLogoInRow {
+          CardLogo(names: [model.restaurantLogo, model.appLogo], size: 28)
+        }
+        // The order number is a detail: small and grey.
         Text(state.reference)
-          .font(.footnote.weight(.semibold))
+          .font(.caption.weight(.medium))
           .monospacedDigit()
           .lineLimit(1)
-          .foregroundColor(style.foreground)
+          .foregroundColor(style.secondary)
       }
       Spacer(minLength: 8)
       Link(destination: state.link) {
         Text(model.label("track", String(localized: "Track order")))
-          .font(.caption.weight(.bold))
+          .font(.footnote.weight(.bold))
           .lineLimit(1)
-          .padding(.horizontal, 12)
-          .padding(.vertical, 6)
+          .padding(.horizontal, 14)
+          .padding(.vertical, 7)
           .background(Capsule().fill(style.buttonBackground))
           .foregroundColor(style.buttonText)
       }
@@ -189,7 +208,8 @@ struct SegmentedProgress: View {
 }
 
 /// A logo the app stored in the App Group: the first of [names] that exists,
-/// on a white rounded square; a bag symbol when there is none.
+/// on a white rounded square with a little white around it (the logos used
+/// to touch the edges); a bag symbol when there is none.
 struct CardLogo: View {
   let names: [String?]
   let size: CGFloat
@@ -197,7 +217,7 @@ struct CardLogo: View {
   var body: some View {
     Group {
       if let image = names.lazy.compactMap({ TastyImages.load($0) }).first {
-        Image(uiImage: image).resizable().scaledToFit().padding(size * 0.08)
+        Image(uiImage: image).resizable().scaledToFit().padding(size * 0.14)
       } else {
         Image(systemName: "takeoutbag.and.cup.and.straw.fill")
           .resizable().scaledToFit().padding(size * 0.2)
