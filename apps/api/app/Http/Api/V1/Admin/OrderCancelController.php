@@ -231,6 +231,7 @@ final class OrderCancelController extends Controller
                     'currency' => $currency,
                     'amount_minor' => -$total,
                     'reason_code' => 'penalty',
+                    'order_id' => $model->getKey(),
                     'note' => mb_substr(__('Order :reference cancelled: :note', ['reference' => (string) $model->getAttribute('reference'), 'note' => $note]), 0, 500),
                     'created_by' => $actor->getKey(),
                 ]);
