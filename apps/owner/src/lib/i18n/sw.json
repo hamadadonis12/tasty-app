@@ -1449,5 +1449,6 @@
   "money.noFeeDetail": "TastyLife bado haijaweka.",
   "money.perOrderSince": "kwa kila oda iliyofikishwa, tangu {since}",
   "money.paidOnRef": "Imelipwa {date} · kumb. {reference}",
-  "money.noPaymentYet": "Bado hakuna malipo"
+  "money.noPaymentYet": "Bado hakuna malipo",
+  "reports.presetToday": "Leo"
 }

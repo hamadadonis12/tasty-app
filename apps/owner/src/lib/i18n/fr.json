@@ -1449,5 +1449,6 @@
   "money.noFeeDetail": "TastyLife n'en a pas encore fixé.",
   "money.perOrderSince": "par commande livrée, depuis le {since}",
   "money.paidOnRef": "Payé le {date} · réf. {reference}",
-  "money.noPaymentYet": "Pas encore de paiement"
+  "money.noPaymentYet": "Pas encore de paiement",
+  "reports.presetToday": "Aujourd'hui"
 }

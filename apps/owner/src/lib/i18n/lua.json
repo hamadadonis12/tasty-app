@@ -1449,5 +1449,6 @@
   "money.noFeeDetail": "TastyLife kakuyi kuteka.",
   "money.perOrderSince": "ku dilomba dionso difike, kubangila {since}",
   "money.paidOnRef": "Bifute {date} · réf {reference}",
-  "money.noPaymentYet": "Kakuena difuta"
+  "money.noPaymentYet": "Kakuena difuta",
+  "reports.presetToday": "Lelu"
 }

@@ -305,7 +305,7 @@ describe("the sales report", () => {
     view = await render(await ReportsPage({ searchParams: Promise.resolve({ from: "2026-12-01", to: "2026-12-07" }) }));
     const text = view.text();
     assert.match(text, /compared with 24\/11\/2026/);
-    assert.match(text, /\+100 %/);
+    assert.match(text, /▲ 100 %/);
     assert.match(text, /Lab Classic/);
     // The dishes table: name, then how many sold.
     assert.match(text, /Lab Classic12/);

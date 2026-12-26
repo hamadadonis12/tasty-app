@@ -1449,5 +1449,6 @@
   "money.noFeeDetail": "TastyLife naino abongisi yango te.",
   "money.perOrderSince": "na commande moko ekomi, banda {since}",
   "money.paidOnRef": "Efutami {date} · réf {reference}",
-  "money.noPaymentYet": "Naino mbongo efutami te"
+  "money.noPaymentYet": "Naino mbongo efutami te",
+  "reports.presetToday": "Lelo"
 }
