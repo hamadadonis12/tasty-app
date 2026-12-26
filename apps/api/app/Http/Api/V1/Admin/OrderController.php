@@ -22,9 +22,11 @@ use App\Http\Controllers\Controller;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
+use App\Models\DeliveryZone;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderItem;
+use App\Models\Restaurant;
 use App\Models\RiskFlag;
 use App\Models\User;
 use App\Support\Security\ContactMask;
@@ -70,7 +72,7 @@ final class OrderController extends Controller
 
         // Shared with the orders download (G-129): the file holds what the page shows.
         // Only the administrator's cities (tracker B1).
-        $query = $this->inAdminCities(app(AdminOrderSearch::class)->query($filters), 'branch.city_id')->with(['branch.restaurant', 'customer', 'delivery'])->withCount('items');
+        $query = $this->inAdminCities(app(AdminOrderSearch::class)->query($filters), 'branch.city_id')->with(['branch.restaurant', 'branch.deliveryZone', 'customer', 'delivery.driver.user', 'delivery.driver.fleetPartner', 'deliveries.driver.user', 'deliveries.driver.fleetPartner', 'payments'])->withCount('items');
 
         $orders = $query->orderByDesc('id')->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -81,6 +83,41 @@ final class OrderController extends Controller
         }
 
         return ApiResponse::paginated($orders->setCollection(collect($rows)));
+    }
+
+    /**
+     * How many orders are in each of the orders page's views, with the
+     * page's other filters applied, and the zones and restaurants its
+     * filters offer (portal redesign, Dec 2026).
+     */
+    public function views(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminOrderView);
+
+        $filters = $request->validate(AdminOrderSearch::rules());
+        unset($filters['view']);
+        $search = app(AdminOrderSearch::class);
+        $count = function (?string $view) use ($search, $filters): int {
+            $query = $this->inAdminCities($search->query($filters), 'branch.city_id');
+            if ($view !== null) {
+                AdminOrderSearch::view($query, $view);
+            }
+
+            return $query->count();
+        };
+
+        $counts = ['all' => $count(null)];
+        foreach (AdminOrderSearch::VIEWS as $view) {
+            $counts[$view] = $count($view);
+        }
+
+        return ApiResponse::data([
+            'counts' => $counts,
+            'zones' => $this->inAdminCities(DeliveryZone::query(), 'city_id')->where('active', true)->orderBy('name')
+                ->get(['public_id', 'name'])->map(fn ($z): array => ['id' => (string) $z->public_id, 'name' => (string) $z->name])->values()->all(),
+            'restaurants' => $this->inAdminCities(Restaurant::query(), 'city_id')->orderBy('name')->limit(300)
+                ->get(['public_id', 'name'])->map(fn ($r): array => ['id' => (string) $r->public_id, 'name' => (string) $r->name])->values()->all(),
+        ]);
     }
 
     /**
@@ -255,7 +292,82 @@ final class OrderController extends Controller
             'placed_at' => self::iso($order->getAttribute('created_at')),
             // Ordered for later (G-124): the time the customer chose.
             'scheduled_for' => self::iso($order->getAttribute('scheduled_for')),
+        ] + self::listExtras($order);
+    }
+
+    /**
+     * What the orders list of the portal redesign shows beside each order:
+     * the zone, the driver and their company, how far along it is, and
+     * what is wrong with it if anything (late, no driver, refund).
+     *
+     * @return array<string, mixed>
+     */
+    private static function listExtras(Order $order): array
+    {
+        $branch = $order->relationLoaded('branch') ? $order->getRelationValue('branch') : null;
+        $delivery = $order->relationLoaded('delivery') ? $order->getRelationValue('delivery') : null;
+        // A finished order: the delivery that brought it, for its driver.
+        $done = $delivery === null && $order->relationLoaded('deliveries')
+            ? $order->getRelationValue('deliveries')->filter(fn (Delivery $d): bool => $d->stage === DeliveryStage::Delivered)->sortByDesc('id')->first()
+            : null;
+        $driver = ($delivery ?? $done)?->getRelationValue('driver');
+        $stage = $delivery instanceof Delivery ? $delivery->stage : null;
+        $now = now();
+
+        $name = $driver?->user?->name;
+        $parts = $name === null ? [] : (preg_split('/\s+/', trim((string) $name)) ?: []);
+        // "Jean M.": a first name and an initial, as on the design.
+        $short = $parts === [] ? null : $parts[0].(isset($parts[1]) ? ' '.mb_substr($parts[1], 0, 1).'.' : '');
+
+        $flag = null;
+        if (in_array($order->status->value, AdminOrderSearch::LIVE, true) && $delivery instanceof Delivery) {
+            if ($stage === DeliveryStage::OfferPending && $delivery->created_at !== null
+                && $delivery->created_at->lt($now->copy()->subMinutes(AdminOrderSearch::NO_DRIVER_AFTER_MINUTES))) {
+                $flag = ['kind' => 'no_driver', 'minutes' => (int) $delivery->created_at->diffInMinutes($now, true)];
+            } elseif ($delivery->dropoff_eta_at !== null && $delivery->dropoff_eta_at->lt($now->copy()->subMinutes(10))) {
+                $flag = ['kind' => 'late', 'minutes' => (int) $delivery->dropoff_eta_at->copy()->addMinutes(10)->diffInMinutes($now, true)];
+            }
+        }
+        $refund = $order->relationLoaded('payments')
+            ? $order->getRelationValue('payments')->first(fn ($p) => $p->getAttribute('refund_required_at') !== null)
+            : null;
+        if ($flag === null && $refund !== null) {
+            $flag = ['kind' => 'refund', 'amount_minor' => (int) $refund->getAttribute('amount_centimes'), 'refunded' => $refund->getAttribute('refunded_at') !== null];
+        }
+
+        return [
+            'zone' => $branch?->deliveryZone?->name,
+            'payment_method' => $order->getRawOriginal('payment_method'),
+            'stage' => $stage?->value,
+            'progress' => self::progress($order->status->value, $stage?->value),
+            'driver' => $driver === null ? null : [
+                'name' => $short,
+                'company' => $driver->fleetPartner?->name,
+            ],
+            'flag' => $flag,
         ];
+    }
+
+    /** How far along an order is, 0 to 100, for the list's progress bar. */
+    private static function progress(string $status, ?string $stage): int
+    {
+        return match ($status) {
+            'scheduled' => 0,
+            'placed' => 8,
+            'accepted' => 20,
+            'preparing' => 35,
+            'ready' => 50,
+            'dispatched', 'picked_up' => match ($stage) {
+                'offerPending' => 50,
+                'assigned', 'toRestaurant' => 58,
+                'atRestaurant' => 66,
+                'pickedUp' => 75,
+                'toCustomer' => 82,
+                'arrived', 'handover' => 92,
+                default => $status === 'picked_up' ? 78 : 58,
+            },
+            default => 100,
+        };
     }
 
     private static function iso(mixed $value): ?string

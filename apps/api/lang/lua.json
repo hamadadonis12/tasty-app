@@ -1195,5 +1195,8 @@
     "This driver already joined, or was already taken off the list.": "Mutumi eu wakadi mubuele, anyi bakadi bamumbushe mu liste.",
     "This order can no longer be cancelled.": "Dilomba edi kadiena mua kuimanyibua kabidi.",
     "No driver has this order. Choose the restaurant or TastyLife.": "Kakuena mutumi udi ne dilomba edi. Sungula restaurant anyi TastyLife.",
-    "Order :reference cancelled: :note": "Dilomba :reference diimanyibua: :note"
+    "Order :reference cancelled: :note": "Dilomba :reference diimanyibua: :note",
+    "A cancel and refund for this order is already waiting for approval.": "Dibulula ne dipingaja dia commande eyi didi dindila dianyisha.",
+    "The order could no longer be cancelled.": "Commande kayivua mua kubulula kabidi.",
+    "Someone else must approve a cancel you asked for.": "Muntu mukuabu udi ne bua kuitaba dibulula diwakalomba."
 }

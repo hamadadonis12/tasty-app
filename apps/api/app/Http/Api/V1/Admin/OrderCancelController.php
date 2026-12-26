@@ -16,7 +16,9 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderCancelRequest;
 use App\Models\SettlementAdjustment;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,14 +65,6 @@ final class OrderCancelController extends Controller
 
         $total = (int) $model->getAttribute('total_centimes');
         $currency = (string) ($model->getAttribute('currency') ?? 'CDF');
-        $limit = (int) (config('support.chat.refund_limit_minor')[$currency] ?? 0);
-        if ($model->getAttribute('paid_at') !== null && $total > $limit && ! $request->user()->hasPermissionTo(Permission::AdminFinanceManage->value)) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'order' => [__('This payment is above your limit. Ask finance to give it back.')],
-                'limit_minor' => $limit,
-                'currency' => $currency,
-            ]);
-        }
 
         $driver = $model->getRelationValue('delivery')?->getRelationValue('driver');
         if ($validated['who_pays'] === 'driver' && $driver === null) {
@@ -78,42 +72,182 @@ final class OrderCancelController extends Controller
         }
 
         $note = trim($validated['note']);
-        $code = CancellationReason::from($validated['reason_code']);
 
-        $cancelled = DB::transaction(function () use ($model, $request, $note, $code, $validated, $total, $currency, $driver): Order {
-            $done = $this->machine->transition($model, OrderStatus::Cancelled, $request->user(), $note, $code,
-                fn (Order $locked): bool => $locked->status->canTransitionTo(OrderStatus::Cancelled));
-
-            // Who pays: a charge on the next statement, for the whole order.
-            if ($validated['who_pays'] !== 'tastylife' && $total > 0) {
-                $restaurant = $model->getRelationValue('branch')?->getRelationValue('restaurant');
-                SettlementAdjustment::create([
-                    'party_type' => $validated['who_pays'],
-                    'restaurant_id' => $validated['who_pays'] === 'restaurant' ? $restaurant?->getKey() : null,
-                    'driver_id' => $validated['who_pays'] === 'driver' ? $driver?->getKey() : null,
-                    'currency' => $currency,
-                    'amount_minor' => -$total,
-                    'reason_code' => 'penalty',
-                    'note' => mb_substr(__('Order :reference cancelled: :note', ['reference' => (string) $model->getAttribute('reference'), 'note' => $note]), 0, 500),
-                    'created_by' => $request->user()->getKey(),
-                ]);
+        // Above the limit, without the finance permission: a second
+        // administrator approves it from the Refunds page (portal redesign).
+        if ($this->needsApproval($model, $request->user())) {
+            if (OrderCancelRequest::query()->where('order_id', $model->getKey())->where('status', 'pending')->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('A cancel and refund for this order is already waiting for approval.')]]);
             }
+            $pending = OrderCancelRequest::create([
+                'order_id' => $model->getKey(),
+                'requested_by' => $request->user()->getKey(),
+                'reason_code' => $validated['reason_code'],
+                'who_pays' => $validated['who_pays'],
+                'note' => $note,
+                'amount_minor' => $total,
+                'currency' => $currency,
+            ]);
+            $this->audit->record('order.cancel_requested', $model, $request->user(), $note, null, [
+                'request' => $pending->public_id, 'who_pays' => $validated['who_pays'], 'amount_minor' => $total, 'currency' => $currency,
+            ]);
 
-            return $done;
-        });
+            return ApiResponse::data([
+                'id' => (string) $model->getAttribute('public_id'),
+                'status' => $model->status->value,
+                'pending_approval' => true,
+                'request_id' => $pending->public_id,
+            ], status: 202);
+        }
 
-        $this->audit->record('order.cancelled_by_staff', $cancelled, $request->user(), $note, null, [
-            'reason_code' => $code->value,
-            'who_pays' => $validated['who_pays'],
-            'amount_minor' => $total,
-            'currency' => $currency,
-        ]);
+        $cancelled = $this->cancelNow($model, $request->user(), CancellationReason::from($validated['reason_code']), $validated['who_pays'], $note, $driver);
 
         return ApiResponse::data([
             'id' => (string) $cancelled->getAttribute('public_id'),
             'status' => $cancelled->status->value,
             'who_pays' => $validated['who_pays'],
             'refunded_automatically' => $cancelled->getAttribute('paid_at') !== null,
+            'pending_approval' => false,
         ]);
+    }
+
+    /** The limit above which a paid order's cancel needs someone with the finance permission. */
+    public static function limitFor(string $currency): int
+    {
+        return (int) (config('support.chat.refund_limit_minor')[$currency] ?? 0);
+    }
+
+    private function needsApproval(Order $order, User $user): bool
+    {
+        $currency = (string) ($order->getAttribute('currency') ?? 'CDF');
+
+        return $order->getAttribute('paid_at') !== null
+            && (int) $order->getAttribute('total_centimes') > self::limitFor($currency)
+            && ! $user->hasPermissionTo(Permission::AdminFinanceManage->value);
+    }
+
+    /**
+     * Cancels waiting for approval, oldest first (the Refunds page).
+     */
+    public function requests(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $status = $request->validate(['status' => ['nullable', Rule::in(['pending', 'approved', 'rejected'])]])['status'] ?? 'pending';
+
+        $rows = OrderCancelRequest::query()
+            ->whereIn('order_id', $this->inAdminCities(Order::query(), 'branch.city_id')->select('id'))
+            ->where('status', $status)
+            ->with(['order.branch.restaurant', 'order.customer', 'requester', 'decider'])
+            ->orderBy($status === 'pending' ? 'created_at' : 'decided_at', $status === 'pending' ? 'asc' : 'desc')
+            ->paginate(50);
+
+        $rows->setCollection($rows->getCollection()->map(fn (OrderCancelRequest $r): array => [
+            'id' => $r->public_id,
+            'order_id' => $r->order?->public_id,
+            'order_reference' => $r->order?->reference,
+            'restaurant' => $r->order?->branch?->restaurant?->name,
+            'customer' => $r->order?->customer?->name,
+            'payment_method' => $r->order?->getRawOriginal('payment_method'),
+            'reason_code' => $r->getAttribute('reason_code'),
+            'who_pays' => $r->getAttribute('who_pays'),
+            'note' => $r->getAttribute('note'),
+            'amount_minor' => (int) $r->getAttribute('amount_minor'),
+            'currency' => $r->getAttribute('currency'),
+            'requested_by' => $r->requester?->name,
+            'mine' => (int) $r->getAttribute('requested_by') === (int) $request->user()->getKey(),
+            'requested_at' => $r->created_at?->toIso8601String(),
+            'status' => $r->status,
+            'decided_by' => $r->decider?->name,
+            'decided_at' => $r->decided_at?->toIso8601String(),
+            'decision_note' => $r->getAttribute('decision_note'),
+        ]));
+
+        return ApiResponse::paginated($rows);
+    }
+
+    /** A second administrator, with the finance permission, approves: the order is cancelled and refunded. */
+    public function approve(Request $request, string $cancelRequest): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $pending = $this->pending($cancelRequest, $request->user());
+        $model = $pending->order()->with(['branch.restaurant', 'delivery.driver'])->firstOrFail();
+
+        if (! $model->status->canTransitionTo(OrderStatus::Cancelled)) {
+            $pending->update(['status' => 'rejected', 'decided_by' => $request->user()->getKey(), 'decided_at' => now(), 'decision_note' => __('The order could no longer be cancelled.')]);
+            throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('This order can no longer be cancelled.')]]);
+        }
+
+        $driver = $model->getRelationValue('delivery')?->getRelationValue('driver');
+        $whoPays = $pending->getAttribute('who_pays') === 'driver' && $driver === null ? 'tastylife' : (string) $pending->getAttribute('who_pays');
+        $cancelled = $this->cancelNow($model, $request->user(), CancellationReason::from((string) $pending->getAttribute('reason_code')), $whoPays, (string) $pending->getAttribute('note'), $driver, $pending);
+
+        $pending->update(['status' => 'approved', 'decided_by' => $request->user()->getKey(), 'decided_at' => now()]);
+
+        return ApiResponse::data(['id' => $pending->public_id, 'status' => 'approved', 'order_status' => $cancelled->status->value]);
+    }
+
+    public function reject(Request $request, string $cancelRequest): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $note = trim((string) $request->validate(['note' => ['required', 'string', 'min:5', 'max:500']])['note']);
+        $pending = $this->pending($cancelRequest, $request->user());
+
+        $pending->update(['status' => 'rejected', 'decided_by' => $request->user()->getKey(), 'decided_at' => now(), 'decision_note' => $note]);
+        $this->audit->record('order.cancel_rejected', $pending->order, $request->user(), $note, null, ['request' => $pending->public_id]);
+
+        return ApiResponse::data(['id' => $pending->public_id, 'status' => 'rejected']);
+    }
+
+    /** A waiting request in this administrator's cities, never their own. */
+    private function pending(string $id, User $user): OrderCancelRequest
+    {
+        $pending = OrderCancelRequest::query()->where('public_id', $id)->where('status', 'pending')
+            ->whereIn('order_id', $this->inAdminCities(Order::query(), 'branch.city_id')->select('id'))
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        if ((int) $pending->getAttribute('requested_by') === (int) $user->getKey()) {
+            throw DomainException::of(ErrorCode::Forbidden, ['request' => [__('Someone else must approve a cancel you asked for.')]]);
+        }
+
+        return $pending;
+    }
+
+    private function cancelNow(Order $model, User $actor, CancellationReason $code, string $whoPays, string $note, mixed $driver, ?OrderCancelRequest $approved = null): Order
+    {
+        $total = (int) $model->getAttribute('total_centimes');
+        $currency = (string) ($model->getAttribute('currency') ?? 'CDF');
+
+        $cancelled = DB::transaction(function () use ($model, $actor, $note, $code, $whoPays, $total, $currency, $driver): Order {
+            $done = $this->machine->transition($model, OrderStatus::Cancelled, $actor, $note, $code,
+                fn (Order $locked): bool => $locked->status->canTransitionTo(OrderStatus::Cancelled));
+
+            // Who pays: a charge on the next statement, for the whole order.
+            if ($whoPays !== 'tastylife' && $total > 0) {
+                $restaurant = $model->getRelationValue('branch')?->getRelationValue('restaurant');
+                SettlementAdjustment::create([
+                    'party_type' => $whoPays,
+                    'restaurant_id' => $whoPays === 'restaurant' ? $restaurant?->getKey() : null,
+                    'driver_id' => $whoPays === 'driver' ? $driver?->getKey() : null,
+                    'currency' => $currency,
+                    'amount_minor' => -$total,
+                    'reason_code' => 'penalty',
+                    'note' => mb_substr(__('Order :reference cancelled: :note', ['reference' => (string) $model->getAttribute('reference'), 'note' => $note]), 0, 500),
+                    'created_by' => $actor->getKey(),
+                ]);
+            }
+
+            return $done;
+        });
+
+        $this->audit->record('order.cancelled_by_staff', $cancelled, $actor, $note, null, array_filter([
+            'reason_code' => $code->value,
+            'who_pays' => $whoPays,
+            'amount_minor' => $total,
+            'currency' => $currency,
+            'approved_request' => $approved?->public_id,
+            'requested_by' => $approved?->getAttribute('requested_by'),
+        ], fn ($v) => $v !== null));
+
+        return $cancelled;
     }
 }

@@ -1195,5 +1195,8 @@
     "This driver already joined, or was already taken off the list.": "Dereva huyu tayari amejiunga, au tayari ameondolewa kwenye orodha.",
     "This order can no longer be cancelled.": "Agizo hili haliwezi kughairiwa tena.",
     "No driver has this order. Choose the restaurant or TastyLife.": "Hakuna dereva aliye na agizo hili. Chagua mgahawa au TastyLife.",
-    "Order :reference cancelled: :note": "Agizo :reference limeghairiwa: :note"
+    "Order :reference cancelled: :note": "Agizo :reference limeghairiwa: :note",
+    "A cancel and refund for this order is already waiting for approval.": "Ughairi na rejesho la oda hii tayari linasubiri idhini.",
+    "The order could no longer be cancelled.": "Oda haikuweza kughairiwa tena.",
+    "Someone else must approve a cancel you asked for.": "Mtu mwingine lazima aidhinishe ughairi uliouomba."
 }

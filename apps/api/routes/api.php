@@ -16,6 +16,7 @@ use App\Http\Api\V1\Admin\DriverPayoutController as AdminDriverPayoutController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\IntegrationController as AdminIntegrationController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Api\V1\Admin\OrderOverviewController;
 use App\Http\Api\V1\Admin\PartnerController as AdminPartnerController;
 use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
@@ -778,6 +779,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->name('orders.awaiting-dispatch');
         // Any order, by reference, customer name or phone (audit NF-135).
         Route::get('orders', [AdminOrderController::class, 'index'])->middleware('read-replica')->name('orders.index');
+        Route::get('orders/views', [AdminOrderController::class, 'views'])->middleware('read-replica')->name('orders.views');
+        Route::get('orders/{order}/overview', OrderOverviewController::class)->whereUuid('order')->name('orders.overview');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])

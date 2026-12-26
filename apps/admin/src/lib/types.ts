@@ -317,6 +317,20 @@ export type AdminOrderRow = {
   placed_at: string | null;
   /** Ordered for later (G-124): the time the customer chose. */
   scheduled_for?: string | null;
+  /** The orders list of the portal redesign; absent from older APIs. */
+  zone?: string | null;
+  payment_method?: string | null;
+  stage?: string | null;
+  progress?: number;
+  driver?: { name: string | null; company: string | null } | null;
+  flag?: { kind: "late" | "no_driver"; minutes: number } | { kind: "refund"; amount_minor: number; refunded: boolean } | null;
+};
+
+/** GET /admin/orders/views: how many orders each view holds, and the filters' choices. */
+export type OrderViews = {
+  counts: Record<"all" | "live" | "late" | "no_driver" | "cancelled" | "refunds", number>;
+  zones: { id: string; name: string }[];
+  restaurants: { id: string; name: string }[];
 };
 
 /** VAT kept with an order (audit G-115). */

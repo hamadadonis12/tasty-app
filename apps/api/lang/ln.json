@@ -1195,5 +1195,8 @@
     "This driver already joined, or was already taken off the list.": "Motambwisi oyo asili kosangana, to basili kolongola ye na liste.",
     "This order can no longer be cancelled.": "Komandi oyo ekoki lisusu kolongolama te.",
     "No driver has this order. Choose the restaurant or TastyLife.": "Motambwisi moko te azali na komandi oyo. Pona restaurant to TastyLife.",
-    "Order :reference cancelled: :note": "Komandi :reference elongolami: :note"
+    "Order :reference cancelled: :note": "Komandi :reference elongolami: :note",
+    "A cancel and refund for this order is already waiting for approval.": "Bolongoli na bozongisi ya komande oyo ezali kozela ndingisa.",
+    "The order could no longer be cancelled.": "Komande ekokaki lisusu kolongolama te.",
+    "Someone else must approve a cancel you asked for.": "Moto mosusu asengeli kondima bolongoli oyo osengaki."
 }

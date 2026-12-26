@@ -1195,5 +1195,8 @@
   "This driver already joined, or was already taken off the list.": "Ce livreur a déjà rejoint, ou a déjà été retiré de la liste.",
   "This order can no longer be cancelled.": "Cette commande ne peut plus être annulée.",
   "No driver has this order. Choose the restaurant or TastyLife.": "Aucun livreur n'a cette commande. Choisissez le restaurant ou TastyLife.",
-  "Order :reference cancelled: :note": "Commande :reference annulée : :note"
+  "Order :reference cancelled: :note": "Commande :reference annulée : :note",
+  "A cancel and refund for this order is already waiting for approval.": "Une annulation avec remboursement attend déjà l’approbation pour cette commande.",
+  "The order could no longer be cancelled.": "La commande ne pouvait plus être annulée.",
+  "Someone else must approve a cancel you asked for.": "Une autre personne doit approuver l’annulation que vous avez demandée."
 }
