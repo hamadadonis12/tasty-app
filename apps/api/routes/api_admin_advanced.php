@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\FinanceBoardController;
 use App\Http\Api\V1\Admin\FinanceOverviewController as AdminFinanceOverviewController;
 use App\Http\Api\V1\Admin\LiveExtrasController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
@@ -42,6 +43,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         // Finance overview: money in and out, commission, payouts, driver cash.
         Route::get('finance/overview', [AdminFinanceOverviewController::class, 'show'])->middleware('read-replica')->name('finance.overview');
+        Route::get('finance/board', FinanceBoardController::class)->middleware('read-replica')->name('finance.board');
         Route::get('finance/overview.csv', [AdminFinanceOverviewController::class, 'download'])->middleware(['read-replica', 'throttle:exports'])->name('finance.overview.download');
 
         // Live support chat: the queue, answering, ready answers.

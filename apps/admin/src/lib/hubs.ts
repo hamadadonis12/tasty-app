@@ -100,6 +100,7 @@ export const HUBS: HubSection[] = [
         label: "hub.finance",
         icon: "card",
         pages: [
+          { href: "/finance/payouts", label: "nav.financeBoard", needs: "admin.finance.manage" },
           { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
           { href: "/finance/overview", label: "nav.financeOverview", needs: "admin.finance.manage" },
           { href: "/analytics", label: "nav.analytics", needs: "admin.report.view" },
