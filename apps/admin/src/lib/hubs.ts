@@ -112,6 +112,7 @@ export const HUBS: HubSection[] = [
         label: "hub.growth",
         icon: "trending",
         pages: [
+          { href: "/growth/summary", label: "nav.growthBoard", needs: "admin.growth.manage" },
           { href: "/growth", label: "ops.growth", needs: "admin.growth.manage" },
           { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
           { href: "/vouchers", label: "nav.vouchers", needs: "admin.growth.manage" },
