@@ -19,15 +19,17 @@ return new class extends Migration
         Schema::create('order_cancel_requests', function (Blueprint $table): void {
             $table->id();
             $table->uuid('public_id')->unique();
-            $table->foreignId('order_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('requested_by')->constrained('users');
+            // Ids without keys: orders and users belong to other modules,
+            // which check them (CrossModuleForeignKeysTest).
+            $table->unsignedBigInteger('order_id')->index();
+            $table->unsignedBigInteger('requested_by')->index();
             $table->string('reason_code', 32);
             $table->string('who_pays', 16);
             $table->string('note', 500);
             $table->bigInteger('amount_minor');
             $table->string('currency', 3);
             $table->string('status', 16)->default('pending');
-            $table->foreignId('decided_by')->nullable()->constrained('users');
+            $table->unsignedBigInteger('decided_by')->nullable()->index();
             $table->timestampTz('decided_at')->nullable();
             $table->string('decision_note', 500)->nullable();
             $table->timestampsTz();
