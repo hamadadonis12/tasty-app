@@ -106,6 +106,19 @@ final class OrderTimingTest extends TestCase
     }
 
     #[Test]
+    public function a_suggestion_read_back_from_the_cache_as_text_is_still_a_number(): void
+    {
+        // Redis keeps a number as plain text and returns "15": the order list
+        // used to fail with a TypeError from the second request on.
+        $new = $this->order(['status' => OrderStatus::Placed, 'placed_at' => now()]);
+        $hour = (int) now()->setTimezone('Africa/Kinshasa')->format('G');
+        Cache::put("prep-suggestion:{$this->branch->id}:{$hour}:small", '15', 600);
+
+        $this->assertSame(15, app(PreparationSuggestion::class)->for($new->fresh()));
+        $this->assertSame(15, collect($this->live())->firstWhere('id', $new->public_id)['suggested_preparation_minutes']);
+    }
+
+    #[Test]
     public function an_accepted_order_carries_its_ready_by_and_promised_times(): void
     {
         $order = $this->order([
