@@ -49,6 +49,10 @@ describe("one restaurant's page", () => {
       if (call.path.startsWith("/auth/me")) return { body: { data: { user: { name: "Grace", role: "tastylife_admin", permissions: ["admin.restaurant.manage", "admin.contact.reveal"] } } } };
       if (call.path.endsWith("/overview")) return { body: { data: overview } };
       if (call.path.endsWith("/images")) return { status: 404, body: { error: { message: "no" } } };
+      if (call.path.endsWith("/details/menu")) return { body: { data: { currency: "CDF", categories: [{ name: "Pizzas", items: [{ id: "i-1", name: "Margherita", price_minor: 1200000, photo: false, sold_out_at: ["Gombe"] }] }] } } };
+      if (call.path.endsWith("/details/money")) return { body: { data: { statements: [{ id: "s-1", number: "ST-2026-51", from: "2026-12-15", to: "2026-12-21", sales_minor: 100000000, commission_minor: 15000000, adjustments_minor: 0, net_minor: 85000000, status: "issued", paid_at: null, currency: "CDF" }], next_statement: [] } } };
+      if (call.path.endsWith("/details/reviews")) return { body: { data: { average: 4.6, count: 120, rows: [{ id: "r-1", stars: 5, comment: "Hot and fast", customer: "Ruth M.", branch: "Gombe", status: "published", reply: null, reported: false, at: "2026-12-20T18:00:00Z" }] } } };
+      if (call.path.endsWith("/details/audit")) return { body: { data: { rows: [{ id: "a-1", action: "branch.created", actor: "Aline Tshibangu", reason: null, on_branch: true, at: "2026-12-20T18:00:00Z" }] } } };
       return { body: { data: restaurant } };
     });
     view = await render(await RestaurantPage({ params: Promise.resolve({ restaurant: "r-1" }) }));
@@ -73,6 +77,16 @@ describe("one restaurant's page", () => {
     assert.match(text, /Pause restaurant/);
     assert.ok(view.get('a[href="/orders?restaurant=r-1"]'));
     assert.ok(view.get('a[href="/restaurant-kyc/r-1"]'));
+    assert.ok(view.get('a[href="/integrations/c-1"]'));
+    // The tabs the redesign adds: menu, money, reviews, audit log, and adding a branch.
+    assert.match(text, /Margherita/);
+    assert.match(text, /Sold out at Gombe/);
+    assert.match(text, /ST-2026-51/);
+    assert.match(text, /4\.6 ★ from 120 reviews/);
+    assert.match(text, /Hot and fast/);
+    assert.match(text, /Ruth M\./);
+    assert.match(text, /Add branch/);
+    assert.ok(view.get('input[name="lat"]'));
   });
 
   it("still shows the restaurant when the overview answers with something else", async () => {

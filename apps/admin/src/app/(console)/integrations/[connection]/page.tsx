@@ -142,25 +142,37 @@ export default async function ConnectionPage({
             <p className="m-0 mt-3 text-[13px] font-bold">{t("int.secret")}</p>
             <div className={`${FIELD} mt-1.5`}>
               <span className="font-mono text-[13px]">whsec_••••••••••••••••</span>
-              <span className="text-xs text-ink-muted">{t("int.secretHidden")}</span>
+              {c.webhook && !placeholder ? (
+                <DecisionForm action={changeConnection} label={t("int.rotate")} confirm buttonClassName="tl-btn-quiet !h-8 !rounded-[10px] !text-xs" className="space-y-1">
+                  {hidden("rotate_secret")}
+                </DecisionForm>
+              ) : (
+                <span className="text-xs text-ink-muted">{t("int.secretHidden")}</span>
+              )}
             </div>
-            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.secretHelp")}</p>
+            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.secretHelp")} {t("int.rotateHelp")}</p>
 
             <p className="m-0 mt-3 text-[13px] font-bold">{t("int.key")}</p>
             <div className={`${FIELD} mt-1.5`}>
               {key ? (
-                <span className="font-mono text-[13px]">
-                  {key.prefix}••••••••{key.last_four}
-                  <span className="font-sans text-xs text-ink-muted">
-                    {" · "}
-                    {key.last_used_at ? t("int.keyUsed", { date: shortDateTime(key.last_used_at, locale) }) : t("int.keyUnused")}
+                <>
+                  <span className="font-mono text-[13px]">
+                    {key.prefix}••••••••{key.last_four}
+                    <span className="font-sans text-xs text-ink-muted">
+                      {" · "}
+                      {key.last_used_at ? t("int.keyUsed", { date: shortDateTime(key.last_used_at, locale) }) : t("int.keyUnused")}
+                    </span>
                   </span>
-                </span>
+                  <DecisionForm action={changeConnection} label={t("int.revoke")} confirm danger buttonClassName="inline-flex h-8 items-center rounded-[10px] bg-[var(--k-bad-bg)] px-3 text-xs font-bold text-[var(--k-bad-text)]" className="space-y-1">
+                    {hidden("revoke_key")}
+                    <input type="hidden" name="key" value={key.id} />
+                  </DecisionForm>
+                </>
               ) : (
                 <span className="text-[13px] text-ink-muted">{t("int.noKey")}</span>
               )}
             </div>
-            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.keysInPortal")}</p>
+            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.revokeHelp")}</p>
 
             <div className="mt-4 flex flex-wrap items-start gap-2">
               {c.webhook && (

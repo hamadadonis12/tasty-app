@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Orders;
 
+use App\Application\Wallet\WalletLedger;
 use App\Domain\Accounts\AdminRole;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
@@ -148,7 +149,7 @@ final class AdminCancelOrderTest extends TestCase
 
         $this->assertSame(OrderStatus::Accepted, $this->order->fresh()->status, 'a part does not cancel the order');
         Queue::assertNotPushed(RefundPayment::class);
-        $this->assertSame(300000, app(\App\Application\Wallet\WalletLedger::class)->balanceFor((int) $this->customer->id));
+        $this->assertSame(300000, app(WalletLedger::class)->balanceFor((int) $this->customer->id));
         $this->assertSame(-300000, (int) SettlementAdjustment::sole()->getAttribute('amount_minor'));
 
         // Never more than the order, with what was already given back.
@@ -166,13 +167,13 @@ final class AdminCancelOrderTest extends TestCase
 
         $id = $this->cancel($agent, ['how_much' => 'part', 'amount_minor' => 500000, 'reason_code' => 'item_unavailable', 'who_pays' => 'tastylife', 'note' => 'Half the order was cold'])
             ->assertStatus(202)->json('data.request_id');
-        $this->assertSame(0, app(\App\Application\Wallet\WalletLedger::class)->balanceFor((int) $this->customer->id));
+        $this->assertSame(0, app(WalletLedger::class)->balanceFor((int) $this->customer->id));
 
         $finance = User::factory()->admin()->create();
         $this->forgetAuthenticatedUser();
         $this->actingAs($finance)->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson("/api/v1/admin/cancel-requests/{$id}/approve")->assertOk();
-        $this->assertSame(500000, app(\App\Application\Wallet\WalletLedger::class)->balanceFor((int) $this->customer->id));
+        $this->assertSame(500000, app(WalletLedger::class)->balanceFor((int) $this->customer->id));
         $this->assertSame(OrderStatus::Accepted, $this->order->fresh()->status);
     }
 }
