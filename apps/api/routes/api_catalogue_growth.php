@@ -8,6 +8,7 @@ use App\Http\Api\V1\Admin\CatalogueController as AdminCatalogueController;
 use App\Http\Api\V1\Admin\CityController as AdminCityController;
 use App\Http\Api\V1\Admin\CustomerController as AdminCustomerController;
 use App\Http\Api\V1\Admin\CustomerGoodwillController as AdminCustomerGoodwillController;
+use App\Http\Api\V1\Admin\CustomersBoardController;
 use App\Http\Api\V1\Admin\DisputeController as AdminDisputeController;
 use App\Http\Api\V1\Admin\ExportController as AdminExportController;
 use App\Http\Api\V1\Admin\FinanceController as AdminFinanceController;
@@ -174,6 +175,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::put('support/targets', [AdminSupportController::class, 'updateTargets'])->name('support.targets.update');
         // Customer lookup and goodwill points (tracker G-129).
         Route::get('customers', [AdminCustomerController::class, 'index'])->middleware('read-replica')->name('customers.index');
+        Route::get('customers/board', CustomersBoardController::class)->middleware('read-replica')->name('customers.board');
         Route::get('customers/{customer}', [AdminCustomerController::class, 'show'])->whereUuid('customer')->name('customers.show');
         Route::get('customers/{customer}/loyalty', [AdminCustomerController::class, 'loyalty'])->whereUuid('customer')->name('customers.loyalty');
         Route::post('customers/{customer}/goodwill', [AdminCustomerGoodwillController::class, 'store'])

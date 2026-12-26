@@ -203,11 +203,11 @@ export function ViewTabs({ items, label }: { items: { href: string; label: strin
  * download form of a list: its dates and options stay out of the way until
  * asked for. A plain <details>, so it works without JavaScript.
  */
-export function ActionPanel({ label, children, primary = false, title }: { label: string; children: React.ReactNode; primary?: boolean; title?: string }) {
+export function ActionPanel({ label, children, primary = false, title, kit = false }: { label: string; children: React.ReactNode; primary?: boolean; title?: string; /** The redesign's quiet button, beside other tl-btn-quiet actions. */ kit?: boolean }) {
   return (
     <details className="group relative">
       <summary
-        className={`inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden ${
+        className={kit ? "tl-btn-quiet !h-10 !rounded-xl inline-flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden" : `inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden ${
           primary ? "bg-primary font-semibold text-on-primary shadow-sm" : "border border-line-strong bg-surface font-medium text-ink hover:bg-muted"
         }`}
       >

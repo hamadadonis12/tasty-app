@@ -1,118 +1,287 @@
-import { Card, Empty, Pill, Table, Who } from "@/components/ui";
+import Link from "next/link";
+
 import { ExportForm, mayExport } from "@/components/export-form";
 import { LoadFailure } from "@/components/load-failure";
-import { Pager, pageParam } from "@/components/pager";
-import { ApiError, apiPage } from "@/lib/api";
-import { shortDate } from "@/lib/format";
-import { FilterBar, FilterField, PageHeader, filterControl, ActionPanel } from "@/components/page";
+import { Popover } from "@/components/menus";
+import { ActionPanel, PageHeader } from "@/components/page";
+import { RevealPhone } from "@/components/reveal-phone";
+import { Dot } from "@/components/restaurant-head";
+import { initials } from "@/components/ui";
+import { ApiError, api, money } from "@/lib/api";
+import { mayRevealPhone } from "@/lib/contact";
+import { BUSINESS_TIME_ZONE, intlTag, shortMoney } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { currentUser } from "@/lib/session";
-import { statusTone, type CustomerRow } from "@/lib/support-types";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["active", "suspended", "deleted"] as const;
+const VIEWS = ["all", "week", "vip", "watch", "blocked"] as const;
+type View = (typeof VIEWS)[number];
+const UUID = /^[0-9a-f-]{36}$/i;
+const STATUSES = ["placed", "accepted", "preparing", "ready", "dispatched", "picked_up", "delivered", "cancelled"];
+
+type Row = { id: string; name: string; phone: string | null; orders: number; spent_minor: number; refunds_30_days: number; tag: string };
+type Board = {
+  counts: Record<View, number>;
+  needs_search: boolean;
+  rows: Row[];
+  selected:
+    | (Row & {
+        joined_at: string | null;
+        wallet_minor: number | null;
+        last_orders: { id: string; reference: string; status: string; restaurant: string; refunded_minor: number | null }[];
+        cases: { id: string; reference: string; message: string; status: string }[];
+      })
+    | null;
+  currency: string;
+};
+
+function isBoard(x: unknown): x is Board {
+  const b = x as Board | null;
+  return !!b && typeof b === "object" && !!b.counts && Array.isArray(b.rows);
+}
+
+const TAG: Record<string, string> = {
+  good: "bg-[#e4f3e8] text-[#1b6b34]",
+  vip: "bg-[#e6effc] text-[#1d4f8c]",
+  new: "bg-[#efebe6] text-[#4a4540]",
+  watch: "bg-[#fce8e6] text-[#b3261e]",
+  blocked: "bg-[#fce8e6] text-[#b3261e]",
+  deleted: "bg-[#efebe6] text-[#4a4540]",
+  no_orders: "bg-[#efebe6] text-[#4a4540]",
+};
+const ORDER_PILL: Record<string, string> = {
+  delivered: "bg-[#e4f3e8] text-[#1b6b34]",
+  cancelled: "bg-[#fce8e6] text-[#b3261e]",
+  ready: "bg-[#fff0dd] text-[#9a4d00]",
+};
+const PANEL = "rounded-2xl border bg-surface";
+const QUIET = "tl-btn-quiet !h-10 !rounded-xl inline-flex w-full items-center justify-start";
 
 /**
- * Find a customer (tracker G-129): by phone number as they say it, by name
- * or by email. Support used to reach a customer only through one of their
- * orders.
+ * Customers, as the portal redesign draws them (Dec 2026): how many in each
+ * group, the list with orders, money spent and a tag, and one customer
+ * opened beside it with their last orders and what support has.
+ *
+ * The list shows a search, or the short groups (VIP, watch list, blocked);
+ * never every customer page by page (review of PR #51). Whole lists are the
+ * audited download's job.
  */
-export default async function CustomersPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
-}) {
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; c?: string }> }) {
   const t = await getT();
   const locale = await getLocale();
-  const filters = await searchParams;
-  const page = pageParam(filters.page);
+  const asked = await searchParams;
+  const view: View = VIEWS.find((v) => v === asked.view) ?? "all";
+  const q = asked.q?.trim().slice(0, 120) || undefined;
+  const selectedId = asked.c && UUID.test(asked.c) ? asked.c : undefined;
 
-  const kept = {
-    q: filters.q?.trim().slice(0, 120) || undefined,
-    status: STATUSES.find((s) => s === filters.status),
-  };
+  const query = new URLSearchParams();
+  if (view !== "all") query.set("view", view);
+  if (q) query.set("q", q);
+  if (selectedId) query.set("selected", selectedId);
 
-  const query = new URLSearchParams({ per_page: "25", page: String(page) });
-  for (const [key, value] of Object.entries(kept)) if (value) query.set(key, value);
-
-  // A search, or the suspended accounts: the API never lists everyone.
-  const searching = (kept.q?.length ?? 0) >= 3 || kept.status === "suspended";
-  let result: Awaited<ReturnType<typeof apiPage<CustomerRow>>> | null = null;
-
+  let board: Board;
   try {
-    if (searching) result = await apiPage<CustomerRow>(`/admin/customers?${query}`);
+    const answer = await api<unknown>(`/admin/customers/board${query.size ? `?${query}` : ""}`);
+    if (!isBoard(answer)) throw new Error("unexpected answer");
+    board = answer;
   } catch (error) {
     return <LoadFailure what={t("customers.what")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
+
+  const me = await currentUser();
+  const permissions = me?.permissions ?? null;
+  const reveal = mayRevealPhone(permissions);
+  const tag = intlTag(locale);
+  const count = (n: number) => new Intl.NumberFormat(tag).format(n);
+  const cur = board.currency;
+  const link = (changes: { view?: View; c?: string | null }) => {
+    const p = new URLSearchParams();
+    const v = changes.view ?? view;
+    if (v !== "all") p.set("view", v);
+    if (q) p.set("q", q);
+    const c = changes.c === undefined ? selectedId : changes.c;
+    if (c) p.set("c", c);
+    return `/customers${p.size ? `?${p}` : ""}`;
+  };
+  const tagLabel = (r: Row) => (r.tag === "watch" ? t("cus.tag_watch", { count: r.refunds_30_days }) : t(`cus.tag_${r.tag}` as MessageKey));
+  const s = board.selected;
 
   return (
     <>
       <PageHeader
         title={t("customers.title")}
-        description={t("desc.customers")}
-        badges={result !== null && result.total !== null ? <Pill>{t("manual.inTotal", { count: result.total })}</Pill> : undefined}
-        actions={mayExport((await currentUser())?.permissions ?? null) ? (<ActionPanel label={t("page.download")}><ExportForm kind="customers" filters={kept} permissions={(await currentUser())?.permissions ?? null} /></ActionPanel>) : undefined}
+        description={t("cus.desc")}
+        actions={
+          <>
+            <Link href="/marketing" className="tl-btn-quiet !h-10 !rounded-xl inline-flex items-center">
+              {t("cus.segments")}
+            </Link>
+            {mayExport(permissions) && (
+              <ActionPanel kit label={t("cus.download")}>
+                <ExportForm kind="customers" filters={{ q }} permissions={permissions} />
+              </ActionPanel>
+            )}
+          </>
+        }
       />
 
-      <FilterBar action="/customers" active={Boolean(kept.q || kept.status)} submitLabel={t("orders.find")}>
-        <FilterField label={t("customers.search")} grow>
-          <input
-            name="q"
-            defaultValue={kept.q ?? ""}
-            placeholder={t("customers.searchHint")}
-            className={filterControl}
-          />
-        </FilterField>
-        <FilterField label={t("customers.account")}>
-          <select name="status" defaultValue={kept.status ?? ""} className={filterControl}>
-            <option value="">{t("src_deliveries_page.all")}</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(`customers.status.${s}`)}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-      </FilterBar>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label={t("cus.views")} className="tl-seg max-w-full overflow-x-auto">
+          {VIEWS.map((v) => (
+            <Link key={v} href={link({ view: v, c: null })} aria-current={v === view ? "page" : undefined}>
+              {t(`cus.view_${v}` as MessageKey)} <span className="tabular-nums">{count(board.counts[v] ?? 0)}</span>
+            </Link>
+          ))}
+        </nav>
+        <form method="get" action="/customers" role="search" className="flex items-center gap-2">
+          {view !== "all" && <input type="hidden" name="view" value={view} />}
+          <input name="q" defaultValue={q ?? ""} placeholder={t("cus.search")} aria-label={t("cus.search")} className="tl-search h-10 w-64 max-w-full rounded-xl px-3 text-sm" />
+          <button type="submit" className="tl-btn-quiet !h-10 !rounded-xl">
+            {t("cus.find")}
+          </button>
+        </form>
+      </div>
 
-      <Card>
-        {result === null ? (
-          <Empty title={t("customers.searchFirst")} detail={t("customers.searchFirstDetail")} />
-        ) : result.items.length === 0 ? (
-          <Empty title={t("customers.none")} detail={t("customers.noneDetail")} />
-        ) : (
-          <Table
-            head={
-              <tr>
-                <th className="py-2 pr-3">{t("customers.name")}</th>
-                <th className="py-2 pr-3">{t("customers.phone")}</th>
-                <th className="py-2 pr-3">{t("customers.email")}</th>
-                <th className="py-2 pr-3">{t("customers.account")}</th>
-                <th className="py-2 pr-3">{t("customers.joined")}</th>
-              </tr>
-            }
-          >
-            {result.items.map((customer) => (
-              <tr key={customer.id} className="align-top">
-                <td className="py-2 pr-3">
-                  <Who name={customer.name} href={`/customers/${customer.id}`} detail={customer.phone ?? undefined} />
-                </td>
-                <td className="py-2 pr-3 tabular-nums">{customer.phone ?? "—"}</td>
-                <td className="py-2 pr-3">{customer.email ?? "—"}</td>
-                <td className="py-2 pr-3">
-                  <Pill tone={statusTone(customer.status)}>{t(`customers.status.${customer.status}`)}</Pill>
-                </td>
-                <td className="py-2 pr-3 text-black/60">{shortDate(customer.joined_at, locale)}</td>
-              </tr>
-            ))}
-          </Table>
-        )}
-        {result !== null && result.items.length > 0 && <p className="mt-2 text-xs text-black/65">{t("customers.maskedHint")}</p>}
-        {result !== null && (
-          <Pager path="/customers" params={kept} page={page} perPage={result.perPage} total={result.total} shown={result.items.length} />
-        )}
-      </Card>
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <section className={`${PANEL} overflow-hidden`}>
+          {board.needs_search ? (
+            <div className="p-8 text-center">
+              <p className="m-0 text-base font-extrabold">{t("cus.searchFirst")}</p>
+              <p className="m-0 mx-auto mt-1 max-w-md text-[13px] text-ink-muted">{t("cus.searchFirstText")}</p>
+            </div>
+          ) : board.rows.length === 0 ? (
+            <p className="m-0 p-8 text-center text-[13px] text-ink-muted">{t("cus.none")}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="border-b border-line text-left text-xs text-ink-muted">
+                    <th className="py-2.5 pl-4 pr-3 font-semibold">{t("cus.colCustomer")}</th>
+                    <th className="py-2.5 pr-3 font-semibold">{t("cus.colOrders")}</th>
+                    <th className="py-2.5 pr-3 font-semibold">{t("cus.colSpent")}</th>
+                    <th className="py-2.5 pr-4 font-semibold">{t("cus.colTag")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {board.rows.map((r) => (
+                    <tr key={r.id} className={`border-b border-line last:border-b-0 ${r.id === selectedId ? "bg-[var(--kit-field)]" : ""}`}>
+                      <td className="py-2.5 pl-4 pr-3">
+                        <Link href={link({ c: r.id })} className="flex items-center gap-3" aria-current={r.id === selectedId ? "true" : undefined}>
+                          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#efe6dc] text-[11px] font-extrabold">
+                            {initials(r.name)}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-bold">{r.name}</span>
+                            <span className="block text-xs tabular-nums text-ink-muted">{r.phone ?? "—"}</span>
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="py-2.5 pr-3 tabular-nums">{count(r.orders)}</td>
+                      <td className="py-2.5 pr-3 font-bold tabular-nums">{money(r.spent_minor, cur)}</td>
+                      <td className="py-2.5 pr-4">
+                        <Dot className={TAG[r.tag] ?? TAG.no_orders!}>{tagLabel(r)}</Dot>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="m-0 border-t border-line px-4 py-2.5 text-xs text-ink-muted">{t("cus.masked")}</p>
+            </div>
+          )}
+        </section>
+
+        <aside className={`${PANEL} p-[18px]`} aria-label={s?.name ?? t("cus.colCustomer")}>
+          {s === null ? (
+            <p className="m-0 py-10 text-center text-[13px] text-ink-muted">{t("cus.pick")}</p>
+          ) : (
+            <div data-testid="customer-panel">
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full bg-[#ff9930] text-lg font-extrabold text-[#141414]">
+                  {initials(s.name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-lg font-extrabold">{s.name}</p>
+                  {s.joined_at && (
+                    <p className="m-0 text-xs text-ink-muted">
+                      {t("cus.since", { date: new Intl.DateTimeFormat(tag, { month: "long", year: "numeric", timeZone: BUSINESS_TIME_ZONE }).format(new Date(s.joined_at)) })}
+                    </p>
+                  )}
+                </div>
+                <Dot className={TAG[s.tag] ?? TAG.no_orders!}>{tagLabel(s)}</Dot>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {[
+                  [t("cus.orders"), count(s.orders)],
+                  [t("cus.spent"), shortMoney(s.spent_minor, cur, locale)],
+                  [t("cus.wallet"), s.wallet_minor === null ? "—" : money(s.wallet_minor, cur)],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-[var(--kit-field)] px-3 py-2">
+                    <p className="m-0 text-[11px] font-semibold text-ink-muted">{label}</p>
+                    <p className="m-0 whitespace-nowrap text-base font-extrabold tabular-nums">{value}</p>
+                  </div>
+                ))}
+              </div>
+
+              <h3 className="m-0 mt-5 text-sm font-extrabold">{t("cus.lastOrders")}</h3>
+              {s.last_orders.length === 0 ? (
+                <p className="m-0 mt-2 text-[13px] text-ink-muted">{t("cus.noOrders")}</p>
+              ) : (
+                <ul className="m-0 mt-1 list-none p-0">
+                  {s.last_orders.map((o) => (
+                    <li key={o.id} className="flex items-center justify-between gap-2 border-b border-line py-2.5 text-[13px] last:border-b-0">
+                      <Link href={`/orders/${o.id}`} className="min-w-0 truncate hover:underline">
+                        <b>{o.reference}</b> · {o.restaurant}
+                      </Link>
+                      {o.refunded_minor !== null ? (
+                        <Dot className="bg-[#e6effc] text-[#1d4f8c]">{t("cus.refunded", { amount: money(o.refunded_minor, cur) })}</Dot>
+                      ) : (
+                        <Dot className={ORDER_PILL[o.status] ?? "bg-[#efebe6] text-[#4a4540]"}>{STATUSES.includes(o.status) ? t(`cus.status_${o.status}` as MessageKey) : o.status}</Dot>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <h3 className="m-0 mt-5 text-sm font-extrabold">{t("cus.fromSupport")}</h3>
+              {s.cases.length === 0 ? (
+                <p className="m-0 mt-2 text-[13px] text-ink-muted">{t("cus.noCases")}</p>
+              ) : (
+                <ul className="m-0 mt-2 list-none space-y-2 p-0">
+                  {s.cases.map((c) => (
+                    <li key={c.id} className="rounded-xl bg-[var(--kit-field)] px-3 py-2 text-[13px]">
+                      <Link href={`/support/chats?item=case:${c.id}`} className="font-bold hover:underline">
+                        {c.reference}
+                      </Link>{" "}
+                      <span className="text-ink-muted">{c.message.length > 110 ? `${c.message.slice(0, 110)}…` : c.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="mt-5 grid grid-cols-2 gap-2">
+                <Popover label={t("cus.call")} width="w-72" align="left" buttonClassName={QUIET} button={t("cus.call")}>
+                  <div className="space-y-2 p-2 text-[13px]">
+                    <p className="m-0 font-bold">{s.name}</p>
+                    <RevealPhone masked={s.phone} target="customer" id={s.id} allowed={reveal} />
+                  </div>
+                </Popover>
+                <Link href={`/customers/${s.id}`} className={QUIET}>
+                  {t("cus.openPage")}
+                </Link>
+                <Link href={`/customers/${s.id}#points`} className={QUIET}>
+                  {t("cus.giveCredit")}
+                </Link>
+                <Link href={`/customers/${s.id}#details`} className={QUIET}>
+                  {s.tag === "blocked" ? t("cus.unblock") : t("cus.block")}
+                </Link>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
     </>
   );
 }

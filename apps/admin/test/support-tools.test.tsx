@@ -196,27 +196,63 @@ describe("a customer's page (G-129)", () => {
     apiAnswers((call) =>
       call.path.startsWith("/auth/me")
         ? me(["admin.order.view", "admin.data.export"])
-        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "••••••••4567", email: "d•••@example.cd", status: "suspended", joined_at: null }]),
+        : { body: { data: {
+            counts: { all: 48210, week: 9840, vip: 612, watch: 23, blocked: 41 },
+            needs_search: false,
+            rows: [{ id: CUSTOMER, name: "Didier Mbuyi", phone: "••••••••4567", orders: 9, spent_minor: 20100000, refunds_30_days: 5, tag: "watch" }],
+            selected: null,
+            currency: "CDF",
+          } } },
     );
     view = await render(await CustomersPage({ searchParams: Promise.resolve({ q: "089 123 4567" }) }));
 
-    assert.equal(apiCalls[0].path, "/admin/customers?per_page=25&page=1&q=089+123+4567");
-    assert.ok(view.get(`a[href="/customers/${CUSTOMER}"]`));
-    assert.match(view.text(), /Suspended/);
-    // The API shortens contact details in lists (NF-169); the page says where the full ones are.
+    assert.equal(apiCalls.find((c) => c.path.startsWith("/admin/customers"))!.path, "/admin/customers/board?q=089+123+4567");
+    assert.ok(view.get(`a[href="/customers?q=089+123+4567&c=${CUSTOMER}"]`));
+    assert.match(view.text(), /All 48,210/);
+    assert.match(view.text(), /5 refunds in 30 days/);
+    assert.match(view.text(), /201 000 FC/);
+    // The API shortens phone numbers in lists (NF-169); the page says where the full ones are.
     assert.match(view.text(), /••••••••4567/);
-    assert.match(view.text(), /shows the email in full and the phone number with "Show number"/);
+    assert.match(view.text(), /“Show number”/);
     const download = view.get('form[action="/exports/customers"]');
     assert.ok(download.querySelector('input[name="q"][value="089 123 4567"]'));
-    // Contact details in the file are offered only to those allowed.
     assert.equal(download.querySelector('input[name="contacts"]'), null);
+  });
+
+  it("asks for a search instead of listing everyone, and opens one customer beside the list", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/auth/me")
+        ? me(["admin.order.view", "admin.contact.reveal"])
+        : { body: { data: {
+            counts: { all: 3, week: 1, vip: 1, watch: 0, blocked: 0 },
+            needs_search: true,
+            rows: [],
+            selected: {
+              id: CUSTOMER, name: "Ruth Mbuyi", phone: "••••••••9021", orders: 31, spent_minor: 104050000, refunds_30_days: 0, tag: "vip",
+              joined_at: "2025-03-02T10:00:00Z", wallet_minor: 1250000,
+              last_orders: [{ id: "o-1", reference: "TL-8502", status: "delivered", restaurant: "Pizza Kin", refunded_minor: 600000 }],
+              cases: [],
+            },
+            currency: "CDF",
+          } } },
+    );
+    view = await render(await CustomersPage({ searchParams: Promise.resolve({ c: CUSTOMER }) }));
+    const text = view.text();
+
+    assert.match(text, /Search to see customers/);
+    assert.match(text, /Customer since March 2025/);
+    assert.match(text, /1\.04 M FC/);
+    assert.match(text, /12 500 FC/);
+    assert.match(text, /TL-8502 · Pizza Kin/);
+    assert.match(text, /Refunded 6 000 FC/);
+    assert.ok(view.get(`a[href="/customers/${CUSTOMER}#points"]`));
   });
 
   it("offers phone numbers and emails in the download to an administrator allowed them (NF-169)", async () => {
     apiAnswers((call) =>
       call.path.startsWith("/auth/me")
         ? me(["admin.order.view", "admin.data.export", "admin.customer.contact.export"])
-        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "••••••••4567", email: null, status: "active", joined_at: null }]),
+        : { body: { data: { counts: { all: 1, week: 0, vip: 0, watch: 0, blocked: 0 }, needs_search: false, rows: [], selected: null, currency: "CDF" } } },
     );
     view = await render(await CustomersPage({ searchParams: Promise.resolve({ q: "mbuyi" }) }));
 
