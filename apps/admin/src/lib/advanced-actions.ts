@@ -311,7 +311,37 @@ export async function cancelOrder(_s: OperationResult | null, form: FormData): P
   if (!["operations", "item_unavailable", "kitchen_closed", "too_busy", "customer_asked", "no_driver"].includes(reason)) return refuse("cancel.reasonNeeded");
   if (!["tastylife", "restaurant", "driver"].includes(whoPays)) return refuse("cancel.whoPaysNeeded");
 
-  return send(`/admin/orders/${order}/cancel`, "POST", { reason_code: reason, who_pays: whoPays, note }, "cancel.done", [`/orders/${order}`, "/orders", "/refunds"], true);
+  const t = await getT();
+  const body = { reason_code: reason, who_pays: whoPays, note };
+  const path = `/admin/orders/${order}/cancel`;
+  let answer: { pending_approval?: boolean } | null;
+  try {
+    answer = await api<{ pending_approval?: boolean }>(path, { method: "POST", body, idempotencyKey: keyFor(path, body) });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const fields = Object.values(error.fieldErrors).flat();
+      return { ok: false, message: fields.length > 0 ? fields.join(" ") : error.message };
+    }
+    return { ok: false, message: t("ops.failed") };
+  }
+  for (const p of [`/orders/${order}`, "/orders", "/refunds"]) revalidatePath(p);
+  // Above the limit: waiting for a second administrator on the Refunds page.
+  return { ok: true, message: t(answer?.pending_approval ? "cancel.sentForApproval" : "cancel.done") };
+}
+
+/** A second administrator approves a cancel above the limit: the order is cancelled and refunded. */
+export async function approveCancel(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "request");
+  if (!uuid(id)) return refuse("ops.failed");
+  return send(`/admin/cancel-requests/${id}/approve`, "POST", {}, "cancel.approved", ["/refunds", "/orders"], true);
+}
+
+export async function rejectCancel(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "request");
+  const note = text(form, "note");
+  if (!uuid(id)) return refuse("ops.failed");
+  if (note.length < 5) return refuse("cancel.noteNeeded");
+  return send(`/admin/cancel-requests/${id}/reject`, "POST", { note }, "cancel.rejected", ["/refunds"]);
 }
 
 export async function saveCannedReply(_s: OperationResult | null, form: FormData): Promise<OperationResult> {

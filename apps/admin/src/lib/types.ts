@@ -767,3 +767,45 @@ export type AdminCallLogEntry = {
   ended_at: string | null;
   duration_seconds: number | null;
 };
+
+/** GET /admin/orders/{id}/overview: the order page of the portal redesign. */
+export type OrderOverview = {
+  steps: { key: "placed" | "accepted" | "ready" | "picked_up" | "delivered"; at: string | null }[];
+  cancelled_at: string | null;
+  late_minutes: number | null;
+  people: {
+    customer: { id: string; name: string; phone: string | null; area: string | null } | null;
+    restaurant: { id: string | null; name: string | null; branch: string | null; ready_by: string | null; ready_at: string | null } | null;
+    driver: {
+      id: string;
+      name: string | null;
+      phone: string | null;
+      company: string | null;
+      vehicle: string | null;
+      rating: number | null;
+      live_orders: number;
+      delivery_id: string | null;
+      can_reassign: boolean;
+    } | null;
+  };
+  live: {
+    driver: { lat: number; lng: number; at: string | null } | null;
+    restaurant: { lat: number; lng: number } | null;
+    customer: { lat: number; lng: number } | null;
+    heading_to: "restaurant" | "customer";
+    km_left: number | null;
+    arrives_at: string | null;
+  } | null;
+  cancel: { limit_minor: number; needs_approval: boolean; waiting: { id: string; by: string | null; at: string | null; who_pays: string } | null };
+  money: {
+    currency: string;
+    customer_paid: number;
+    payment_method: string | null;
+    restaurant_gets: number;
+    commission_percent: number | null;
+    driver_gets: number;
+    driver_company: string | null;
+    tastylife_keeps: number;
+    tip: number;
+  };
+};
