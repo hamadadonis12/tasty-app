@@ -67,7 +67,7 @@ export function CancelDrawer({
 
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); setStep(1); }} className="inline-flex h-10 items-center rounded-xl bg-[#b3261e] px-3.5 text-[13px] font-bold text-white hover:bg-[#9c2019]">
+      <button type="button" onClick={() => { setOpen(true); setStep(1); }} className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-xl bg-[#b3261e] px-3 text-[13px] font-bold text-white hover:bg-[#9c2019]">
         {t("cancel.title")}
       </button>
       {open && (

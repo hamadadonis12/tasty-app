@@ -26,7 +26,7 @@ export const HUBS: HubSection[] = [
         icon: "chat",
         tone: "quiet",
         pages: [
-          { href: "/support/chats", label: "nav.supportChat", needs: "admin.support.manage" },
+          { href: "/support/chats", label: "inbox.tab", needs: "admin.support.manage" },
           { href: "/support", label: "ops.support", needs: "admin.support.manage" },
           { href: "/disputes", label: "ops.disputes", needs: "admin.dispute.manage" },
         ],

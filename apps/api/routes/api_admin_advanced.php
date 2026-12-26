@@ -10,6 +10,7 @@ use App\Http\Api\V1\Admin\OrderCancelController as AdminOrderCancelController;
 use App\Http\Api\V1\Admin\PushHealthController as AdminPushHealthController;
 use App\Http\Api\V1\Admin\RefundsController;
 use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
+use App\Http\Api\V1\Admin\SupportInboxController;
 use App\Http\Api\V1\Admin\SupportRefundController as AdminSupportRefundController;
 use App\Http\Api\V1\Admin\VoucherController as AdminVoucherController;
 use App\Http\Api\V1\Customer\SupportChatController as CustomerSupportChatController;
@@ -41,6 +42,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('finance/overview.csv', [AdminFinanceOverviewController::class, 'download'])->middleware(['read-replica', 'throttle:exports'])->name('finance.overview.download');
 
         // Live support chat: the queue, answering, ready answers.
+        // One inbox for chats and cases (portal redesign).
+        Route::get('support/inbox', SupportInboxController::class)->name('support.inbox');
         Route::prefix('support/chats')->name('support.chats.')->group(function (): void {
             Route::get('/', [AdminSupportChatController::class, 'index'])->name('index');
             Route::get('{chat}', [AdminSupportChatController::class, 'show'])->whereUuid('chat')->name('show');

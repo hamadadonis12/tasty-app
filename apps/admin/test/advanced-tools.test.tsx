@@ -126,18 +126,33 @@ describe("live support chat", () => {
     timers: { first_response_due_at: "2026-12-12T10:03:00+00:00", first_responded_at: null, first_response_missed: true, waiting_since: "2026-12-12T09:55:00+00:00", reply_due_at: "2026-12-12T10:03:00+00:00", reply_overdue: true, waiting_seconds: 300 },
   };
 
-  it("shows the queue with the timers and a way to take a chat", async () => {
+  it("shows one inbox: chats and cases, the open conversation and the order beside it (portal redesign)", async () => {
     apiAnswers((call) => {
-      if (call.path.startsWith("/admin/support/chats")) return page([{ ...chat, last_message: { author: "customer", body: "Where is my food?", at: null } }], { waiting: 1, first_response_minutes: 3, reply_minutes: 5 });
+      if (call.path.startsWith("/auth/me")) return me(["admin.support.manage", "admin.support.refund"]);
+      if (call.path.startsWith("/admin/support/inbox"))
+        return { body: { data: {
+          counts: { open: 2, mine: 0, waiting: 2, solved: 5 },
+          items: [
+            { kind: "chat", id: CHAT, name: "Amani Kabeya", party: "customer", preview: "Where is my food?", at: null, status: "waiting", topic: "order_late", language: "fr", mine: false, order: { id: ORDER, reference: "TL-77", late_minutes: 24 } },
+            { kind: "case", id: "99999999-9999-4999-8999-999999999999", name: "David Kasongo", party: "driver", preview: "Customer not answering", at: null, status: "waiting", topic: "x", language: null, mine: false, order: null },
+          ],
+        } } };
+      if (call.path.startsWith(`/admin/support/chats/${CHAT}`))
+        return { body: { data: { ...chat, outcome_note: null, outcomes: ["resolved"], customer: { customer_id: "c-1", name: "Amani Kabeya", language: "fr", orders: [] },
+          messages: [{ id: "m-1", author: "customer", author_name: null, body: "Où est ma commande ?", at: "2026-12-12T09:55:00+00:00" }] } } };
       return { body: { data: [] } };
     });
     view = await render(await ChatsPage({ searchParams: Promise.resolve({}) }));
+    const text = view.text();
 
-    assert.match(view.text(), /Amani Kabeya/);
-    assert.match(view.text(), /Where is my food\?/);
-    assert.match(view.text(), /First answer was late/);
-    assert.match(view.text(), /One customer waiting/);
-    assert.ok(view.get(`input[name="chat"][value="${CHAT}"]`));
+    assert.match(text, /Open 2/);
+    assert.match(text, /Solved today 5/);
+    assert.match(text, /David Kasongo \(driver\)/);
+    assert.match(text, /TL-77 · Late 24 min/);
+    assert.match(text, /Où est ma commande/);
+    assert.match(text, /speaks English/);
+    assert.ok(view.get(`input[name="chat"][value="${CHAT}"]`), "assign to me / reply");
+    assert.ok(view.get(`a[href="/support/chats?item=case%3A99999999-9999-4999-8999-999999999999"]`));
   });
 
   it("shows the conversation, the customer's orders, refund and credit within the permissions", async () => {
