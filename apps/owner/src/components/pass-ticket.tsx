@@ -122,12 +122,13 @@ export function ReadyBy({ at, label, renderedAt }: { at: string; label: string; 
   const t = useT();
   const now = useSyncExternalStore(subscribe, () => nowSeconds, () => renderedAt);
   const left = Math.ceil((Math.floor(new Date(at).getTime() / 1000) - now) / 60);
-  const tone = left < 0 ? "bg-danger-soft text-danger" : left <= 5 ? "bg-warning-soft text-warning" : "bg-ink/5 text-ink-muted";
+  // One bar, coloured by how much time is left: the eye finds the late ones first.
+  const tone = left < 0 ? "bg-danger-soft text-danger" : left <= 5 ? "bg-warning-soft text-warning" : "bg-muted text-ink-muted";
 
   return (
-    <p className="mt-2 flex items-center justify-between gap-2" data-ready-by={at}>
-      <span className="text-[0.9375rem] font-semibold text-ink">{t("pass.readyBy", { time: label })}</span>
-      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
+    <p className={`mt-3 flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${tone}`} data-ready-by={at}>
+      <span className="text-sm font-bold text-ink">{t("pass.readyBy", { time: label })}</span>
+      <span className="whitespace-nowrap text-xs font-bold">
         {left < 0 ? lateBy(-left, t) : t("pass.minutesLeft", { minutes: left })}
       </span>
     </p>

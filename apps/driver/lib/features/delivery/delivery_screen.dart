@@ -525,6 +525,16 @@ class _QuickActions extends StatelessWidget {
           tooltip: l.callCustomerInApp,
           onPressed: () => DriverCalls.current!.callCustomer(delivery.id, phoneNumber: number),
         )
+      // Before the pickup: the restaurant, in the app too (its branch rings
+      // in the portal), with its number offered if the call cannot be made.
+      else if (!toCustomer && DriverCalls.current != null)
+        DriverQuickAction(
+          key: const Key('call-restaurant'),
+          icon: Icons.call,
+          label: l.call,
+          tooltip: l.callRestaurantInApp,
+          onPressed: () => DriverCalls.current!.callRestaurant(delivery.id, phoneNumber: number),
+        )
       else if ((number ?? '').isNotEmpty)
         DriverQuickAction(
           key: Key(toCustomer ? 'call-customer' : 'call-restaurant'),
@@ -533,8 +543,24 @@ class _QuickActions extends StatelessWidget {
           tooltip: toCustomer ? l.callCustomer : l.callRestaurant,
           onPressed: () => callNumber(context, number!),
         ),
+      // Before the pickup: messages with the restaurant (either side writes
+      // first). Beside it, never instead of it: the customer's messages.
+      if (!toCustomer)
+        DriverQuickAction(
+          key: const Key('restaurant-chat'),
+          icon: Icons.storefront_outlined,
+          label: l.chatMessage,
+          tooltip: l.chatWithRestaurant,
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => DeliveryChatScreen(deliveryId: delivery.id, withRestaurant: true)),
+            );
+            unawaited(session.refreshFromPush());
+          },
+        ),
       // Messages with the customer, beside the call (package "After
-      // ordering"), with the number unread. Only while the server allows it.
+      // ordering"), with the number unread, before and after the pickup,
+      // while the server allows it.
       if (delivery.chatAvailable)
         DriverQuickAction(
           key: const Key('delivery-chat'),
@@ -550,15 +576,15 @@ class _QuickActions extends StatelessWidget {
           },
         )
       // A message, for "I am outside" without a call. When in-app chat is not
-      // available (closed, or a restaurant), this opens the phone's own
-      // messages app with a ready sentence. Only with a number to write to.
-      else if ((number ?? '').isNotEmpty)
+      // available, this opens the phone's own messages app with a ready
+      // sentence. Only with a number to write to.
+      else if (toCustomer && (number ?? '').isNotEmpty)
         DriverQuickAction(
-          key: Key(toCustomer ? 'message-customer' : 'message-restaurant'),
+          key: const Key('message-customer'),
           icon: Icons.chat_bubble_outline,
           label: l.message,
-          tooltip: toCustomer ? l.messageCustomer : l.messageRestaurant,
-          onPressed: () => showQuickMessages(context, number: number!, toCustomer: toCustomer),
+          tooltip: l.messageCustomer,
+          onPressed: () => showQuickMessages(context, number: number!, toCustomer: true),
         ),
       DriverQuickAction(
         key: const Key('delivery-help'),
@@ -621,6 +647,37 @@ class _PickupCard extends StatelessWidget {
     return _Card(
       title: l.pickUp,
       children: [
+        if (delivery.pickupCode != null)
+          KeyedSubtree(
+            key: const Key('pickup-code'),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: TastyColors.brandOrangeSoft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.pickupCodeTitle, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(l.pickupCodeHint, style: const TextStyle(fontSize: 12, color: TastyColors.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    delivery.pickupCode!,
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 4, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                ],
+              ),
+            ),
+          ),
         DriverDetailRow(
           icon: Icons.storefront_outlined,
           label: l.restaurant,

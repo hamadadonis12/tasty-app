@@ -1490,6 +1490,19 @@ class AppLocalizationsLn extends AppLocalizations {
   }
 
   @override
+  String get pickupCodeTitle => 'Code ya kozwa';
+
+  @override
+  String get pickupCodeHint => 'Lakisa yango na comptoir';
+
+  @override
+  String get chatTheRestaurant => 'Restaurant';
+
+  @override
+  String get chatWithRestaurant => 'Komela restaurant';
+
+  @override
+  String get callRestaurantInApp => 'Benga restaurant na app';
   String get shiftRequestOpen => 'Bongola shift to senga mokolo ya kopema';
 
   @override

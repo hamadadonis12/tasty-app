@@ -1731,7 +1731,7 @@ class DriverSession extends ChangeNotifier {
   static void Function(String type, Map<String, dynamic> data)? onChatEvent;
 
   void _onLiveEvent(String type, Map<String, dynamic> data) {
-    if (!type.startsWith('chat.')) return;
+    if (!type.startsWith('chat.') && !type.startsWith('order_chat.')) return;
     onChatEvent?.call(type, data);
     // A new message changes the unread count on the delivery's Message
     // button: the delivery is read again.

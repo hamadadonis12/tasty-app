@@ -1490,6 +1490,19 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String get pickupCodeTitle => 'Nambari ya kuchukua';
+
+  @override
+  String get pickupCodeHint => 'Ionyeshe kaunta';
+
+  @override
+  String get chatTheRestaurant => 'Mgahawa';
+
+  @override
+  String get chatWithRestaurant => 'Andikia mgahawa';
+
+  @override
+  String get callRestaurantInApp => 'Piga mgahawa ndani ya programu';
   String get shiftRequestOpen => 'Badilisha zamu au omba siku ya mapumziko';
 
   @override

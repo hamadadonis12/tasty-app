@@ -99,6 +99,7 @@ export default async function ReportsPage({
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kinshasa" }).format(new Date());
   const back = (days: number) => new Date(new Date(`${today}T12:00:00Z`).getTime() - days * 86_400_000).toISOString().slice(0, 10);
   const presets = [
+    { key: "reports.presetToday", from: today },
     { key: "reports.preset7", from: back(6) },
     { key: "reports.preset30", from: back(29) },
     { key: "reports.presetMonth", from: `${today.slice(0, 8)}01` },
@@ -136,62 +137,54 @@ export default async function ReportsPage({
 
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="tl-display text-[1.75rem] font-semibold leading-tight text-ink">{t("nav.reports")}</h1>
+          <h1 className="tl-title">{t("nav.reports")}</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {prev ? t("reports.comparedWith", { span, before: `${shortDate(prev.from, locale)} – ${shortDate(prev.to, locale)}` }) : span}
-            {branch.isAll ? "" : `, ${branch.name}`}
+            {branch.isAll ? "" : ` · ${branch.name}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <nav aria-label={t("reports.period")} className="flex gap-1 rounded-full bg-muted p-1">
+          <nav aria-label={t("reports.period")} className="tl-seg">
             {presets.map((p) => (
-              <a
-                key={p.key}
-                href={`/reports?${new URLSearchParams({ from: p.from, to: today })}`}
-                aria-current={preset === p.key ? "page" : undefined}
-                className={`inline-flex min-h-8 items-center rounded-full px-3.5 text-sm font-medium ${
-                  preset === p.key ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-muted hover:text-ink"
-                }`}
-              >
+              <a key={p.key} href={`/reports?${new URLSearchParams({ from: p.from, to: today })}`} aria-current={preset === p.key ? "page" : undefined}>
                 {t(p.key)}
               </a>
             ))}
             <details className="relative">
               <summary
-                className={`inline-flex min-h-8 cursor-pointer list-none items-center rounded-full px-3.5 text-sm font-medium ${
-                  preset ? "text-ink-muted hover:text-ink" : "bg-surface font-semibold text-ink shadow-sm"
-                }`}
+                aria-current={preset ? undefined : "page"}
+                className={`flex h-full cursor-pointer list-none items-center rounded-[10px] px-4 py-2 text-sm ${preset ? "font-semibold text-ink hover:bg-[var(--kit-row)]" : "bg-[#141414] font-bold text-white"}`}
               >
                 {t("reports.presetCustom")}
               </summary>
-              <div className="absolute right-0 z-20 mt-2 w-max rounded-panel border border-line bg-surface p-4 shadow-lg">
+              <div className="absolute right-0 z-20 mt-2 w-max rounded-panel border bg-surface p-4 shadow-lg">
                 {rangeForm({ from: shownFrom, to: shownTo }, {})}
               </div>
             </details>
           </nav>
           <a
             href={`/downloads/report?${new URLSearchParams({ branch: branch.id, from: shownFrom, to: shownTo })}`}
-            className="inline-flex min-h-10 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-muted"
+            className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-bold hover:bg-muted"
           >
             {t("reports.download")}
           </a>
         </div>
       </header>
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-[1.25rem] border border-line bg-surface sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {figures.map((f) => {
           const good = f.delta && f.delta.tone !== "flat" ? (f.delta.tone === "up") !== Boolean(f.worseWhenUp) : null;
           return (
-            <div key={f.label} className="border-b border-r border-line p-5 lg:border-b-0 [&:last-child]:border-r-0">
+            <div key={f.label} className="rounded-panel border bg-surface p-4">
               <dt className="text-sm text-ink-muted">{t(f.label)}</dt>
-              <dd className={`tl-display tl-num mt-1 text-[1.625rem] font-semibold leading-tight ${good === true ? "text-success" : good === false ? "text-danger" : "text-ink"}`}>
-                {f.value}
-              </dd>
+              <dd className="tl-num mt-1 text-[1.625rem] font-extrabold leading-tight text-ink">{f.value}</dd>
               {f.delta && (
-                <dd className="tl-num mt-0.5 text-xs text-ink-muted">
-                  {f.delta.text === "new" ? t("reports.new") : f.delta.text} {t("reports.vsBefore")}
+                <dd className={`tl-num mt-0.5 text-xs font-bold ${good === true ? "text-success" : good === false ? "text-danger" : "text-ink-muted"}`}>
+                  {f.delta.tone === "up" ? "▲ " : f.delta.tone === "down" ? "▼ " : ""}
+                  {f.delta.text === "new" ? t("reports.new") : f.delta.text.replace(/^[+−-]/, "")}
+                  <span className="font-normal text-ink-muted"> {t("reports.vsBefore")}</span>
                 </dd>
               )}
             </div>
@@ -199,10 +192,10 @@ export default async function ReportsPage({
         })}
       </dl>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] [&>*]:min-w-0">
-        <section aria-labelledby="sales-per-day" className="rounded-[1.25rem] border border-line bg-surface p-6">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] [&>*]:min-w-0">
+        <section aria-labelledby="sales-per-day" className="rounded-panel border bg-surface p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="sales-per-day" className="text-[1.0625rem] font-semibold text-ink">
+            <h2 id="sales-per-day" className="text-[0.9375rem] font-extrabold text-ink">
               {t("reports.salesPerDay")}
             </h2>
             <p className="flex items-center gap-4 text-xs text-ink-muted">
@@ -216,6 +209,15 @@ export default async function ReportsPage({
               </span>
             </p>
           </div>
+          {days.length <= 14 ? (
+            <PairedBars
+              now={days.map((d) => d.revenue_centimes)}
+              before={beforeDays.map((d) => d.revenue_centimes)}
+              labels={days.map((d) => new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" }).format(new Date(`${d.date}T12:00:00Z`)))}
+              title={(i) => `${days[i]?.date ?? ""}: ${money(days[i]?.revenue_centimes ?? 0, cur)}`}
+              empty={t("reports.nothing")}
+            />
+          ) : (
           <SalesLines
             now={days.map((d) => d.revenue_centimes)}
             before={beforeDays.map((d) => d.revenue_centimes)}
@@ -223,11 +225,12 @@ export default async function ReportsPage({
             title={(i) => `${days[i]?.date ?? ""}: ${money(days[i]?.revenue_centimes ?? 0, cur)}`}
             empty={t("reports.nothing")}
           />
+          )}
         </section>
 
         {report.busy_hours && (
-          <section aria-labelledby="busy-hours" className="rounded-[1.25rem] border border-line bg-surface p-6">
-            <h2 id="busy-hours" className="mb-4 text-[1.0625rem] font-semibold text-ink">
+          <section aria-labelledby="busy-hours" className="rounded-panel border bg-surface p-6">
+            <h2 id="busy-hours" className="mb-4 text-[0.9375rem] font-extrabold text-ink">
               {t("reports.busyHours")}
             </h2>
             <BusyHeatmap cells={report.busy_hours} t={t} />
@@ -235,8 +238,8 @@ export default async function ReportsPage({
         )}
       </div>
 
-      <section aria-labelledby="dishes" className="overflow-hidden rounded-[1.25rem] border border-line bg-surface">
-        <h2 id="dishes" className="px-6 pb-2 pt-5 text-[1.0625rem] font-semibold text-ink">
+      <section aria-labelledby="dishes" className="overflow-hidden rounded-panel border bg-surface">
+        <h2 id="dishes" className="px-6 pb-2 pt-5 text-[0.9375rem] font-extrabold text-ink">
           {t("reports.bestDishes")}
         </h2>
         {dishes.length === 0 ? (
@@ -363,5 +366,44 @@ function SalesLines({
         {labels.map((label, i) => (i % tickEvery === 0 || i === labels.length - 1 ? <span key={i} className="tl-num">{label}</span> : null))}
       </div>
     </figure>
+  );
+}
+
+/** This period's days beside the period before, as pairs of bars (agreed design, up to two weeks). */
+function PairedBars({
+  now,
+  before,
+  labels,
+  title,
+  empty,
+}: {
+  now: number[];
+  before: number[];
+  labels: string[];
+  title: (i: number) => string;
+  empty: string;
+}) {
+  const peak = Math.max(0, ...now, ...before);
+  if (peak === 0) return <p className="mt-6 text-sm text-ink-muted">{empty}</p>;
+  const height = (v: number | undefined) => `${v && v > 0 ? Math.max(2, (v / peak) * 100) : 0}%`;
+
+  return (
+    <div className="mt-6">
+      <div className="flex h-64 items-end gap-3" role="list">
+        {now.map((value, i) => (
+          <div key={i} role="listitem" title={title(i)} className="flex h-full flex-1 items-end justify-center gap-1.5">
+            <span className="w-full max-w-12 rounded-t-lg bg-line" style={{ height: height(before[i]) }} />
+            <span className="w-full max-w-12 rounded-t-lg bg-brand" style={{ height: height(value) }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex gap-3 text-xs text-ink-muted">
+        {labels.map((label, i) => (
+          <span key={i} className="flex-1 text-center">
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

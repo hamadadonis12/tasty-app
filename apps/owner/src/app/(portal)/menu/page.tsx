@@ -8,7 +8,14 @@ import { AddCategoryForm } from "@/components/menu-editor";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Menu } from "@/lib/types";
 import type { MenusPayload } from "@/lib/ops-types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+
+const LIST_TAGS = { en: "en", fr: "fr", ln: "fr", sw: "sw", lua: "fr" } as const;
+
+/** "Gombe and Limete", "Gombe, Limete et Ngaliema". */
+function listJoin(items: string[], locale: keyof typeof LIST_TAGS): string {
+  return new Intl.ListFormat(LIST_TAGS[locale], { type: "conjunction" }).format(items);
+}
 
 export const dynamic = "force-dynamic";
 
@@ -63,21 +70,26 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const permissions = await myPermissions();
   const canEdit = permissions === null || permissions.includes("owner.menu.manage");
   const dishCount = menu.categories.reduce((sum, c) => sum + c.items.length, 0);
-  const shared = menu.menu && menu.menu.branch_ids.length > 1;
+  // The branches that sell this menu, by name: "sold at Gombe and Limete".
+  const allBranches = restaurants.flatMap((r) => r.branches);
+  const soldAt = (menu.menu?.branch_ids ?? []).map((id) => allBranches.find((b) => b.id === id)?.name).filter((n): n is string => Boolean(n));
+  const locale = await getLocale();
 
   return (
     <>
       <PageHeader
         title={t("menu.title")}
-        detail={
-          shared
-            ? t("menu.headerShared", { branch: branch.name, dishes: dishCount, count: menu.menu!.branch_ids.length })
-            : t("menu.header", { branch: branch.name, dishes: dishCount })
-        }
+        detail={[
+          menu.menu?.name,
+          t("menu.soldAt", { branches: soldAt.length > 0 ? listJoin(soldAt, locale) : branch.name }),
+          t("menu.dishCount", { count: dishCount }),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           canEdit && (
             <Link href="/menu-table" className={BUTTON.secondary}>
-              {t("menu.importExport")}
+              {t("menu.importCsv")}
             </Link>
           )
         }

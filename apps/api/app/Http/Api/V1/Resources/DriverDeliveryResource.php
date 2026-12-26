@@ -8,6 +8,7 @@ use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\DeliveryProofs;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Deliveries\PickupCode;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
@@ -59,6 +60,8 @@ final class DriverDeliveryResource
             'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
 
             'pickup' => [
+                // Shown at the counter; the restaurant sees the same code (portal redesign).
+                'code' => in_array($stage, [DeliveryStage::Assigned, DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant], true) ? PickupCode::for((string) $delivery->public_id) : null,
                 'restaurant' => $branch->restaurant->name,
                 'branch' => $branch->name,
                 'address' => $branch->address,

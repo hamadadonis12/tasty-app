@@ -1092,6 +1092,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The restaurant's messages, once it has written (it may ask
+          // about a swap): the customer answers from here.
+          RestaurantMessagesCard(orderId: order.id),
           Text(order.reference, style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: TastySpacing.stackSm),
           if (arrival != null)

@@ -568,3 +568,18 @@ export async function applyToJoin(form: ApplicationForm): Promise<ActionResult> 
   }
 }
 
+
+/** The top bar's search (portal redesign, Dec 2026): orders and dishes of the branch on screen. */
+export type OwnerSearch = {
+  orders: { id: string; reference: string; customer: string | null; status: string; placed_at: string | null }[];
+  dishes: { id: string; name: string; category: string | null }[];
+};
+
+export async function searchPortal(branch: string, q: string): Promise<OwnerSearch> {
+  if (q.trim().length < 2) return { orders: [], dishes: [] };
+  try {
+    return await api<OwnerSearch>(`/owner/branches/${encodeURIComponent(branch)}/search?q=${encodeURIComponent(q.trim())}`);
+  } catch {
+    return { orders: [], dishes: [] };
+  }
+}

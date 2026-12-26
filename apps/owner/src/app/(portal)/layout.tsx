@@ -28,7 +28,7 @@ type NavItem = { href: string; label: MessageKey; icon: IconName; needs: readonl
  */
 const NAV: { group: MessageKey | null; items: NavItem[] }[] = [
   {
-    group: "group.service",
+    group: "group.today",
     items: [
       { href: "/", label: "nav.dashboard", icon: "home", needs: [] },
       { href: "/orders", label: "nav.orders", icon: "orders", needs: ["owner.order.view"] },
@@ -39,29 +39,32 @@ const NAV: { group: MessageKey | null; items: NavItem[] }[] = [
         needs: ["owner.menu.manage", "owner.inventory.manage"],
         also: ["/menus", "/menu-table", "/menu-extras"],
       },
-      { href: "/hours", label: "nav.hours", icon: "clock", needs: ["owner.hours.manage"] },
-      { href: "/offers", label: "nav.offers", icon: "tag", needs: ["owner.menu.manage"] },
-      { href: "/reviews", label: "nav.reviews", icon: "message", needs: ["owner.report.view", "owner.menu.manage"] },
+      { href: "/hours", label: "nav.hoursBusy", icon: "clock", needs: ["owner.hours.manage"] },
     ],
   },
   {
-    group: "group.business",
+    group: "group.money",
     items: [
       { href: "/money", label: "nav.money", icon: "wallet", needs: ["owner.finance.view"] },
       { href: "/reports", label: "nav.reports", icon: "chart", needs: ["owner.report.view"] },
-      // POS connection (docs/integrations/pos-api.md).
-      { href: "/integrations", label: "nav.integrations", icon: "plug", needs: ["owner.staff.manage"] },
     ],
   },
   {
-    group: "group.settings",
+    group: "group.growth",
     items: [
+      { href: "/reviews", label: "nav.reviews", icon: "message", needs: ["owner.report.view", "owner.menu.manage"] },
+      { href: "/offers", label: "nav.offers", icon: "tag", needs: ["owner.menu.manage"] },
       { href: "/listing", label: "nav.listing", icon: "store", needs: ["owner.menu.manage"] },
+    ],
+  },
+  {
+    group: "group.teamSetup",
+    items: [
       { href: "/staff", label: "nav.staff", icon: "users", needs: ["owner.staff.manage"] },
-      // Profile, branches and going live (audit G-120). Owners only.
-      { href: "/setup", label: "nav.setup", icon: "settings", needs: ["owner.staff.manage"] },
-      // Papers, contract and payout account (close-out A5). Owners only.
-      { href: "/compliance", label: "nav.compliance", icon: "shield", needs: ["owner.staff.manage"] },
+      // Profile, branches, papers, contract and going live (audit G-120, close-out A5). Owners only.
+      { href: "/setup", label: "nav.setup", icon: "settings", needs: ["owner.staff.manage"], also: ["/compliance"] },
+      // POS connection (docs/integrations/pos-api.md).
+      { href: "/integrations", label: "nav.integrations", icon: "plug", needs: ["owner.staff.manage"] },
       // Two-step sign-in (tracker G-69). Everyone.
       { href: "/account", label: "nav.account", icon: "user", needs: [] },
     ],
@@ -124,16 +127,39 @@ export default async function PortalLayout({ children }: { children: React.React
       ? null
       : await api<Hours>(`/owner/branches/${branch.id}/hours`).catch(() => null);
   const locale = await getLocale();
+  // Replies waiting, for the count beside Reviews (portal redesign).
+  const canSeeReviews = permissions === null || permissions.includes("owner.report.view") || permissions.includes("owner.menu.manage");
+  const reviewsWaiting = canSeeReviews
+    ? await api<{ summary?: { unanswered?: number } }>(`/owner/branches/${branch.isAll || branch.id === "" ? "all" : branch.id}/reviews?filter=unanswered&per_page=1`)
+        .then((r) => r.summary?.unanswered ?? 0)
+        .catch(() => 0)
+    : 0;
 
   return (
     <AppShell
       brandName={restaurantName || "TastyLife"}
       brandDetail={t("login.portal")}
       groups={groups}
+      badges={{ "/reviews": reviewsWaiting }}
+      searchBranch={branch.isAll || branch.id === "" ? "all" : branch.id}
+      branchPicker={<BranchSelector branches={branches} selected={branch.id} rail />}
+      person={{
+        name: profile?.name || restaurantNames,
+        detail: profile?.role || undefined,
+        menu: (
+          <div className="flex flex-col gap-1">
+            <ThemeSwitcher />
+            <LanguageSwitcher />
+            <SignOutButton />
+          </div>
+        ),
+      }}
       topLeft={
         <>
           <span className="max-w-40 truncate text-sm font-semibold text-ink md:hidden">{restaurantName}</span>
-          <BranchSelector branches={branches} selected={branch.id} />
+          <span className="md:hidden">
+            <BranchSelector branches={branches} selected={branch.id} />
+          </span>
           {hours && (
             <StoreStatus
               key={branch.id}
@@ -158,15 +184,17 @@ export default async function PortalLayout({ children }: { children: React.React
         <>
           <SoundToggle />
           <OwnerNotifications />
-          <UserMenu
-            name={profile?.name || restaurantNames}
-            detail={profile?.role || undefined}
-            links={[{ href: "/account", label: t("nav.account"), icon: "user" }]}
-          >
-            <ThemeSwitcher />
-            <LanguageSwitcher />
-            <SignOutButton />
-          </UserMenu>
+          <span className="md:hidden">
+            <UserMenu
+              name={profile?.name || restaurantNames}
+              detail={profile?.role || undefined}
+              links={[{ href: "/account", label: t("nav.account"), icon: "user" }]}
+            >
+              <ThemeSwitcher />
+              <LanguageSwitcher />
+              <SignOutButton />
+            </UserMenu>
+          </span>
         </>
       }
       below={<LiveOrderAlerts />}

@@ -26,7 +26,8 @@ export const SECURITY_HEADERS: HeaderRule[] = [
        * cross-site Server Action.
        */
       { key: "Referrer-Policy", value: "strict-origin" },
-      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      // The microphone for in-app calls with drivers and customers, this site only.
+      { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
       { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
     ],
   },

@@ -38,7 +38,7 @@ export const SESSION_COOKIE = "tastylife_owner_session";
 export const BRANCH_COOKIE = "tastylife_owner_branch";
 
 export { ApiError, type ApiErrorCode } from "./errors";
-export { ago, money, shortDateTime, shortTime } from "./format";
+export { ago, clock, money, shortDateTime, shortTime } from "./format";
 
 /**
  * The person's address, passed on to the API (audits G-162, AP-16).

@@ -50,6 +50,13 @@ export function MenuCatalogue({
   const [rowError, setRowError] = useState<{ id: string; message: string | null } | null>(null);
   const [bulkPending, startBulk] = useTransition();
   const [bulkError, setBulkError] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(() => {
+    // Opening a dish from another page shows its category.
+    const holder = openDish ? categories.find((c) => c.items.some((i) => i.id === openDish)) : null;
+    return holder?.id ?? categories[0]?.id ?? null;
+  });
+  const [query, setQuery] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
 
   const dishes = categories.flatMap((c) => c.items as Dish[]);
   const open = dishes.find((d) => d.id === openId) ?? null;
@@ -92,36 +99,91 @@ export function MenuCatalogue({
       return next;
     });
 
+  const current = categories.find((c) => c.id === categoryId) ?? categories[0];
+  const needle = query.trim().toLowerCase();
+  // A search looks through every category; otherwise one category at a time.
+  const shown: { category: MenuCategory; items: Dish[] }[] = needle
+    ? categories
+        .map((category) => ({
+          category,
+          items: (category.items as Dish[]).filter((d) => `${d.name} ${d.description ?? ""}`.toLowerCase().includes(needle)),
+        }))
+        .filter((group) => group.items.length > 0)
+    : current
+      ? [{ category: current, items: current.items as Dish[] }]
+      : [];
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8">
-      {/* Categories: a column on a laptop, a row to swipe on a phone. */}
-      <nav aria-label={t("menu.categories")} className="min-w-0 lg:sticky lg:top-[calc(var(--tl-topbar-height)+1.5rem)] lg:self-start">
-        <ul className="-mx-3 flex gap-1 overflow-x-auto px-3 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
-          {categories.map((category) => (
-            <li key={category.id} className="shrink-0">
-              <a
-                href={`#category-${category.id}`}
-                className="flex min-h-10 items-center justify-between gap-3 whitespace-nowrap rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink hover:border-line-strong lg:border-transparent lg:bg-transparent lg:hover:bg-surface"
-              >
-                <span className="truncate">{category.name}</span>
-                <span className="tabular-nums text-ink-subtle">{category.items.length}</span>
-              </a>
-            </li>
-          ))}
+    <div className="grid gap-5 lg:grid-cols-[13.75rem_minmax(0,1fr)] lg:gap-4">
+      {/* Categories: a glass column on a laptop, a row to swipe on a phone. */}
+      <nav
+        aria-label={t("menu.categories")}
+        className="tl-menu-rail min-w-0 lg:sticky lg:top-[calc(var(--tl-topbar-height)+1.5rem)] lg:min-h-[28rem] lg:self-start lg:p-3"
+      >
+        <ul className="-mx-3 flex gap-1 overflow-x-auto px-3 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
+          {categories.map((category) => {
+            const active = !needle && current?.id === category.id;
+            return (
+              <li key={category.id} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryId(category.id);
+                    setQuery("");
+                  }}
+                  aria-current={active ? "true" : undefined}
+                  className={`flex min-h-10 w-full items-center justify-between gap-3 whitespace-nowrap rounded-xl px-3 text-left text-sm ${
+                    active ? "bg-muted font-extrabold text-ink" : "font-medium text-ink hover:bg-muted/60"
+                  }`}
+                >
+                  <span className="truncate">{category.name}</span>
+                  <span className="tabular-nums text-ink-muted">{category.items.length}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
         {canEdit && (
-          <div className="mt-3 hidden border-t border-line pt-3 lg:block">
-            <AddCategoryForm branchId={branchId} menuId={menuId} stacked />
+          <div className="mt-3 hidden lg:block">
+            {addingCategory ? (
+              <AddCategoryForm branchId={branchId} menuId={menuId} stacked />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAddingCategory(true)}
+                className="flex min-h-10 w-full items-center justify-center rounded-xl border border-dashed border-line-strong text-sm font-bold text-ink-muted hover:bg-muted/60 hover:text-ink"
+              >
+                {t("menu.addCategoryButton")}
+              </button>
+            )}
           </div>
         )}
       </nav>
 
-      <div className="min-w-0 space-y-7">
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="mr-auto text-lg font-extrabold text-ink">
+            {needle ? t("menu.searchResults", { count: shown.reduce((n, g) => n + g.items.length, 0) }) : current?.name}
+          </h2>
+          {canEdit && !needle && current && current.items.length === 0 && (
+            <RemoveCategoryButton branchId={branchId} categoryId={current.id} categoryName={current.name} />
+          )}
+          {canEdit && !needle && current && <AddItemForm branchId={branchId} categoryId={current.id} categoryName={current.name} primary />}
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("menu.searchDishes")}
+            aria-label={t("menu.searchDishes")}
+            className="min-h-11 w-full rounded-control border border-line bg-surface px-4 text-sm sm:w-72"
+          />
+        </div>
+
         {selected.size > 0 && (
           <div
             role="region"
             aria-label={t("menu.bulkLabel")}
-            className="sticky top-[calc(var(--tl-topbar-height)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-panel border border-ink bg-ink px-3 py-2 text-surface shadow-md"
+            className="sticky top-[calc(var(--tl-topbar-height)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-panel bg-[#141414] px-3 py-2 text-snow shadow-md"
           >
             <span className="mr-auto text-sm font-semibold">{t("menu.selectedCount", { count: selected.size })}</span>
             {(["available", "out_of_stock_until_open", "hidden"] as const).map((value) => (
@@ -130,7 +192,7 @@ export function MenuCatalogue({
                 type="button"
                 disabled={bulkPending}
                 onClick={() => bulk(value)}
-                className="min-h-10 rounded-control border border-surface/30 px-3 text-sm font-medium hover:bg-surface/10 disabled:opacity-50"
+                className="min-h-10 rounded-control border border-snow/30 px-3 text-sm font-medium hover:bg-snow/10 disabled:opacity-50"
               >
                 {t(`menu.bulk.${value}`)}
               </button>
@@ -142,77 +204,89 @@ export function MenuCatalogue({
         )}
         {bulkError && <ErrorPanel title={t("menu.bulkFailedTitle")} detail={bulkError} />}
 
-        {categories.map((category) => (
-          <section key={category.id} id={`category-${category.id}`} aria-labelledby={`category-${category.id}-title`} className="scroll-mt-28">
-            <header className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 id={`category-${category.id}-title`} className="text-[1.0625rem] font-semibold text-ink">
-                {category.name}
-              </h2>
-              <span className="text-sm text-ink-subtle">{t("menu.dishCount", { count: category.items.length })}</span>
-              <span className="ml-auto flex items-center gap-1">
-                {canEdit && category.items.length === 0 && (
-                  <RemoveCategoryButton branchId={branchId} categoryId={category.id} categoryName={category.name} />
-                )}
-                {canEdit && <AddItemForm branchId={branchId} categoryId={category.id} categoryName={category.name} />}
-              </span>
-            </header>
+        {shown.length === 0 && (
+          <p className="rounded-panel border border-dashed border-line-strong px-4 py-6 text-sm text-ink-muted">
+            {needle ? t("menu.noSearchResults") : t("menu.categoryEmpty")}
+          </p>
+        )}
 
-            {category.items.length === 0 ? (
-              <p className="rounded-panel border border-dashed border-line-strong px-4 py-5 text-sm text-ink-muted">{t("menu.categoryEmpty")}</p>
+        {shown.map(({ category, items }) => (
+          <section key={category.id} aria-label={category.name} className="space-y-2.5">
+            {needle && <h3 className="pt-2 text-sm font-bold text-ink-muted">{category.name}</h3>}
+            {items.length === 0 ? (
+              <p className="rounded-panel border border-dashed border-line-strong px-4 py-6 text-sm text-ink-muted">{t("menu.categoryEmpty")}</p>
             ) : (
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
-                {(category.items as Dish[]).map((dish) => {
+              <ul className="space-y-2.5">
+                {items.map((dish) => {
                   const availability = availabilityOf(dish);
                   const on = availability === "available";
                   const price = dish.branch_price_centimes ?? dish.price_centimes;
                   const isSelected = openId === dish.id || selected.has(dish.id);
+                  const noPhoto = !dish.image_url;
+                  const meta = [
+                    dish.description,
+                    dish.modifier_groups.length > 0 ? t("menu.optionGroups", { count: dish.modifier_groups.length }) : null,
+                    dish.branch_price_centimes != null ? t("menu.branchPriceShort", { branch: branchName }) : null,
+                  ].filter(Boolean);
                   return (
                     <li
                       key={dish.id}
                       data-dish-row
                       data-selected={isSelected ? "true" : undefined}
-                      className="group relative flex flex-col overflow-hidden rounded-[1.125rem] border border-line bg-surface transition-shadow hover:shadow-[0_8px_24px_rgba(31,26,20,0.08)] data-[selected=true]:border-ink"
+                      className={`group flex items-center gap-4 rounded-panel border p-3 pr-4 transition-shadow hover:shadow-[0_8px_24px_rgba(31,26,20,0.08)] data-[selected=true]:border-ink ${
+                        noPhoto && canEdit ? "bg-surface outline-1 outline-offset-[-1px] outline-dashed outline-warning/70" : "bg-surface"
+                      }`}
                     >
-                      <div className="relative">
-                        <DishPhoto url={dish.image_url} name={dish.name} dimmed={!on} />
-                        <label className="absolute left-3 top-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-surface/90 shadow-sm">
-                          <input
-                            type="checkbox"
-                            checked={selected.has(dish.id)}
-                            onChange={(event) => select(dish.id, event.target.checked)}
-                            aria-label={t("menu.selectDish", { item: dish.name })}
-                          />
-                        </label>
-                        <span className="absolute right-3 top-3 flex flex-wrap justify-end gap-1.5 empty:hidden">
-                          {availability === "hidden" && <Pill>{t("menu.hidden")}</Pill>}
-                          {availability === "out_of_stock_until_open" && <Pill tone="bad">{t("menu.soldOut")}</Pill>}
-                          {dish.is_low_stock && <Pill tone="warn">{t("menu.lowStockCount", { count: dish.stock_count ?? 0 })}</Pill>}
-                        </span>
-                      </div>
-                      <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3.5">
+                      <label
+                        className={`flex h-8 w-5 shrink-0 cursor-pointer items-center justify-center transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${
+                          selected.size > 0 ? "opacity-100" : "opacity-0"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected.has(dish.id)}
+                          onChange={(event) => select(dish.id, event.target.checked)}
+                          aria-label={t("menu.selectDish", { item: dish.name })}
+                          className="h-4 w-4"
+                        />
+                      </label>
+                      <DishPhoto url={dish.image_url} name={dish.name} dimmed={!on} warn={noPhoto && canEdit} />
+                      <button
+                        type="button"
+                        onClick={() => setOpenId(dish.id)}
+                        aria-haspopup="dialog"
+                        className="min-w-0 flex-1 rounded-control text-left"
+                      >
+                        <span className={`block truncate text-[0.9375rem] font-extrabold ${on ? "text-ink" : "text-ink-muted"}`}>{dish.name}</span>
+                        {noPhoto && canEdit ? (
+                          <span className="mt-0.5 block text-[0.8125rem] text-warning">{t("menu.noPhotoYet")}</span>
+                        ) : (
+                          meta.length > 0 && <span className="mt-0.5 line-clamp-1 block text-[0.8125rem] text-ink-muted">{meta.join(" · ")}</span>
+                        )}
+                      </button>
+                      {noPhoto && canEdit && (
                         <button
                           type="button"
                           onClick={() => setOpenId(dish.id)}
-                          aria-haspopup="dialog"
-                          className="min-w-0 flex-1 rounded-control text-left"
+                          className="hidden min-h-10 shrink-0 items-center rounded-control border border-line-strong bg-surface px-3 text-sm font-bold text-ink hover:bg-muted md:inline-flex"
                         >
-                          <span className={`block truncate text-[0.9375rem] font-semibold ${on ? "text-ink" : "text-ink-muted"}`}>{dish.name}</span>
-                          {dish.description && <span className="mt-0.5 line-clamp-2 block text-[0.8125rem] leading-snug text-ink-muted">{dish.description}</span>}
-                          {dish.modifier_groups.length > 0 && (
-                            <span className="mt-1 block text-[0.8125rem] text-ink-subtle">{t("menu.optionGroups", { count: dish.modifier_groups.length })}</span>
-                          )}
+                          {t("menu.addPhoto")}
                         </button>
-                        <div className="flex items-center gap-3">
-                          <span className="min-w-0 flex-1">
-                            <span className="tl-num block text-base font-bold text-ink">{money(price)}</span>
-                            {dish.branch_price_centimes != null && (
-                              <span className="block truncate text-[0.75rem] text-ink-subtle">{t("menu.branchPriceShort", { branch: branchName })}</span>
-                            )}
-                          </span>
-                          <Switch checked={on} onChange={(next) => toggle(dish, next)} label={t("menu.availableSwitch", { item: dish.name })} />
-                        </div>
-                        {rowError?.id === dish.id && <span className="text-[0.8125rem] text-danger">{rowError.message ?? t("menu.notSaved")}</span>}
-                      </div>
+                      )}
+                      <span className="tl-num shrink-0 text-base font-extrabold text-ink">{money(price)}</span>
+                      <span className="hidden w-[7.5rem] shrink-0 justify-end sm:inline-flex">
+                        {dish.is_low_stock && on ? (
+                          <Pill tone="warn">{t("menu.lowStockCount", { count: dish.stock_count ?? 0 })}</Pill>
+                        ) : availability === "hidden" ? (
+                          <Pill>{t("menu.hidden")}</Pill>
+                        ) : on ? (
+                          <Pill tone="good">{t("menu.available")}</Pill>
+                        ) : (
+                          <Pill tone="bad">{t("menu.soldOutToday")}</Pill>
+                        )}
+                      </span>
+                      <Switch checked={on} onChange={(next) => toggle(dish, next)} label={t("menu.availableSwitch", { item: dish.name })} />
+                      {rowError?.id === dish.id && <span className="basis-full text-[0.8125rem] text-danger">{rowError.message ?? t("menu.notSaved")}</span>}
                     </li>
                   );
                 })}
@@ -280,18 +354,26 @@ export function MenuCatalogue({
   );
 }
 
-/** A dish's photo at 56 px, or its first letter on the counter colour when it has none. */
-function DishPhoto({ url, name, dimmed }: { url: string | null; name: string; dimmed: boolean }) {
+/** A dish's photo at 72 px, its first letter when it has none, or "!" when the owner should add one. */
+function DishPhoto({ url, name, dimmed, warn = false }: { url: string | null; name: string; dimmed: boolean; warn?: boolean }) {
+  const box = "h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl";
   if (url) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
-      <img src={url} alt="" loading="lazy" className={`aspect-[4/3] w-full object-cover ${dimmed ? "opacity-50 grayscale" : ""}`} />
+      <img src={url} alt="" loading="lazy" className={`${box} object-cover ${dimmed ? "opacity-50 grayscale" : ""}`} />
+    );
+  }
+  if (warn) {
+    return (
+      <span aria-hidden="true" className={`${box} flex items-center justify-center bg-warning-soft text-xl font-extrabold text-warning`}>
+        !
+      </span>
     );
   }
   return (
     <span
       aria-hidden="true"
-      className={`flex aspect-[4/3] w-full items-center justify-center bg-[radial-gradient(circle_at_35%_30%,#fff6ea,#f3dcc0)] font-display text-4xl font-semibold text-[#c98e58] dark:bg-[radial-gradient(circle_at_35%_30%,#2a2420,#1d2024)] ${dimmed ? "opacity-60 grayscale" : ""}`}
+      className={`${box} flex items-center justify-center bg-[radial-gradient(circle_at_35%_30%,#fff6ea,#f3dcc0)] font-display text-2xl font-semibold text-[#c98e58] dark:bg-[radial-gradient(circle_at_35%_30%,#2a2420,#1d2024)] ${dimmed ? "opacity-60 grayscale" : ""}`}
     >
       {name.trim().charAt(0).toUpperCase()}
     </span>

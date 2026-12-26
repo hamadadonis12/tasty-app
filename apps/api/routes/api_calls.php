@@ -22,6 +22,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('driver/delivery/{delivery}/calls', [CallController::class, 'startForDelivery'])
         ->whereUuid('delivery')->middleware(['driver', 'feature:in-app-calls', 'throttle:calls-start'])->name('driver.delivery.calls.store');
 
+    // The restaurant (owner request, Dec 2026): the branch calls the order's
+    // driver or customer; the driver calls the branch. The customer never
+    // calls the restaurant.
+    Route::post('owner/orders/{order}/calls/{who}', [CallController::class, 'startFromRestaurant'])
+        ->whereUuid('order')->whereIn('who', ['driver', 'customer'])
+        ->middleware(['feature:in-app-calls', 'throttle:calls-start'])->name('owner.orders.calls.store');
+    Route::post('driver/delivery/{delivery}/calls/restaurant', [CallController::class, 'callRestaurant'])
+        ->whereUuid('delivery')->middleware(['driver', 'feature:in-app-calls', 'throttle:calls-start'])->name('driver.delivery.calls.restaurant');
+
     Route::get('calls/current', [CallController::class, 'current'])
         ->middleware('throttle:calls-signal')->name('calls.current');
 

@@ -80,6 +80,7 @@ class ActiveDelivery {
     this.dropoff,
     this.dropoffArea,
     this.orderReference,
+    this.pickupCode,
     this.cashToCollectCentimes = 0,
     this.canReportFailure = false,
     this.unreachableAfter,
@@ -140,6 +141,10 @@ class ActiveDelivery {
   final List<DeliveryOrderLine> orderLines;
   final String? orderReference;
 
+  /// The code shown at the restaurant counter. The restaurant sees the same
+  /// four digits on its order page; null once the food is collected.
+  final String? pickupCode;
+
   /// Cash to take at the door; 0 when the customer already paid (G-109).
   final int cashToCollectCentimes;
 
@@ -192,6 +197,7 @@ class ActiveDelivery {
           .map((e) => DeliveryOrderLine.fromJson(e as Map<String, dynamic>))
           .toList(),
       orderReference: order['reference'] as String?,
+      pickupCode: pickup['code'] as String?,
       cashToCollectCentimes: (order['cash_to_collect_centimes'] as num?)?.toInt() ?? 0,
       canReportFailure: failure['can_report'] as bool? ?? false,
       unreachableAfter: DateTime.tryParse(failure['unreachable_after'] as String? ?? ''),

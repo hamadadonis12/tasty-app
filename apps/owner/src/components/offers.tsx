@@ -12,7 +12,7 @@ import type { MessageKey } from "@/lib/i18n/translate";
 
 const INPUT = "min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm";
 const LABEL = "block text-sm font-medium";
-const HINT = "mt-0.5 block text-xs text-black/65";
+const HINT = "mt-0.5 block text-xs text-ink-muted";
 
 type Choice = { id: string; name: string };
 
@@ -89,7 +89,7 @@ export function OfferEditor({
   const unit = currency === "USD" ? "$" : "FC";
 
   return (
-    <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="space-y-4">
         <div>
           <label htmlFor={id("name")} className={LABEL}>
@@ -101,9 +101,9 @@ export function OfferEditor({
 
         <fieldset>
           <legend className={LABEL}>{t("offers.kind")}</legend>
-          <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mt-1 grid grid-cols-2 gap-2">
             {OFFER_KINDS.map((kind) => (
-              <label key={kind} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${fields.kind === kind ? "border-ink bg-ink/5 font-semibold" : "border-black/15 bg-white"}`}>
+              <label key={kind} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${fields.kind === kind ? "border-ink bg-ink/5 font-semibold" : "border-line-strong bg-surface"}`}>
                 <input type="radio" name={id("kind")} value={kind} checked={fields.kind === kind} onChange={() => set("kind", kind)} className="h-4 w-4" />
                 {t(`offers.kind.${kind}` as MessageKey)}
               </label>
@@ -152,12 +152,12 @@ export function OfferEditor({
               </label>
               <input id={id("get")} type="number" min={1} max={20} required value={fields.get} onChange={(e) => set("get", e.target.value)} className={INPUT} />
             </div>
-            <p className="text-xs text-black/65 sm:col-span-2">{t("offers.buyHint")}</p>
+            <p className="text-xs text-ink-muted sm:col-span-2">{t("offers.buyHint")}</p>
           </div>
         )}
 
         {fields.kind === "free_delivery" ? (
-          <p className="text-sm text-black/65">{t("offers.freeDeliveryHint")}</p>
+          <p className="text-sm text-ink-muted">{t("offers.freeDeliveryHint")}</p>
         ) : (
           <fieldset>
             <legend className={LABEL}>{t("offers.scope")}</legend>
@@ -171,7 +171,7 @@ export function OfferEditor({
             </div>
             {fields.scope !== "menu" && (
               <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-black/10 p-2">
-                {choices.length === 0 && <p className="text-sm text-black/65">{t("offers.nothingToChoose")}</p>}
+                {choices.length === 0 && <p className="text-sm text-ink-muted">{t("offers.nothingToChoose")}</p>}
                 {choices.map((choice) => (
                   <label key={choice.id} className="flex min-h-9 items-center gap-2 text-sm">
                     <input
@@ -190,6 +190,12 @@ export function OfferEditor({
           </fieldset>
         )}
 
+        <details className="group rounded-xl border border-line px-3" open={Boolean(offer)}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-bold">
+            {t("offers.moreRules")}
+            <span aria-hidden="true" className="text-ink-subtle transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <div className="space-y-4 pb-4 pt-1">
         <div>
           <label htmlFor={id("minimum")} className={LABEL}>
             {t("offers.minimum", { unit })}
@@ -207,7 +213,7 @@ export function OfferEditor({
             <div className="space-y-2 rounded-xl border border-black/10 p-3">
               <div className="flex flex-wrap gap-1.5">
                 {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-                  <label key={day} className={`flex min-h-10 cursor-pointer items-center rounded-lg border px-2.5 text-sm ${fields.days.includes(day) ? "border-ink bg-ink text-white" : "border-black/15"}`}>
+                  <label key={day} className={`flex min-h-10 cursor-pointer items-center rounded-lg border px-2.5 text-sm ${fields.days.includes(day) ? "border-ink bg-ink text-surface" : "border-black/15"}`}>
                     <input
                       type="checkbox"
                       className="sr-only"
@@ -228,7 +234,7 @@ export function OfferEditor({
                   <input type="time" value={fields.to} onChange={(e) => set("to", e.target.value)} className={INPUT} />
                 </label>
               </div>
-              <p className="text-xs text-black/65">{t("offers.happyHoursHint")}</p>
+              <p className="text-xs text-ink-muted">{t("offers.happyHoursHint")}</p>
             </div>
           )}
         </fieldset>
@@ -278,11 +284,29 @@ export function OfferEditor({
           </fieldset>
         )}
 
+          </div>
+        </details>
+
+        <div aria-live="polite" className="rounded-xl bg-muted px-4 py-3 text-sm">
+          {preview ? (
+            <>
+              <p>
+                <span className="font-bold">{t("offers.customersSee")}</span> “{preview.headline}”
+              </p>
+              {preview.conditions.length > 0 && <p className="mt-0.5 text-ink-muted">{preview.conditions.join(" · ")}</p>}
+              <p className="mt-1 text-xs text-ink-muted">{t("offers.youPayNote")}</p>
+            </>
+          ) : (
+            <p className="text-ink-muted">{t("offers.previewEmpty")}</p>
+          )}
+          {previewError && <p className="mt-1 text-danger">{previewError}</p>}
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={pending} className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60">
-            {pending ? t("common.saving") : offer ? t("offers.saveChanges") : t("offers.create")}
+          <button type="submit" disabled={pending} className="min-h-12 w-full rounded-xl bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-60">
+            {pending ? t("common.saving") : offer ? t("offers.saveChanges") : requireApproval ? t("offers.sendToTastyLife") : t("offers.create")}
           </button>
-          {requireApproval && <span className="text-xs text-black/65">{t("offers.approvalHint")}</span>}
+          {requireApproval && <span className="text-xs text-ink-muted">{t("offers.approvalHint")}</span>}
         </div>
         {result && !result.ok && <ErrorPanel title={t("offers.saveFailed")} detail={result.message ?? undefined} />}
         {result?.ok && (
@@ -292,22 +316,6 @@ export function OfferEditor({
         )}
       </div>
 
-      <aside aria-live="polite" className="h-fit rounded-2xl border border-dashed border-black/20 bg-black/[0.02] p-4">
-        <p className="text-xs uppercase tracking-wide text-black/65">{t("offers.preview")}</p>
-        {preview ? (
-          <div className="mt-2">
-            <p className="text-lg font-semibold">{preview.headline}</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-black/75">
-              {preview.conditions.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-black/65">{t("offers.previewEmpty")}</p>
-        )}
-        {previewError && <p className="mt-2 text-sm text-red-800">{previewError}</p>}
-      </aside>
     </form>
   );
 }
@@ -339,7 +347,7 @@ export function OfferStateButtons({ branchId, offer }: { branchId: string; offer
                 else setError(answer.message);
               });
             }}
-            className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${state === "stopped" ? "border border-red-300 bg-white text-red-700" : "border border-black/15 bg-white"}`}
+            className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${state === "stopped" ? "border border-red-300 bg-white text-red-700" : "border border-line-strong bg-surface"}`}
           >
             {t(`offers.action.${state}` as MessageKey)}
           </button>

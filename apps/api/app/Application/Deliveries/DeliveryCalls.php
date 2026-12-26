@@ -9,6 +9,8 @@ use App\Application\Features\FeatureFlags;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\DriverCallWindow;
+use App\Domain\Orders\OrderContactFacts;
+use App\Domain\Orders\OrderContacts;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Events\CallRinging;
@@ -75,6 +77,7 @@ final class DeliveryCalls implements DriverCallWindow
         private readonly EventBus $events,
         private readonly AuditLogger $audit,
         private readonly FeatureFlags $flags,
+        private readonly OrderContacts $orders,
     ) {}
 
     // ------------------------------------------------------------- starting --
@@ -192,7 +195,7 @@ final class DeliveryCalls implements DriverCallWindow
                 'caller' => $callerRole,
                 'caller_name' => $callerName,
                 'order_reference' => $reference,
-            ], [$this->audience($call, CallSession::otherRole($callerRole))]);
+            ], [$this->audience($call, $call->calleeRole())]);
 
             event(new CallRinging(
                 calleeUserId: $calleeUserId,
@@ -206,6 +209,140 @@ final class DeliveryCalls implements DriverCallWindow
 
             return $call;
         });
+    }
+
+    // ------------------------------------------------ calls with the restaurant --
+
+    /**
+     * Someone at the branch calls the order's driver or its customer (owner
+     * request, Dec 2026). The restaurant may call either; access to the
+     * branch is checked by the caller of this method.
+     */
+    public function startAsRestaurant(User $staff, OrderContactFacts $order, string $who): CallSession
+    {
+        $this->expireStale();
+
+        return DB::transaction(function () use ($staff, $order, $who): CallSession {
+            $delivery = self::callableDelivery()->where('order_id', $order->id)
+                ->whereNot('stage', DeliveryStage::Reassigned->value)->first();
+
+            if ($who === 'driver') {
+                if ($delivery === null) {
+                    throw self::refused('no_driver');
+                }
+                $this->assertWithinWindow($delivery);
+                $calleeUserId = (int) Driver::query()->whereKey($delivery->getAttribute('driver_id'))->value('user_id');
+            } else {
+                $this->assertOrderWithinWindow($order);
+                $calleeUserId = $order->customerUserId;
+            }
+
+            if ($calleeUserId === 0) {
+                throw self::refused('no_party');
+            }
+
+            return $this->ring($order, $delivery, 'restaurant', $staff, $who, $calleeUserId);
+        });
+    }
+
+    /** The driver calls the restaurant the order comes from: the branch rings. */
+    public function startDriverToRestaurant(Driver $driver, string $deliveryPublicId): CallSession
+    {
+        $this->expireStale();
+
+        $delivery = Delivery::query()->where('public_id', $deliveryPublicId)->where('driver_id', $driver->getKey())->first();
+        $user = $driver->getRelationValue('user') ?? $driver->user()->first();
+
+        if ($delivery === null || ! $user instanceof User) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+
+        return DB::transaction(function () use ($delivery, $user): CallSession {
+            /** @var Delivery $delivery */
+            $delivery = Delivery::query()->whereKey($delivery->getKey())->lockForUpdate()->firstOrFail();
+            $this->assertWithinWindow($delivery);
+            $order = $this->orders->byId((int) $delivery->getAttribute('order_id')) ?? throw DomainException::of(ErrorCode::NotFound);
+
+            return $this->ring($order, $delivery, 'driver', $user, 'restaurant', null);
+        });
+    }
+
+    /**
+     * Open a call with the restaurant on one side. A call to the branch has
+     * no callee until someone there answers.
+     */
+    private function ring(OrderContactFacts $order, ?Delivery $delivery, string $callerRole, User $caller, string $calleeRole, ?int $calleeUserId): CallSession
+    {
+        $people = array_values(array_filter([(int) $caller->getKey(), $calleeUserId]));
+        $branchId = $order->branchId;
+
+        // One call at a time per person, and per branch for calls to it.
+        $busy = CallSession::query()
+            ->whereIn('status', CallSession::LIVE)
+            ->where(fn (Builder $q) => $q->whereIn('caller_user_id', $people)->orWhereIn('callee_user_id', $people)
+                ->when($calleeRole === 'restaurant', fn (Builder $b) => $b->orWhere(fn (Builder $r) => $r->where('branch_id', $branchId)->whereNull('callee_user_id'))))
+            ->exists();
+
+        if ($busy) {
+            throw self::refused('busy');
+        }
+
+        try {
+            $call = CallSession::create([
+                'delivery_id' => $delivery?->getKey(),
+                'order_id' => $order->id,
+                'branch_id' => $branchId,
+                'driver_id' => $delivery?->getAttribute('driver_id'),
+                'caller_role' => $callerRole,
+                'callee_role' => $calleeRole,
+                'caller_user_id' => (int) $caller->getKey(),
+                'callee_user_id' => $calleeUserId,
+                'status' => CallSession::RINGING,
+                'ringing_until' => now()->addSeconds(max(10, (int) config('calls.ring_seconds', 45))),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw self::refused('busy');
+        }
+
+        $reference = $order->reference;
+        // The restaurant is named by its branch; a driver by first name.
+        $callerName = $callerRole === 'restaurant'
+            ? $order->branchName
+            : self::firstName((string) $caller->getAttribute('name'));
+
+        $this->audit->record('call.started', $call, $caller, after: ['order' => $reference, 'caller' => $callerRole, 'callee' => $calleeRole]);
+
+        $this->events->publish('call.ringing', [
+            'call_id' => $call->public_id,
+            'caller' => $callerRole,
+            'caller_name' => $callerName,
+            'order_reference' => $reference,
+            'order_id' => $order->publicId,
+        ], [$this->audience($call, $calleeRole)]);
+
+        if ($calleeUserId !== null) {
+            event(new CallRinging(
+                calleeUserId: $calleeUserId,
+                app: $calleeRole,
+                callId: (string) $call->public_id,
+                callerName: $callerName,
+                callerRole: $callerRole,
+                orderReference: $reference,
+                ringingUntil: $call->ringing_until->toIso8601String(),
+            ));
+        }
+
+        return $call;
+    }
+
+    /** A restaurant may call the customer until 30 minutes after the order ended. */
+    private function assertOrderWithinWindow(OrderContactFacts $order): void
+    {
+        $until = $order->contactOpenUntil((int) config('calls.window_minutes_after', 30));
+
+        if ($until === null || $until->lessThan(now())) {
+            throw self::refused('window_closed');
+        }
     }
 
     /**
@@ -292,10 +429,15 @@ final class DeliveryCalls implements DriverCallWindow
      *
      * @return array{0: CallSession, 1: string}
      */
-    public function find(User $user, string $callPublicId): array
+    public function find(User $user, string $callPublicId, array $branchIds = []): array
     {
         $call = CallSession::query()->where('public_id', $callPublicId)->first();
         $role = $call?->roleOf((int) $user->getKey());
+
+        // Ringing at a branch: anyone working there may pick it up.
+        if ($call !== null && $role === null && $call->ringsAtBranch() && in_array((int) $call->getAttribute('branch_id'), $branchIds, true)) {
+            $role = 'restaurant';
+        }
 
         if ($call === null || $role === null) {
             throw DomainException::of(ErrorCode::NotFound);
@@ -305,14 +447,15 @@ final class DeliveryCalls implements DriverCallWindow
     }
 
     /** The call ringing for this account, or the one it is in; null when none. */
-    public function current(User $user): ?CallSession
+    public function current(User $user, array $branchIds = []): ?CallSession
     {
         $this->expireStale();
         $id = (int) $user->getKey();
 
         return CallSession::query()
             ->whereIn('status', CallSession::LIVE)
-            ->where(fn (Builder $q) => $q->where('caller_user_id', $id)->orWhere('callee_user_id', $id))
+            ->where(fn (Builder $q) => $q->where('caller_user_id', $id)->orWhere('callee_user_id', $id)
+                ->orWhere(fn (Builder $b) => $b->where('callee_role', 'restaurant')->whereNull('callee_user_id')->whereIn('branch_id', $branchIds ?: [0])))
             ->orderByDesc('id')
             ->first();
     }
@@ -330,7 +473,9 @@ final class DeliveryCalls implements DriverCallWindow
                 throw self::refused('not_ringing', ['status' => $call->status()]);
             }
 
-            $call->forceFill(['status' => CallSession::ACTIVE, 'answered_at' => now()])->save();
+            // A call to the branch: whoever answers there takes it.
+            $call->forceFill(['status' => CallSession::ACTIVE, 'answered_at' => now()]
+                + ($call->ringsAtBranch() ? ['callee_user_id' => (int) $user->getKey()] : []))->save();
             $this->audit->record('call.answered', $call, $user);
 
             $this->events->publish('call.accepted', ['call_id' => $call->public_id], [$this->audience($call, $call->callerRole())]);
@@ -417,7 +562,7 @@ final class DeliveryCalls implements DriverCallWindow
             }
 
             // Socket only: the other side reads the messages from here.
-            $this->events->nudge('call.signal', ['call_id' => $call->public_id], [$this->audience($call, CallSession::otherRole($role))]);
+            $this->events->nudge('call.signal', ['call_id' => $call->public_id], [$this->audience($call, $call->otherSide($role))]);
 
             return $last;
         });
@@ -432,7 +577,7 @@ final class DeliveryCalls implements DriverCallWindow
     {
         return CallSignal::query()
             ->where('call_session_id', $call->getKey())
-            ->where('sender_role', CallSession::otherRole($role))
+            ->where('sender_role', $call->otherSide($role))
             ->where('id', '>', $after)
             ->orderBy('id')
             ->limit(100)
@@ -552,7 +697,7 @@ final class DeliveryCalls implements DriverCallWindow
             'call_id' => $call->public_id,
             'status' => $status,
             'reason' => $reason,
-        ], [$this->audience($call, 'customer'), $this->audience($call, 'driver')]);
+        ], [$this->audience($call, $call->callerRole()), $this->audience($call, $call->calleeRole())]);
 
         if ($wasRinging) {
             $this->stopped($call);
@@ -562,9 +707,14 @@ final class DeliveryCalls implements DriverCallWindow
     /** The callee's phones take their incoming-call screen down. */
     private function stopped(CallSession $call): void
     {
+        // A branch rings in its portal, which hears call.ended on its channel.
+        if ($call->calleeRole() === 'restaurant') {
+            return;
+        }
+
         event(new CallStopped(
             calleeUserId: (int) $call->getAttribute('callee_user_id'),
-            app: CallSession::otherRole($call->callerRole()),
+            app: $call->calleeRole(),
             callId: (string) $call->public_id,
             status: $call->status(),
         ));
@@ -582,7 +732,11 @@ final class DeliveryCalls implements DriverCallWindow
             return ['driver', (int) $call->getAttribute('driver_id')];
         }
 
-        $customerId = (int) $call->delivery()->first()?->order()->value('customer_id');
+        if ($role === 'restaurant') {
+            return ['branch', (int) $call->getAttribute('branch_id')];
+        }
+
+        $customerId = $this->orders->byId((int) $call->getAttribute('order_id'))?->customerId ?? 0;
 
         return ['customer', $customerId];
     }
@@ -602,6 +756,7 @@ final class DeliveryCalls implements DriverCallWindow
             'busy' => __('One of you is already in a call. Try again in a moment.'),
             'window_closed' => __('Calls are possible during the delivery and up to 30 minutes after it.'),
             'no_driver' => __('There is no driver to call yet.'),
+            'no_party' => __('There is nobody to call on this order.'),
         ];
 
         return DomainException::of(ErrorCode::CallNotAllowed, ['reason' => $reason] + $details, $messages[$reason] ?? null);

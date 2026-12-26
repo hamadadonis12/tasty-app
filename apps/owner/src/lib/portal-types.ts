@@ -59,6 +59,8 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 export type Review = {
   id: string;
   order_reference: string | null;
+  /** "Marie K." Absent from older API builds. */
+  customer?: string | null;
   branch: string | null;
   score: number;
   comment: string | null;

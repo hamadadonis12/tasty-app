@@ -21,6 +21,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
+use App\Models\SettlementAdjustment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -522,6 +523,26 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function the_restaurant_pays_the_refund_when_it_cancels_a_paid_order(): void
+    {
+        // Owner decision, Dec 2026: the restaurant always pays, whatever the reason.
+        $paid = Order::factory()->create(['branch_id' => $this->gombe->id, 'total_centimes' => 3525000, 'paid_at' => now()]);
+        $cash = Order::factory()->create(['branch_id' => $this->gombe->id, 'total_centimes' => 1200000, 'paid_at' => null]);
+
+        $this->asOwner()->withHeader('Idempotency-Key', 'rc-1')->postJson("/api/v1/owner/orders/{$paid->public_id}/stage", ['to_status' => 'cancelled', 'reason_code' => 'customer_asked'])->assertOk();
+        $this->asOwner()->withHeader('Idempotency-Key', 'rc-2')->postJson("/api/v1/owner/orders/{$cash->public_id}/stage", ['to_status' => 'cancelled', 'reason_code' => 'too_busy'])->assertOk();
+
+        $charge = SettlementAdjustment::query()->where('order_id', $paid->id)->sole();
+        $this->assertSame('restaurant', $charge->getAttribute('party_type'));
+        $this->assertSame($this->burgerLab->id, (int) $charge->getAttribute('restaurant_id'));
+        $this->assertSame(-3525000, (int) $charge->getAttribute('amount_minor'));
+        $this->assertSame('restaurant_cancellation', $charge->getAttribute('reason_code'));
+
+        // Nothing was paid yet on the cash order: nothing to give back.
+        $this->assertFalse(SettlementAdjustment::query()->where('order_id', $cash->id)->exists());
+    }
+
+    #[Test]
     public function another_reason_needs_a_few_words_which_are_kept_with_the_order(): void
     {
         // Staging report, P12.
@@ -596,6 +617,55 @@ final class OwnerEndpointTest extends TestCase
         // back to the real number.
         $this->assertFalse($panel['contact']['available']);
         $this->assertSame('masking_not_configured', $panel['contact']['reason']);
+    }
+
+    #[Test]
+    public function the_order_page_shows_the_fee_the_timeline_and_the_driver_on_the_way(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id, 'subtotal_centimes' => 2000000]);
+        $driver = Driver::factory()->readyInGombe()->create();
+        $delivery = app(DispatchService::class)->dispatch($order);
+        app(OfferAcceptance::class)->accept($delivery->offers()->sole(), $driver);
+
+        $detail = $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}/detail")->assertOk()->json('data');
+
+        $money = $detail['restaurant_money'];
+        $this->assertSame(2000000, $money['subtotal_centimes']);
+        $this->assertSame($money['subtotal_centimes'] - $money['restaurant_offers_centimes'] - $money['fee_centimes'], $money['receives_centimes']);
+        $this->assertIsArray($detail['timeline']);
+        $this->assertMatchesRegularExpression('/^\d{4}$/', $detail['driver']['pickup_code']);
+        $this->assertNotNull($detail['approach']);
+        $this->assertSame(1, $detail['customer_orders_here']);
+
+        // The same code the driver sees in the app.
+        $this->actingAs($driver->user)->getJson('/api/v1/driver/delivery/current')
+            ->assertOk()->assertJsonPath('data.delivery.pickup.code', $detail['driver']['pickup_code']);
+
+        // A location rounded to about 100 metres, never the driver's exact point.
+        $lat = (string) $detail['approach']['driver']['lat'];
+        $this->assertLessThanOrEqual(3, strlen(explode('.', $lat)[1] ?? ''));
+
+        // Another restaurant cannot read it.
+        $this->actingAs($this->rivalOwner)->getJson("/api/v1/owner/orders/{$order->public_id}/detail")->assertNotFound();
+    }
+
+    #[Test]
+    public function the_top_bar_search_finds_orders_and_dishes_of_this_restaurant_only(): void
+    {
+        $mine = Order::factory()->ready()->create(['branch_id' => $this->gombe->id]);
+        $theirs = Order::factory()->ready()->create(['branch_id' => $this->rivalBranch->id]);
+
+        $found = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/search?q=".urlencode($mine->reference))
+            ->assertOk()->json('data');
+        $this->assertSame([$mine->public_id], array_column($found['orders'], 'id'));
+
+        $dishes = $this->asOwner()->getJson('/api/v1/owner/branches/all/search?q=Lab%20Cl')->assertOk()->json('data.dishes');
+        $this->assertSame(['Lab Classic'], array_column($dishes, 'name'));
+
+        // The rival's order is not found, even by its exact reference.
+        $this->asOwner()->getJson('/api/v1/owner/branches/all/search?q='.urlencode($theirs->reference))
+            ->assertOk()->assertJsonPath('data.orders', []);
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->rivalBranch->public_id}/search?q=ab")->assertNotFound();
     }
 
     #[Test]

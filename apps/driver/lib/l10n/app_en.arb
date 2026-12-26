@@ -2142,6 +2142,26 @@
       }
     }
   },
+  "pickupCodeTitle": "Pickup code",
+  "@pickupCodeTitle": {
+    "description": "Title of the pickup-code box on the restaurant card"
+  },
+  "pickupCodeHint": "Show it at the counter",
+  "@pickupCodeHint": {
+    "description": "Under the pickup code: the restaurant checks it before handing over the food"
+  },
+  "chatTheRestaurant": "The restaurant",
+  "@chatTheRestaurant": {
+    "description": "Title of the restaurant chat before its name is known"
+  },
+  "chatWithRestaurant": "Message the restaurant",
+  "@chatWithRestaurant": {
+    "description": "Tooltip of the Message button before pickup"
+  },
+  "callRestaurantInApp": "Call the restaurant in the app",
+  "@callRestaurantInApp": {
+    "description": "Tooltip of the Call button before pickup: an in-app call"
+  },
   "shiftRequestOpen": "Swap a shift or ask for a day off",
   "@shiftRequestOpen": {
     "description": "Shift card: open the swap / day off sheet"

@@ -42,10 +42,26 @@ export function PrintTicketButton({ orderId }: { orderId: string }) {
  * browser only: it is about the printer next to this screen. For one branch
  * (branchId); with no single branch chosen it cannot be switched on.
  */
-export function AutoPrintToggle({ branchId }: { branchId: string | null }) {
+export function AutoPrintToggle({ branchId, compact = false }: { branchId: string | null; compact?: boolean }) {
   const t = useT();
   const stored = useSyncExternalStore(subscribeAutoPrint, readAutoPrint, () => null);
   const since = autoPrintSince(stored, branchId);
+
+  // The approved design's header button: "Auto-print: on" / "off".
+  if (compact) {
+    return (
+      <button
+        type="button"
+        aria-pressed={since !== null}
+        disabled={!branchId}
+        title={branchId ? t("ticket.autoPrintHint") : t("ticket.autoPrintOneBranch")}
+        onClick={() => writeAutoPrint(since === null, branchId)}
+        className="tl-btn-quiet !h-10 disabled:opacity-50 print:hidden"
+      >
+        {since !== null ? t("ticket.autoPrintOn") : t("ticket.autoPrintOff")}
+      </button>
+    );
+  }
 
   return (
     <label className="flex min-h-11 items-center gap-2 text-sm print:hidden">

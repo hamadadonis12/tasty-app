@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ApiError, api, apiPage, money, shortDateTime, shortTime } from "@/lib/api";
 import { Empty, ErrorPanel, PageHeader, Pill } from "@/components/ui";
+import { SetCrumbs } from "@/components/app-shell";
 import { OrderBoard } from "@/components/order-board";
 import { AutoPrintTickets, AutoPrintToggle } from "@/components/print-ticket";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
@@ -37,6 +38,7 @@ export default async function OrdersPage({
   let orders: OrderSummary[];
   let total: number | null = null;
   let perPage = 25;
+  let laterCount: number | null = null;
 
   try {
     /*
@@ -44,7 +46,12 @@ export default async function OrdersPage({
      * tab pages (audit OP-07) - a branch's 26th order used to be invisible.
      */
     const filter = orderFilter(status);
-    const result = await apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${filter}&page=${page}&per_page=25`);
+    const [result, later] = await Promise.all([
+      apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${filter}&page=${page}&per_page=25`),
+      // How many are waiting for later, shown on the tab (agreed design).
+      apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${orderFilter("scheduled")}&page=1&per_page=1`).catch(() => null),
+    ]);
+    laterCount = later?.total ?? null;
     orders = result.items;
     total = result.total;
     perPage = result.perPage;
@@ -75,24 +82,22 @@ export default async function OrdersPage({
 
   return (
     <>
+      {live && <SetCrumbs crumbs={[{ label: t("orders.boardTitle") }]} />}
       <PageHeader
         title={live ? t("orders.boardTitle") : t("nav.orders")}
         detail={live ? t("orders.boardDetail", { count: orders.length, minutes: prepMinutes, branch: branch.name }) : branch.name}
         actions={
-          <nav aria-label={t("orders.tabs")} className="flex max-w-full gap-1 overflow-x-auto rounded-control border border-line bg-surface p-1">
-            {TABS.map((tab) => (
-              <Link
-                key={tab}
-                href={`/orders?status=${tab}`}
-                aria-current={status === tab ? "page" : undefined}
-                className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-[4px] px-3 text-sm font-medium ${
-                  status === tab ? "bg-ink text-surface" : "text-ink-muted hover:bg-muted hover:text-ink"
-                }`}
-              >
-                {t(`orders.tab.${tab}`)}
-              </Link>
-            ))}
-          </nav>
+          <>
+            <nav aria-label={t("orders.tabs")} className="tl-seg max-w-full overflow-x-auto">
+              {TABS.map((tab) => (
+                <Link key={tab} href={`/orders?status=${tab}`} aria-current={status === tab ? "page" : undefined}>
+                  {t(`orders.tab.${tab}`)}
+                  {tab === "scheduled" && laterCount ? ` · ${laterCount}` : ""}
+                </Link>
+              ))}
+            </nav>
+            {live && <AutoPrintToggle branchId={oneBranch ? branch.id : null} compact />}
+          </>
         }
       />
 
@@ -165,11 +170,6 @@ export default async function OrdersPage({
         </div>
       )}
 
-      {live && (
-        <div className="border-t border-line pt-4">
-          <AutoPrintToggle branchId={oneBranch ? branch.id : null} />
-        </div>
-      )}
 
       {(page > 1 || (total !== null && page * perPage < total)) && (
         <nav className="flex items-center justify-between text-sm" aria-label={t("orders.pages")}>

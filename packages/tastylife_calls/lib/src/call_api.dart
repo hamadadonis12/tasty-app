@@ -70,6 +70,10 @@ class CallApi {
   /// The driver calls the customer of their delivery.
   Future<CallInfo> callCustomerOfDelivery(String deliveryId) => _call('POST', '/driver/delivery/$deliveryId/calls');
 
+  /// The driver calls the restaurant the order comes from: its branch rings.
+  Future<CallInfo> callRestaurantOfDelivery(String deliveryId) =>
+      _call('POST', '/driver/delivery/$deliveryId/calls/restaurant');
+
   /// The call ringing for me, or the one I am in.
   Future<CallInfo?> current() async {
     final response = await _send('GET', '/calls/current');

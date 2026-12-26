@@ -61,6 +61,7 @@ final class CallSession extends Model
             'caller_user_id' => 'integer',
             'callee_user_id' => 'integer',
             'driver_id' => 'integer',
+            'branch_id' => 'integer',
             'order_id' => 'integer',
         ];
     }
@@ -92,13 +93,32 @@ final class CallSession extends Model
         return (string) $this->getAttribute('caller_role');
     }
 
-    /** The other side of the call from $role. */
+    /**
+     * The side being called. Calls from before the restaurant could call
+     * have no callee_role: then it is the customer-driver pair.
+     */
+    public function calleeRole(): string
+    {
+        return (string) ($this->getAttribute('callee_role') ?? self::otherRole($this->callerRole()));
+    }
+
+    /** The other side of this call from $role. */
+    public function otherSide(string $role): string
+    {
+        return $role === $this->callerRole() ? $this->calleeRole() : $this->callerRole();
+    }
+
+    /** The other side of a customer-driver call (calls without a restaurant). */
     public static function otherRole(string $role): string
     {
         return $role === 'customer' ? 'driver' : 'customer';
     }
 
-    /** 'customer' or 'driver' for this account, or null when it is neither party. */
+    /**
+     * 'customer', 'driver' or 'restaurant' for this account, or null when it is
+     * neither party. A call ringing at a branch has no callee yet: whoever
+     * answers there is checked by DeliveryCalls::find (branch access).
+     */
     public function roleOf(int $userId): ?string
     {
         $caller = (int) $this->getAttribute('caller_user_id');
@@ -106,8 +126,14 @@ final class CallSession extends Model
 
         return match ($userId) {
             $caller => $this->callerRole(),
-            $callee => self::otherRole($this->callerRole()),
+            $callee => $this->calleeRole(),
             default => null,
         };
+    }
+
+    /** Ringing at a branch, nobody there has answered yet. */
+    public function ringsAtBranch(): bool
+    {
+        return $this->calleeRole() === 'restaurant' && $this->getAttribute('callee_user_id') === null;
     }
 }
