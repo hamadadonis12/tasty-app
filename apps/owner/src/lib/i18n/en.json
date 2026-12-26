@@ -1450,5 +1450,18 @@
   "money.perOrderSince": "per delivered order, since {since}",
   "money.paidOnRef": "Paid {date} · ref {reference}",
   "money.noPaymentYet": "No payment yet",
-  "reports.presetToday": "Today"
+  "reports.presetToday": "Today",
+  "staff.allBranches": "All branches",
+  "staff.change": "Change",
+  "staff.inviteButton": "+ Invite",
+  "staff.introShort": "Everyone gets their own sign-in, so you can see who did what.",
+  "staff.whatTheyCanDo": "What they can do",
+  "staff.can.orders": "Orders and kitchen board",
+  "staff.can.cancel": "Cancel an order",
+  "staff.can.menu": "Menu",
+  "staff.can.soldOutOnly": "Sold out only",
+  "staff.can.hours": "Hours, busy and pause",
+  "staff.can.growth": "Offers, reviews and listing",
+  "staff.can.money": "Payments, reports and staff",
+  "staff.peopleCount": "{count} person|{count} people"
 }

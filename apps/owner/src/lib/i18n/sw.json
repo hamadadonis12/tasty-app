@@ -1450,5 +1450,18 @@
   "money.perOrderSince": "kwa kila oda iliyofikishwa, tangu {since}",
   "money.paidOnRef": "Imelipwa {date} · kumb. {reference}",
   "money.noPaymentYet": "Bado hakuna malipo",
-  "reports.presetToday": "Leo"
+  "reports.presetToday": "Leo",
+  "staff.allBranches": "Matawi yote",
+  "staff.change": "Badilisha",
+  "staff.inviteButton": "+ Alika",
+  "staff.introShort": "Kila mtu ana njia yake ya kuingia, ili uone nani alifanya nini.",
+  "staff.whatTheyCanDo": "Wanachoweza kufanya",
+  "staff.can.orders": "Oda na ubao wa jikoni",
+  "staff.can.cancel": "Ghairi oda",
+  "staff.can.menu": "Menyu",
+  "staff.can.soldOutOnly": "Imeisha tu",
+  "staff.can.hours": "Saa, shughuli nyingi na kusimama",
+  "staff.can.growth": "Ofa, maoni na tangazo",
+  "staff.can.money": "Malipo, ripoti na wafanyakazi",
+  "staff.peopleCount": "mtu {count}|watu {count}"
 }

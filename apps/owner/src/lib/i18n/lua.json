@@ -1450,5 +1450,18 @@
   "money.perOrderSince": "ku dilomba dionso difike, kubangila {since}",
   "money.paidOnRef": "Bifute {date} · réf {reference}",
   "money.noPaymentYet": "Kakuena difuta",
-  "reports.presetToday": "Lelu"
+  "reports.presetToday": "Lelu",
+  "staff.allBranches": "Bitupa bionso",
+  "staff.change": "Shintulula",
+  "staff.inviteButton": "+ Bikila",
+  "staff.introShort": "Muntu yonso udi ne dibuela diende, bua umone nganyi wakenza tshinyi.",
+  "staff.whatTheyCanDo": "Tshidibu mua kuenza",
+  "staff.can.orders": "Malomba ne tableau wa kuisine",
+  "staff.can.cancel": "Umbusha dilomba",
+  "staff.can.menu": "Menu",
+  "staff.can.soldOutOnly": "Tshiapuile patupu",
+  "staff.can.hours": "Mêba, mudimu mukole ne kuimana",
+  "staff.can.growth": "Ma offre, mmanyi ne fiche",
+  "staff.can.money": "Makuta, ma rapport ne bena mudimu",
+  "staff.peopleCount": "muntu {count}|bantu {count}"
 }

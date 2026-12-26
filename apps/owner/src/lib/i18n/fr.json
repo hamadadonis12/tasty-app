@@ -1450,5 +1450,18 @@
   "money.perOrderSince": "par commande livrée, depuis le {since}",
   "money.paidOnRef": "Payé le {date} · réf. {reference}",
   "money.noPaymentYet": "Pas encore de paiement",
-  "reports.presetToday": "Aujourd'hui"
+  "reports.presetToday": "Aujourd'hui",
+  "staff.allBranches": "Tous les points de vente",
+  "staff.change": "Modifier",
+  "staff.inviteButton": "+ Inviter",
+  "staff.introShort": "Chacun a sa propre connexion, pour voir qui a fait quoi.",
+  "staff.whatTheyCanDo": "Ce qu'ils peuvent faire",
+  "staff.can.orders": "Commandes et tableau de cuisine",
+  "staff.can.cancel": "Annuler une commande",
+  "staff.can.menu": "Menu",
+  "staff.can.soldOutOnly": "Épuisé seulement",
+  "staff.can.hours": "Horaires, affluence et pause",
+  "staff.can.growth": "Offres, avis et fiche",
+  "staff.can.money": "Paiements, rapports et équipe",
+  "staff.peopleCount": "{count} personne|{count} personnes"
 }

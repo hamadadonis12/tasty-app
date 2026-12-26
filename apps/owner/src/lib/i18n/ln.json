@@ -1450,5 +1450,18 @@
   "money.perOrderSince": "na commande moko ekomi, banda {since}",
   "money.paidOnRef": "Efutami {date} · réf {reference}",
   "money.noPaymentYet": "Naino mbongo efutami te",
-  "reports.presetToday": "Lelo"
+  "reports.presetToday": "Lelo",
+  "staff.allBranches": "Ba branche nyonso",
+  "staff.change": "Bongola",
+  "staff.inviteButton": "+ Benga",
+  "staff.introShort": "Moto na moto azali na kokota na ye, mpo omona nani asali nini.",
+  "staff.whatTheyCanDo": "Oyo bakoki kosala",
+  "staff.can.orders": "Ba commande mpe tableau ya kuku",
+  "staff.can.cancel": "Longola commande",
+  "staff.can.menu": "Menu",
+  "staff.can.soldOutOnly": "Esili kaka",
+  "staff.can.hours": "Ntango, mosala mingi mpe kotelema",
+  "staff.can.growth": "Ba offre, makanisi mpe fiche",
+  "staff.can.money": "Mbongo, ba rapport mpe basali",
+  "staff.peopleCount": "moto {count}|bato {count}"
 }
