@@ -1212,5 +1212,6 @@
   "Your company paused you: :reason": "Votre société vous a mis en pause : :reason",
   "Your company resumed you. You can take orders again.": "Votre société vous a réactivé. Vous pouvez de nouveau prendre des commandes.",
   "You no longer work for :fleet.": "Vous ne travaillez plus pour :fleet.",
-  "Your company recorded :amount :currency handed in.": "Votre société a enregistré :amount :currency remis."
+  "Your company recorded :amount :currency handed in.": "Votre société a enregistré :amount :currency remis.",
+  ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet vous a ajouté comme livreur sur TastyLife. Installez l'application TastyLife Livreur et inscrivez-vous avec ce numéro : :link"
 }

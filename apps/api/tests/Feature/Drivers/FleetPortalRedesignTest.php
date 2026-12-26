@@ -8,6 +8,7 @@ use App\Application\Drivers\Fleets;
 use App\Domain\Accounts\AdminRole;
 use App\Domain\Accounts\Role;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Providers\SmsSender;
 use App\Events\PushRequested;
 use App\Models\City;
 use App\Models\Delivery;
@@ -352,5 +353,48 @@ final class FleetPortalRedesignTest extends TestCase
         $this->assertSame(12, count($live['hourly_delivered']));
         $this->assertSame(1, array_sum($live['hourly_delivered']));
         $this->assertSame('CDF', $live['cash']['currency']);
+    }
+
+    #[Test]
+    public function send_invite_texts_the_app_link_and_save_without_sending_does_not(): void
+    {
+        $sent = [];
+        $this->app->instance(SmsSender::class, new class($sent) implements SmsSender
+        {
+            /** @param list<array{0: string, 1: string}> $sent */
+            public function __construct(public array &$sent) {}
+
+            public function send(string $e164Phone, string $message): array
+            {
+                $this->sent[] = [$e164Phone, $message];
+
+                return ['delivered' => true, 'simulated' => false, 'provider' => 'test', 'reference' => null];
+            }
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function name(): string
+            {
+                return 'test';
+            }
+        });
+        [, $owner] = $this->fleet();
+
+        $saved = $this->actingAs($owner)->postJson('/api/v1/fleet/driver-invites', [
+            'name' => 'Trésor Kabeya', 'phone' => '+243815540193', 'vehicle_type' => 'moto', 'language' => 'fr',
+        ])->assertCreated()->assertJsonPath('data.sms', 'not_sent')->json('data.invite.id');
+        $this->assertSame([], $sent);
+
+        $this->actingAs($owner)->postJson("/api/v1/fleet/driver-invites/{$saved}/send")->assertOk()->assertJsonPath('data.sms', 'sent');
+        $this->assertCount(1, $sent);
+        $this->assertStringContainsString('Kin Express Logistics', $sent[0][1]);
+
+        $this->actingAs($owner)->postJson('/api/v1/fleet/driver-invites', [
+            'name' => 'Gloire Mbala', 'phone' => '+243815540194', 'vehicle_type' => 'car', 'send_sms' => true,
+        ])->assertCreated()->assertJsonPath('data.sms', 'sent');
+        $this->assertCount(2, $sent);
     }
 }

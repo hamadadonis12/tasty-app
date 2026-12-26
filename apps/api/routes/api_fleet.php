@@ -34,6 +34,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Add a driver who has no app yet; they join when they sign up (portal redesign).
         Route::get('driver-invites', [FleetInviteController::class, 'index'])->name('driver-invites.index');
         Route::post('driver-invites', [FleetInviteController::class, 'store'])->middleware(['idempotency', 'throttle:account-actions'])->name('driver-invites.store');
+        Route::post('driver-invites/{invite}/send', [FleetInviteController::class, 'send'])->whereUuid('invite')->middleware('throttle:account-actions')->name('driver-invites.send');
         Route::delete('driver-invites/{invite}', [FleetInviteController::class, 'destroy'])->whereUuid('invite')->name('driver-invites.destroy');
         Route::post('drivers/{driver}/documents', [FleetInviteController::class, 'document'])->whereUuid('driver')->middleware('throttle:account-actions')->name('drivers.documents.store');
         Route::post('drivers', [FleetDriverActionController::class, 'store'])->middleware(['idempotency', 'throttle:account-actions'])->name('drivers.store');

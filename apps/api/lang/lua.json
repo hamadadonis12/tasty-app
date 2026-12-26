@@ -1212,5 +1212,6 @@
     "Your company paused you: :reason": "Kompanyi webe mukuimanyike: :reason",
     "Your company resumed you. You can take orders again.": "Kompanyi webe mukupingaje. Udi mua kuangata mikomande kabidi.",
     "You no longer work for :fleet.": "Kuena wenzela :fleet mudimu kabidi to.",
-    "Your company recorded :amount :currency handed in.": "Kompanyi webe mufunde ne wakapesha :amount :currency."
+    "Your company recorded :amount :currency handed in.": "Kompanyi webe mufunde ne wakapesha :amount :currency.",
+    ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet mukuela bu muambuluishi wa bintu mu TastyLife. Teka application wa TastyLife Driver ne udifundishe ne nimero eyi: :link"
 }

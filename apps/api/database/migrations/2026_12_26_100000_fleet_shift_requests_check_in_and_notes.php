@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Schema;
  * - driver_shifts.checked_in_at: when the driver first went online for the
  *   shift, so the company sees who checked in late.
  * - fleet_driver_notes: the company's own notes about one of its drivers.
+ * - fleet_driver_invites.language / sms_sent_at: the language of the app
+ *   link texted to a driver the company added, and when it was sent.
  *
  * New tables and one nullable column: safe on a live database.
  */
@@ -46,6 +48,11 @@ return new class extends Migration
             $table->timestampTz('checked_in_at')->nullable();
         });
 
+        Schema::table('fleet_driver_invites', function (Blueprint $table): void {
+            $table->string('language', 8)->nullable();
+            $table->timestampTz('sms_sent_at')->nullable();
+        });
+
         Schema::create('fleet_driver_notes', function (Blueprint $table): void {
             $table->id();
             $table->uuid('public_id')->unique();
@@ -62,6 +69,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('fleet_driver_notes');
+        Schema::table('fleet_driver_invites', function (Blueprint $table): void {
+            $table->dropColumn(['language', 'sms_sent_at']);
+        });
         Schema::table('driver_shifts', function (Blueprint $table): void {
             $table->dropColumn('checked_in_at');
         });

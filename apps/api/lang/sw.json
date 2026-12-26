@@ -1212,5 +1212,6 @@
     "Your company paused you: :reason": "Kampuni yako imekusimamisha: :reason",
     "Your company resumed you. You can take orders again.": "Kampuni yako imekurudisha. Unaweza kupokea oda tena.",
     "You no longer work for :fleet.": "Haufanyi kazi tena kwa :fleet.",
-    "Your company recorded :amount :currency handed in.": "Kampuni yako imerekodi :amount :currency ulizokabidhi."
+    "Your company recorded :amount :currency handed in.": "Kampuni yako imerekodi :amount :currency ulizokabidhi.",
+    ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet amekuongeza kama dereva kwenye TastyLife. Sakinisha programu ya TastyLife Driver na ujisajili kwa namba hii: :link"
 }
