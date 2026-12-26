@@ -6,6 +6,7 @@ namespace App\Application\Dispatch;
 
 use App\Application\Drivers\DriverAvailability;
 use App\Application\Realtime\EventBus;
+use App\Application\Settings\PlatformRules;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
@@ -116,7 +117,7 @@ final class OfferSweeper
      */
     private function cancelLongStarved(): void
     {
-        $minutes = (int) config('dispatch.starved_cancel_after_minutes');
+        $minutes = app(PlatformRules::class)->noDriverCancelMinutes();
 
         if ($minutes <= 0) {
             return;

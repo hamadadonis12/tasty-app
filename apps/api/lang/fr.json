@@ -1236,5 +1236,7 @@
   "Choose a period of at most three months, starting before it ends.": "Choisissez une période de trois mois au plus, qui commence avant de finir.",
   "A part must be less than what is left of the order: :left.": "Une partie doit être inférieure à ce qui reste de la commande : :left.",
   "This order has no customer account to give money back to.": "Cette commande n’a pas de compte client à qui rendre l’argent.",
-  "Part of order :reference given back: :note": "Partie de la commande :reference rendue : :note"
+  "Part of order :reference given back: :note": "Partie de la commande :reference rendue : :note",
+  "This customer has no account to write to.": "Ce client n’a pas de compte auquel écrire.",
+  "Change at least one rule.": "Modifiez au moins une règle."
 }

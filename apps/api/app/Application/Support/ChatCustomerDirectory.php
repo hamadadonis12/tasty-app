@@ -52,4 +52,10 @@ interface ChatCustomerDirectory
      * registered for notifications (staging report, S19).
      */
     public function canReceivePush(int $userId): bool;
+
+    /**
+     * The login behind a customer, for support writing first; null when the
+     * customer has no usable account (none, or deleted).
+     */
+    public function loginOf(string $customerPublicId): ?int;
 }

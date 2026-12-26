@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { ActionForm, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
+import { Popover } from "@/components/menus";
 import { PageHeader } from "@/components/page";
 import { Dot } from "@/components/restaurant-head";
 import { initials } from "@/components/ui";
@@ -10,6 +12,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { codeLabel } from "@/lib/labels";
 import { allowed } from "@/lib/menu";
+import { saveRules } from "@/lib/platform-actions";
 import { currentUser } from "@/lib/session";
 import type { AuditEntry } from "@/lib/types";
 
@@ -171,9 +174,15 @@ export default async function PlatformPage() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="m-0 text-base font-extrabold">{t("pb.rules")}</h2>
             {may("admin.feature.manage") && (
-              <Link href="/app-settings" className="text-[13px] font-bold hover:underline">
-                {t("pb.edit")}
-              </Link>
+              <Popover label={t("pb.edit")} width="w-80" buttonClassName="tl-btn-quiet !h-9 !rounded-xl" button={t("pb.edit")}>
+                <ActionForm action={saveRules} submitLabel={t("pb.save")} className="grid gap-3 p-1 text-sm">
+                  {may("admin.finance.manage") && (
+                    <Field label={t("pb.refundLimitFc")} name="refund_fc" defaultValue={String(Math.round(b.rules.refund_approval_minor / 100))} />
+                  )}
+                  <Field label={t("pb.noDriverMinutes")} name="minutes" defaultValue={String(b.rules.no_driver_cancel_minutes)} />
+                  <p className="m-0 text-xs text-ink-muted">{t("pb.rulesEditHelp")}</p>
+                </ActionForm>
+              </Popover>
             )}
           </div>
           <div className="mt-1">
@@ -183,7 +192,12 @@ export default async function PlatformPage() {
             <Rule label={t("pb.topups")} hint={`${t("pb.server")}: ${b.rules.environment}`} value={b.rules.wallet_topups ? t("pb.on") : t("pb.offShort")} />
             <Rule label={t("pb.statementsDay")} hint={t("pb.server")} value={t("pb.everyDay", { day: weekday })} />
           </div>
-          <p className="m-0 mt-3 text-xs text-ink-muted">{t("pb.rulesNote")}</p>
+          <p className="m-0 mt-3 text-xs text-ink-muted">
+            {t("pb.rulesNote2")}{" "}
+            <Link href="/cities" className="font-bold hover:underline">
+              {t("pb.cashPerCity")}
+            </Link>
+          </p>
         </section>
 
         <section className={PANEL}>

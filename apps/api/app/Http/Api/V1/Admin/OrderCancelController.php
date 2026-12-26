@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Orders\OrderStateMachine;
+use App\Application\Settings\PlatformRules;
 use App\Application\Wallet\WalletAdjustments;
 use App\Domain\Accounts\Permission;
 use App\Domain\Orders\CancellationReason;
@@ -123,7 +124,7 @@ final class OrderCancelController extends Controller
     /** The limit above which a paid order's cancel needs someone with the finance permission. */
     public static function limitFor(string $currency): int
     {
-        return (int) (config('support.chat.refund_limit_minor')[$currency] ?? 0);
+        return app(PlatformRules::class)->refundLimit($currency);
     }
 
     private function needsApproval(Order $order, User $user): bool

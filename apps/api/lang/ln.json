@@ -1236,5 +1236,7 @@
     "Choose a period of at most three months, starting before it ends.": "Pona eleko ya sanza misato koleka te, oyo ebandi liboso ya kosila.",
     "A part must be less than what is left of the order: :left.": "Eteni esengeli kozala moke koleka oyo etikali na commande: :left.",
     "This order has no customer account to give money back to.": "Commande oyo ezali na compte ya mosombi te mpo na kozongisa mbongo.",
-    "Part of order :reference given back: :note": "Eteni ya commande :reference ezongisami: :note"
+    "Part of order :reference given back: :note": "Eteni ya commande :reference ezongisami: :note",
+    "This customer has no account to write to.": "Mosombi oyo azali na compte te ya kokomela.",
+    "Change at least one rule.": "Bongola ata mobeko moko."
 }

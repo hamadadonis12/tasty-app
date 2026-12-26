@@ -4033,5 +4033,19 @@
   "int.revoke": "Longola",
   "int.keyRevoked": "Clé etelemisami. Caisse ekoki kosalela yango lisusu te.",
   "int.rotateHelp": "Kobongola epesaka sekele ya sika, emonanaka mbala moko; oyo ya kala etelemaka, pesa ya sika na caisse.",
-  "int.revokeHelp": "Longola mbala moko clé oyo ebungi to eyebani. Restaurant esalaka ya sika na portail na yango."
+  "int.revokeHelp": "Longola mbala moko clé oyo ebungi to eyebani. Restaurant esalaka ya sika na portail na yango.",
+  "cus.chat": "Solola",
+  "cus.chatSend": "Tinda",
+  "cus.chatFirst": "Nsango ya liboso",
+  "cus.chatHelp": "Mosombi azwaka yango na app na notification. Lisolo ekokoba na boîte ya support.",
+  "cus.chatNeeded": "Koma nsango liboso.",
+  "cus.chatSent": "Etindami. Lisolo ezali na boîte ya support.",
+  "pb.save": "Bomba",
+  "pb.refundLimitFc": "Ndelo ya bozongisi, na ba franc",
+  "pb.noDriverMinutes": "Ba minute liboso ya koboya soki motambwisi azali te",
+  "pb.rulesEditHelp": "Esalelamaka mbala moko na ba portail nyonso, mpe ekomamaka na buku ya makambo na motuya ya kala.",
+  "pb.rulesNeeded": "Bongola ata mobeko moko.",
+  "pb.rulesSaved": "Mibeko ebombami.",
+  "pb.rulesNote2": "Kotia mbongo na portefeuille mpe mokolo ya ba relevés etiyamaka na serveur. Ndelo ya mbongo etiyamaka na engumba nyonso:",
+  "pb.cashPerCity": "Ba engumba"
 }

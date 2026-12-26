@@ -4033,5 +4033,19 @@
   "int.revoke": "Révoquer",
   "int.keyRevoked": "Clé arrêtée. La caisse ne peut plus l’utiliser.",
   "int.rotateHelp": "Renouveler donne un nouveau secret, affiché une fois ; l’ancien s’arrête aussitôt, transmettez le nouveau à la caisse.",
-  "int.revokeHelp": "Révoquez tout de suite une clé perdue ou divulguée. Le restaurant en crée une nouvelle dans son portail."
+  "int.revokeHelp": "Révoquez tout de suite une clé perdue ou divulguée. Le restaurant en crée une nouvelle dans son portail.",
+  "cus.chat": "Discuter",
+  "cus.chatSend": "Envoyer",
+  "cus.chatFirst": "Premier message",
+  "cus.chatHelp": "Le client le reçoit dans l’app avec une notification. La discussion continue dans la boîte support.",
+  "cus.chatNeeded": "Écrivez d’abord un message.",
+  "cus.chatSent": "Envoyé. La discussion est dans la boîte support.",
+  "pb.save": "Enregistrer",
+  "pb.refundLimitFc": "Plafond sans validation, en francs",
+  "pb.noDriverMinutes": "Minutes avant annulation sans livreur",
+  "pb.rulesEditHelp": "Appliquées tout de suite partout, et enregistrées dans le journal d’audit avec les anciennes valeurs.",
+  "pb.rulesNeeded": "Modifiez au moins une règle.",
+  "pb.rulesSaved": "Règles enregistrées.",
+  "pb.rulesNote2": "Les recharges et le jour des relevés se règlent sur le serveur. Les plafonds d’espèces se règlent par ville :",
+  "pb.cashPerCity": "Villes"
 }

@@ -1236,5 +1236,7 @@
     "Choose a period of at most three months, starting before it ends.": "Chagua kipindi cha miezi mitatu au chini, kinachoanza kabla ya kuisha.",
     "A part must be less than what is left of the order: :left.": "Sehemu lazima iwe chini ya kilichobaki cha oda: :left.",
     "This order has no customer account to give money back to.": "Oda hii haina akaunti ya mteja ya kurejeshea pesa.",
-    "Part of order :reference given back: :note": "Sehemu ya oda :reference imerejeshwa: :note"
+    "Part of order :reference given back: :note": "Sehemu ya oda :reference imerejeshwa: :note",
+    "This customer has no account to write to.": "Mteja huyu hana akaunti ya kumwandikia.",
+    "Change at least one rule.": "Badilisha angalau sheria moja."
 }

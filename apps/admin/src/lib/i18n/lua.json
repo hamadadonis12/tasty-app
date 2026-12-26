@@ -4033,5 +4033,19 @@
   "int.revoke": "Umbusha",
   "int.keyRevoked": "Clé mimanyika. Caisse kakuena mua kuienzela mudimu kabidi.",
   "int.rotateHelp": "Kushintulula kudi kufila musokoko mupiamupia, udi umueneka musangu umue; wa kale udi wimana diakamue, fila caisse mupiamupia.",
-  "int.revokeHelp": "Umbusha diakamue clé mujimine anyi mumanyike. Restaurant udi wenza mukuabu mu portail wende."
+  "int.revokeHelp": "Umbusha diakamue clé mujimine anyi mumanyike. Restaurant udi wenza mukuabu mu portail wende.",
+  "cus.chat": "Yukila",
+  "cus.chatSend": "Tuma",
+  "cus.chatFirst": "Mukenji wa kumpala",
+  "cus.chatHelp": "Muena kusumba udi umupeta mu app ne notification. Muyuki udi utungunuka mu boîte wa support.",
+  "cus.chatNeeded": "Funda mukenji kumpala.",
+  "cus.chatSent": "Mitume. Muyuki udi mu boîte wa support.",
+  "pb.save": "Lama",
+  "pb.refundLimitFc": "Ndelelu wa dipingaja, mu ba franc",
+  "pb.noDriverMinutes": "Ba minute kumpala kua kulekela padiye kakuena mutambuishi",
+  "pb.rulesEditHelp": "Bidi bienza mudimu diakamue mu ba portail bonso, ne bidi bifundibua mu mukanda wa malu ne bungi bua kale.",
+  "pb.rulesNeeded": "Shintulula nansha mukenji umue.",
+  "pb.rulesSaved": "Mikenji milama.",
+  "pb.rulesNote2": "Kuela makuta mu portefeuille ne dituku dia ba relevés bidi bitekibua pa serveur. Ndelelu ya makuta idi itekibua ku tshimenga tshionso:",
+  "pb.cashPerCity": "Ba tshimenga"
 }

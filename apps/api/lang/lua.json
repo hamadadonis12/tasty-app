@@ -1236,5 +1236,7 @@
     "Choose a period of at most three months, starting before it ends.": "Sungula tshikondo tshia ngondo isatu anyi mishadile, tshidi tshibanga kumpala kua kujika.",
     "A part must be less than what is left of the order: :left.": "Tshitupa tshidi ne bua kuikala tshikese kupita tshidi tshishale tshia commande: :left.",
     "This order has no customer account to give money back to.": "Commande eu kayi ne compte wa muena kusumba bua kupingaja makuta.",
-    "Part of order :reference given back: :note": "Tshitupa tshia commande :reference tshipingajibue: :note"
+    "Part of order :reference given back: :note": "Tshitupa tshia commande :reference tshipingajibue: :note",
+    "This customer has no account to write to.": "Muena kusumba eu kayi ne compte wa kumufundila.",
+    "Change at least one rule.": "Shintulula nansha mukenji umue."
 }

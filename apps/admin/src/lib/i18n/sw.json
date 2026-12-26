@@ -4033,5 +4033,19 @@
   "int.revoke": "Futa",
   "int.keyRevoked": "Ufunguo umesimamishwa. Mashine haiwezi kuutumia tena.",
   "int.rotateHelp": "Kubadilisha kunatoa siri mpya, inayoonyeshwa mara moja; ya zamani inasimama mara moja, ipe mashine mpya.",
-  "int.revokeHelp": "Futa mara moja ufunguo uliopotea au kuvuja. Mkahawa unatengeneza mpya kwenye lango lake."
+  "int.revokeHelp": "Futa mara moja ufunguo uliopotea au kuvuja. Mkahawa unatengeneza mpya kwenye lango lake.",
+  "cus.chat": "Ongea",
+  "cus.chatSend": "Tuma",
+  "cus.chatFirst": "Ujumbe wa kwanza",
+  "cus.chatHelp": "Mteja anaupata kwenye programu pamoja na arifa. Mazungumzo yanaendelea kwenye sanduku la msaada.",
+  "cus.chatNeeded": "Andika ujumbe kwanza.",
+  "cus.chatSent": "Imetumwa. Mazungumzo yako kwenye sanduku la msaada.",
+  "pb.save": "Hifadhi",
+  "pb.refundLimitFc": "Kikomo cha kuidhinisha rejesho, kwa faranga",
+  "pb.noDriverMinutes": "Dakika kabla ya kughairi bila dereva",
+  "pb.rulesEditHelp": "Zinatumika mara moja kwenye malango yote, na kurekodiwa kwenye kumbukumbu pamoja na thamani za zamani.",
+  "pb.rulesNeeded": "Badilisha angalau sheria moja.",
+  "pb.rulesSaved": "Sheria zimehifadhiwa.",
+  "pb.rulesNote2": "Kuongeza pesa kwenye pochi na siku ya taarifa huwekwa kwenye seva. Vikomo vya pesa taslimu huwekwa kwa kila mji:",
+  "pb.cashPerCity": "Miji"
 }
