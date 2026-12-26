@@ -21,7 +21,7 @@ struct OrderLiveActivityWidget: Widget {
         .widgetURL(context.state.link)
     } dynamicIsland: { context in
       let model = Self.model(context.attributes, context.state)
-      return DynamicIsland {
+      let island = DynamicIsland {
         // Expanded: the same card as the lock screen, around the camera.
         // Each region keeps clear of the island's round corners, which used
         // to cut the TastyLife logo and the "Track order" button.
@@ -30,21 +30,21 @@ struct OrderLiveActivityWidget: Widget {
             CardLogo(names: [model.restaurantLogo, model.appLogo], size: 26)
             Text(model.state.restaurant).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundColor(.white)
           }
-          .padding(.leading, 6)
-          .padding(.top, 4)
+          .padding(.leading, 10)
+          .padding(.top, 6)
         }
         DynamicIslandExpandedRegion(.trailing) {
           CardLogo(names: [model.appLogo], size: 26)
-            .padding(.trailing, 6)
-            .padding(.top, 4)
+            .padding(.trailing, 10)
+            .padding(.top, 6)
         }
         DynamicIslandExpandedRegion(.bottom) {
           // The restaurant's logo is already at the top: not again in the
           // bottom row.
           OrderCardView(model: model, style: .island, showsHeader: false, showsRestaurantLogoInRow: false)
             .padding(.top, 6)
-            .padding(.horizontal, 8)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
         }
       } compactLeading: {
         CardLogo(names: [model.restaurantLogo, model.appLogo], size: 22)
@@ -66,6 +66,17 @@ struct OrderLiveActivityWidget: Widget {
       }
       .widgetURL(context.state.link)
       .keylineTint(.tastyOrange)
+      // Wide margins inside the opened island (iOS 17 and later), so its
+      // round corners never cut a logo or the button. iOS 16 keeps the
+      // regions' own padding.
+      if #available(iOSApplicationExtension 17.0, *) {
+        return island
+          .contentMargins(.horizontal, 14, for: .expanded)
+          .contentMargins(.top, 8, for: .expanded)
+          .contentMargins(.bottom, 10, for: .expanded)
+      } else {
+        return island
+      }
     }
   }
 
