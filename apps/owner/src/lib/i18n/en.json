@@ -1463,5 +1463,19 @@
   "staff.can.hours": "Hours, busy and pause",
   "staff.can.growth": "Offers, reviews and listing",
   "staff.can.money": "Payments, reports and staff",
-  "staff.peopleCount": "{count} person|{count} people"
+  "staff.peopleCount": "{count} person|{count} people",
+  "setup.titleShort": "Setup",
+  "setup.introShort": "TastyLife switches you on once every step is done.",
+  "setup.bannerNext": "{count} step left: {step}|{count} steps left: next, {step}",
+  "setup.bannerBody": "Then customers can order from you.",
+  "setup.bannerReady": "Every step is done",
+  "setup.bannerSubmitted": "Waiting for TastyLife to switch you on",
+  "setup.bannerLive": "You're live",
+  "setup.bannerLiveBody": "Customers can order from you.",
+  "setup.doIt": "Do it",
+  "setup.stepShort.profile": "Restaurant profile",
+  "setup.stepShort.branch": "Branch and delivery zone",
+  "setup.stepShort.hours": "Opening hours",
+  "setup.stepShort.menu": "Menu",
+  "setup.stepShort.compliance": "Papers, contract and payout account"
 }

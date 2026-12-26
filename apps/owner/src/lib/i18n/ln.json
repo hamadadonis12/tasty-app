@@ -1463,5 +1463,19 @@
   "staff.can.hours": "Ntango, mosala mingi mpe kotelema",
   "staff.can.growth": "Ba offre, makanisi mpe fiche",
   "staff.can.money": "Mbongo, ba rapport mpe basali",
-  "staff.peopleCount": "moto {count}|bato {count}"
+  "staff.peopleCount": "moto {count}|bato {count}",
+  "setup.titleShort": "Kobongisa",
+  "setup.introShort": "TastyLife akofungola yo soki makambo nyonso esili.",
+  "setup.bannerNext": "Etape {count} etikali: {step}|Ba étape {count} etikali: na sima, {step}",
+  "setup.bannerBody": "Na sima basombi bakoki kosomba epai na yo.",
+  "setup.bannerReady": "Makambo nyonso esili",
+  "setup.bannerSubmitted": "Ezali kozela TastyLife afungola yo",
+  "setup.bannerLive": "Ozali na mosala",
+  "setup.bannerLiveBody": "Basombi bakoki kosomba epai na yo.",
+  "setup.doIt": "Sala yango",
+  "setup.stepShort.profile": "Profil ya restaurant",
+  "setup.stepShort.branch": "Branche mpe zone ya botambwisi",
+  "setup.stepShort.hours": "Ntango ya kofungola",
+  "setup.stepShort.menu": "Menu",
+  "setup.stepShort.compliance": "Mikanda, contrat mpe compte ya kozwa mbongo"
 }

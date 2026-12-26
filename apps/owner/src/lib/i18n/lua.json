@@ -1463,5 +1463,19 @@
   "staff.can.hours": "Mêba, mudimu mukole ne kuimana",
   "staff.can.growth": "Ma offre, mmanyi ne fiche",
   "staff.can.money": "Makuta, ma rapport ne bena mudimu",
-  "staff.peopleCount": "muntu {count}|bantu {count}"
+  "staff.peopleCount": "muntu {count}|bantu {count}",
+  "setup.titleShort": "Kulongolola",
+  "setup.introShort": "TastyLife neakubuluile padi malu onso mamane.",
+  "setup.bannerNext": "Tshibidilu {count} tshishala: {step}|Bibidilu {count} bishala: tshilonda, {step}",
+  "setup.bannerBody": "Pashishe bantu nebakumbe kuebe.",
+  "setup.bannerReady": "Malu onso mamane",
+  "setup.bannerSubmitted": "Kukindila TastyLife akubulule",
+  "setup.bannerLive": "Udi mu mudimu",
+  "setup.bannerLiveBody": "Bantu badi mua kukumba kuebe.",
+  "setup.doIt": "Enza",
+  "setup.stepShort.profile": "Profil wa restaurant",
+  "setup.stepShort.branch": "Tshitupa ne zone wa dituma",
+  "setup.stepShort.hours": "Mêba a kubulula",
+  "setup.stepShort.menu": "Menu",
+  "setup.stepShort.compliance": "Mikanda, contrat ne compte wa makuta"
 }

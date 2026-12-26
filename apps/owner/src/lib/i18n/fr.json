@@ -1463,5 +1463,19 @@
   "staff.can.hours": "Horaires, affluence et pause",
   "staff.can.growth": "Offres, avis et fiche",
   "staff.can.money": "Paiements, rapports et équipe",
-  "staff.peopleCount": "{count} personne|{count} personnes"
+  "staff.peopleCount": "{count} personne|{count} personnes",
+  "setup.titleShort": "Configuration",
+  "setup.introShort": "TastyLife vous active dès que toutes les étapes sont faites.",
+  "setup.bannerNext": "Encore {count} étape : {step}|Encore {count} étapes : ensuite, {step}",
+  "setup.bannerBody": "Ensuite les clients peuvent commander chez vous.",
+  "setup.bannerReady": "Toutes les étapes sont faites",
+  "setup.bannerSubmitted": "En attente de l'activation par TastyLife",
+  "setup.bannerLive": "Vous êtes en ligne",
+  "setup.bannerLiveBody": "Les clients peuvent commander chez vous.",
+  "setup.doIt": "Le faire",
+  "setup.stepShort.profile": "Profil du restaurant",
+  "setup.stepShort.branch": "Point de vente et zone de livraison",
+  "setup.stepShort.hours": "Horaires d'ouverture",
+  "setup.stepShort.menu": "Menu",
+  "setup.stepShort.compliance": "Documents, contrat et compte de paiement"
 }

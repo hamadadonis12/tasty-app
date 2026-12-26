@@ -1463,5 +1463,19 @@
   "staff.can.hours": "Saa, shughuli nyingi na kusimama",
   "staff.can.growth": "Ofa, maoni na tangazo",
   "staff.can.money": "Malipo, ripoti na wafanyakazi",
-  "staff.peopleCount": "mtu {count}|watu {count}"
+  "staff.peopleCount": "mtu {count}|watu {count}",
+  "setup.titleShort": "Mpangilio",
+  "setup.introShort": "TastyLife itakuwasha mara hatua zote zikikamilika.",
+  "setup.bannerNext": "Hatua {count} imebaki: {step}|Hatua {count} zimebaki: inayofuata, {step}",
+  "setup.bannerBody": "Kisha wateja wanaweza kuagiza kwako.",
+  "setup.bannerReady": "Hatua zote zimekamilika",
+  "setup.bannerSubmitted": "Inasubiri TastyLife ikuwashe",
+  "setup.bannerLive": "Uko hewani",
+  "setup.bannerLiveBody": "Wateja wanaweza kuagiza kwako.",
+  "setup.doIt": "Fanya",
+  "setup.stepShort.profile": "Wasifu wa mgahawa",
+  "setup.stepShort.branch": "Tawi na eneo la usafirishaji",
+  "setup.stepShort.hours": "Saa za kufungua",
+  "setup.stepShort.menu": "Menyu",
+  "setup.stepShort.compliance": "Nyaraka, mkataba na akaunti ya malipo"
 }
