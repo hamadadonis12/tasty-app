@@ -108,3 +108,4 @@ deploy/ansible/inventory.yml
 
 # Next.js writes this on every dev run and build.
 next-env.d.ts
+dump.rdb
