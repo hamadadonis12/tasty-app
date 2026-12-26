@@ -30,18 +30,28 @@ final class FleetAccountController extends Controller
         $city = $fleet?->city;
 
         return ApiResponse::data([
-            'user' => ['name' => $request->user()?->name, 'email' => $request->user()?->email],
+            'user' => [
+                'name' => $request->user()?->name,
+                'email' => $request->user()?->email,
+                'two_factor' => $request->user()?->getAttribute('two_factor_confirmed_at') !== null,
+            ],
             'role' => $member->role,
             'fleet' => [
                 'id' => $fleet?->public_id,
                 'name' => $fleet?->name,
                 'require_shift' => (bool) $fleet?->require_shift,
                 'drivers' => $fleet?->drivers()->count() ?? 0,
+                'contact_name' => $fleet?->getAttribute('contact_name'),
+                'contact_phone' => $fleet?->getAttribute('contact_phone'),
+                'contact_email' => $fleet?->getAttribute('contact_email'),
+                'since' => $fleet?->created_at?->toIso8601String(),
             ],
             'city' => [
                 'name' => $city?->name,
                 'timezone' => $city?->getAttribute('timezone'),
                 'currency' => $city?->getAttribute('currency'),
+                // TastyLife's operations line for the city: "TastyLife contact".
+                'support_phone' => $city?->getAttribute('support_phone'),
             ],
         ]);
     }
@@ -61,7 +71,7 @@ final class FleetAccountController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190'],
-            'role' => ['required', Rule::in([FleetMember::OWNER, FleetMember::DISPATCHER])],
+            'role' => ['required', Rule::in(FleetMember::ROLES)],
         ]);
 
         /** @var FleetMember $me */
@@ -69,6 +79,18 @@ final class FleetAccountController extends Controller
         $result = $this->fleets->addMember($me->fleet, $validated['name'], $validated['email'], $validated['role'], $request->user());
 
         return ApiResponse::data($this->member($result['member']->load('user')) + ['invitation_sent' => $result['invitation_sent']], status: 201);
+    }
+
+    /** The owner changes what someone of the company may see and do. One owner always stays. */
+    public function changeRole(Request $request, int $member): JsonResponse
+    {
+        $validated = $request->validate(['role' => ['required', Rule::in(FleetMember::ROLES)]]);
+        $model = FleetMember::query()->where('fleet_partner_id', (int) $request->attributes->get('fleet_id'))->whereKey($member)
+            ->with('user:id,name,email,last_login_at')->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $this->fleets->changeRole($model, $validated['role'], $request->user());
+
+        return ApiResponse::data($this->member($model->refresh()->load('user:id,name,email,last_login_at')));
     }
 
     public function removeMember(Request $request, int $member): JsonResponse

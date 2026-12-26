@@ -23,8 +23,28 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
-    Route::prefix('fleet')->name('fleet.')->middleware('fleet')->group(function (): void {
+    // Everyone of the company: who am I, the side bar, Message TastyLife.
+    Route::prefix('fleet')->name('fleet.')->middleware('fleet:any')->group(function (): void {
         Route::get('me', [FleetAccountController::class, 'me'])->name('me');
+        Route::get('sidebar', [FleetPortalController::class, 'sidebar'])->name('sidebar');
+        Route::get('support', [FleetPortalController::class, 'support'])->name('support.show');
+        Route::post('support/messages', [FleetPortalController::class, 'writeSupport'])->middleware('throttle:account-actions')->name('support.write');
+
+        // Cash a driver gave the company: anyone of the company may record it.
+        Route::post('drivers/{driver}/cash-hand-ins', [FleetCashController::class, 'store'])
+            ->whereUuid('driver')->middleware('idempotency:required')->name('drivers.cash');
+
+        // Payouts, statements and cash: owners and accountants.
+        Route::middleware('fleet:money')->group(function (): void {
+            Route::get('money', FleetMoneyController::class)->name('money');
+            Route::get('statements', [FleetPortalController::class, 'statements'])->name('statements.index');
+            Route::get('statements/{week}', [FleetPortalController::class, 'statement'])->where('week', '\d{4}-\d{2}-\d{2}')->name('statements.show');
+            Route::get('statements/{week}/download', [FleetPortalController::class, 'download'])->name('statements.download');
+            Route::post('statements/{week}/disagree', [FleetPortalController::class, 'disagree'])->middleware('throttle:account-actions')->name('statements.disagree');
+        });
+    });
+
+    Route::prefix('fleet')->name('fleet.')->middleware('fleet:ops')->group(function (): void {
         Route::get('live', [FleetLiveController::class, 'live'])->name('live');
         Route::get('deliveries/{delivery}', [FleetLiveController::class, 'delivery'])->whereUuid('delivery')->name('deliveries.show');
         Route::post('deliveries/{delivery}/release', [FleetDeliveryController::class, 'release'])
@@ -42,8 +62,6 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('drivers/{driver}/pause', [FleetDriverActionController::class, 'pause'])->whereUuid('driver')->name('drivers.pause');
         Route::post('drivers/{driver}/resume', [FleetDriverActionController::class, 'resume'])->whereUuid('driver')->name('drivers.resume');
         Route::post('drivers/{driver}/release', [FleetDriverActionController::class, 'release'])->whereUuid('driver')->name('drivers.release');
-        Route::post('drivers/{driver}/cash-hand-ins', [FleetCashController::class, 'store'])
-            ->whereUuid('driver')->middleware('idempotency:required')->name('drivers.cash');
         Route::post('messages', [FleetDriverActionController::class, 'message'])->middleware(['idempotency', 'throttle:account-actions'])->name('messages.store');
 
         Route::get('shifts', [FleetShiftController::class, 'index'])->name('shifts.index');
@@ -52,24 +70,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::put('shift-targets', [FleetShiftController::class, 'targets'])->name('shifts.targets');
 
         // The portal redesign (Dec 2026): side bar, search, week of shifts, requests, notes, support.
-        Route::get('sidebar', [FleetPortalController::class, 'sidebar'])->name('sidebar');
         Route::get('search', [FleetPortalController::class, 'search'])->middleware('throttle:60,1')->name('search');
         Route::get('shifts/week', [FleetPortalController::class, 'week'])->name('shifts.week');
         Route::post('shifts/copy-week', [FleetPortalController::class, 'copyWeek'])->middleware(['idempotency', 'throttle:account-actions'])->name('shifts.copy-week');
         Route::post('shift-requests/{shiftRequest}/decide', [FleetPortalController::class, 'decide'])->whereUuid('shiftRequest')->name('shift-requests.decide');
         Route::get('drivers/{driver}/detail', [FleetPortalController::class, 'driver'])->whereUuid('driver')->name('drivers.detail');
         Route::post('drivers/{driver}/notes', [FleetPortalController::class, 'addNote'])->whereUuid('driver')->middleware('throttle:account-actions')->name('drivers.notes.store');
-        Route::get('support', [FleetPortalController::class, 'support'])->name('support.show');
-        Route::post('support/messages', [FleetPortalController::class, 'writeSupport'])->middleware('throttle:account-actions')->name('support.write');
 
         Route::middleware('fleet:owner')->group(function (): void {
-            Route::get('money', FleetMoneyController::class)->name('money');
-            Route::get('statements', [FleetPortalController::class, 'statements'])->name('statements.index');
-            Route::get('statements/{week}/download', [FleetPortalController::class, 'download'])->name('statements.download');
-            Route::post('statements/{week}/disagree', [FleetPortalController::class, 'disagree'])->middleware('throttle:account-actions')->name('statements.disagree');
             Route::get('members', [FleetAccountController::class, 'members'])->name('members.index');
             Route::post('members', [FleetAccountController::class, 'addMember'])->middleware('throttle:account-actions')->name('members.store');
             Route::delete('members/{member}', [FleetAccountController::class, 'removeMember'])->whereNumber('member')->name('members.destroy');
+            Route::patch('members/{member}', [FleetAccountController::class, 'changeRole'])->whereNumber('member')->name('members.update');
         });
     });
 

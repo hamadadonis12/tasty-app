@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
@@ -17,7 +18,9 @@ use Illuminate\Support\Facades\Schema;
  * - fleet_driver_invites.language / sms_sent_at: the language of the app
  *   link texted to a driver the company added, and when it was sent.
  *
- * New tables and one nullable column: safe on a live database.
+ * - fleet_members.role may also be "accountant": money and statements only.
+ *
+ * New tables, nullable columns and a wider check: safe on a live database.
  */
 return new class extends Migration
 {
@@ -53,6 +56,9 @@ return new class extends Migration
             $table->timestampTz('sms_sent_at')->nullable();
         });
 
+        DB::statement('alter table fleet_members drop constraint if exists fleet_members_role_known');
+        DB::statement("alter table fleet_members add constraint fleet_members_role_known check (role in ('owner', 'dispatcher', 'accountant'))");
+
         Schema::create('fleet_driver_notes', function (Blueprint $table): void {
             $table->id();
             $table->uuid('public_id')->unique();
@@ -69,6 +75,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('fleet_driver_notes');
+        DB::statement("delete from fleet_members where role = 'accountant'");
+        DB::statement('alter table fleet_members drop constraint if exists fleet_members_role_known');
+        DB::statement("alter table fleet_members add constraint fleet_members_role_known check (role in ('owner', 'dispatcher'))");
         Schema::table('fleet_driver_invites', function (Blueprint $table): void {
             $table->dropColumn(['language', 'sms_sent_at']);
         });

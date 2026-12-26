@@ -286,6 +286,10 @@ final class FleetPortalRedesignTest extends TestCase
             ->assertJsonPath('data.0.refunds_minor', -86_500_00)
             ->assertJsonPath('data.0.status', 'paid');
 
+        $this->actingAs($owner)->getJson('/api/v1/fleet/statements/2026-12-07')->assertOk()
+            ->assertJsonPath('data.net_minor', 1_355_500_00)
+            ->assertJsonPath('data.by_driver.0.driver_id', $driver->public_id);
+        $this->actingAs($owner)->getJson('/api/v1/fleet/statements/2026-11-30')->assertNotFound();
         $this->actingAs($owner)->get('/api/v1/fleet/statements/2026-12-07/download?format=pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $csv = (string) $this->actingAs($owner)->get('/api/v1/fleet/statements/2026-12-07/download?format=csv')->assertOk()->getContent();
         $this->assertStringContainsString((string) $statement->getAttribute('number'), $csv);
@@ -396,5 +400,27 @@ final class FleetPortalRedesignTest extends TestCase
             'name' => 'Gloire Mbala', 'phone' => '+243815540194', 'vehicle_type' => 'car', 'send_sms' => true,
         ])->assertCreated()->assertJsonPath('data.sms', 'sent');
         $this->assertCount(2, $sent);
+    }
+
+    #[Test]
+    public function an_accountant_sees_the_money_but_not_the_drivers_and_one_owner_always_stays(): void
+    {
+        [$fleet, $owner] = $this->fleet();
+        $this->actingAs($owner)->postJson('/api/v1/fleet/members', ['name' => 'Junior L.', 'email' => 'junior@kinexpress.test', 'role' => 'accountant'])->assertCreated();
+        $accountant = User::query()->where('email', 'junior@kinexpress.test')->firstOrFail();
+
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/me')->assertOk()->assertJsonPath('data.role', 'accountant');
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/money')->assertOk();
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/statements')->assertOk();
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/drivers')->assertForbidden();
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/live')->assertForbidden();
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/members')->assertForbidden();
+
+        $ownerMember = FleetMember::query()->where('user_id', $owner->id)->firstOrFail();
+        $this->actingAs($owner)->patchJson("/api/v1/fleet/members/{$ownerMember->id}", ['role' => 'dispatcher'])->assertStatus(422);
+        $member = FleetMember::query()->where('user_id', $accountant->id)->firstOrFail();
+        $this->actingAs($owner)->patchJson("/api/v1/fleet/members/{$member->id}", ['role' => 'dispatcher'])->assertOk()->assertJsonPath('data.role', 'dispatcher');
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/drivers')->assertOk();
+        $this->actingAs($accountant)->getJson('/api/v1/fleet/money')->assertForbidden();
     }
 }

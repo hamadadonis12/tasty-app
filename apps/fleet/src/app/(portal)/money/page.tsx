@@ -1,169 +1,160 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { HandInButton } from "@/components/driver-actions";
+import { Avatar, Kpi, PageHead, Pill } from "@/components/kit";
 import { api } from "@/lib/api";
-import { money, shortDate } from "@/lib/format";
+import { money, shortDate, weekRange } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
-import type { MessageKey } from "@/lib/i18n/messages";
 import { currentFleet } from "@/lib/session";
-import type { Money } from "@/lib/types";
+import type { Money, StatementWeek } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Cash and payouts" };
+export const metadata: Metadata = { title: "Money and cash" };
 
-const STATUS_BADGE = { paid: "badge-mint", issued: "badge-amber", part_paid: "badge-amber" } as const;
-
-/** The fleet's payouts and the cash it and its drivers hold (owners only). */
-export default async function MoneyPage() {
+/** Money and cash of the approved design (owners only): what TastyLife pays each week, refunds charged, and cash still with drivers. */
+export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const me = await currentFleet();
-  if (me.role !== "owner") redirect("/");
+  if (me.role === "dispatcher") redirect("/");
+  const { period } = await searchParams;
+  const four = period === "4w";
 
   const t = await getT();
   const locale = await getLocale();
   const tz = me.city.timezone ?? "Africa/Kinshasa";
-  const data = await api<Money>("/fleet/money");
+  const [data, weeks] = await Promise.all([api<Money>("/fleet/money"), api<StatementWeek[]>("/fleet/statements").catch(() => [] as StatementWeek[])]);
   const main = data.next_payout.find((p) => p.currency === data.currency) ?? data.next_payout[0];
-  const others = data.next_payout.filter((p) => p !== main && (p.estimate_minor !== 0 || p.cash_held_minor !== 0));
+  const currency = main?.currency ?? data.currency;
+  const recent = weeks.filter((w) => w.currency === currency).slice(0, 4);
+  const cashTotal = data.cash_by_driver.filter((c) => c.currency === currency).reduce((sum, c) => sum + c.held_minor, 0);
+  const over = data.cash_by_driver.filter((c) => c.level === "over").length;
   const limit = data.cash_by_driver.find((c) => c.limit_minor !== null)?.limit_minor ?? null;
-  const most = Math.max(1, ...data.cash_by_driver.map((c) => c.held_minor));
+  const statusTone = { paid: "green", issued: "amber", part_paid: "amber" } as const;
+
+  const fees = four ? recent.reduce((s, w) => s + w.fees_minor, 0) : (main?.deliveries_minor ?? 0) + (main?.tips_minor ?? 0);
+  const refunds = four ? recent.reduce((s, w) => s + w.refunds_minor, 0) : 0;
+  const paid = four ? recent.reduce((s, w) => s + w.net_minor, 0) : (main?.estimate_minor ?? 0);
+  const series = [...recent].reverse().map((w) => w.net_minor);
 
   return (
-    <div className="page flex flex-col gap-6">
-      <h1 className="display m-0 text-[30px] text-strong">{t("money.title")}</h1>
+    <main className="main">
+      <PageHead title={t("money.title")} intro={t("money.intro")}>
+        <nav className="seg" aria-label={t("money.period")}>
+          <Link href="/money" aria-current={!four ? "page" : undefined}>
+            {t("shifts.thisWeek")}
+          </Link>
+          <Link href="/money?period=4w" aria-current={four ? "page" : undefined}>
+            {t("money.last4")}
+          </Link>
+        </nav>
+        <a className="btn-ink" href="/statements/all/download?format=csv">
+          {t("money.downloadAll")}
+        </a>
+      </PageHead>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <section className="card flex flex-col gap-5 p-6" aria-labelledby="next-title">
-          <div>
-            <h2 id="next-title" className="m-0 text-[13px] font-medium text-ink-2">
-              {t("money.next")}
-            </h2>
-            {main && (
-              <div className="display num mt-1 text-[44px] leading-none" style={{ color: main.estimate_minor < 0 ? "var(--tomato)" : "var(--saffron)" }}>
-                {money(main.estimate_minor, main.currency)}
-              </div>
-            )}
-            <p className="mt-2 mb-0 text-[13px] text-ink-3">{t("money.estimate", { date: shortDate(data.next_statement_at, locale, tz) })}</p>
-            {main && main.estimate_minor < 0 && <p className="notice notice-error mt-3 mb-0">{t("money.owes")}</p>}
-          </div>
-          {main && (
-            <dl className="num m-0 flex flex-col gap-2.5 border-t border-line pt-4 text-[14px]">
-              <Line label={t("money.deliveries")} value={money(main.deliveries_minor, main.currency)} />
-              <Line label={t("money.tips")} value={money(main.tips_minor, main.currency)} />
-              <Line label={t("money.cashHeld")} value={`−${money(main.cash_held_minor, main.currency)}`} muted />
-            </dl>
-          )}
-          {others.map((p) => (
-            <p key={p.currency} className="num m-0 text-[13px] text-ink-2">
-              {p.currency}: {money(p.estimate_minor, p.currency)}
-            </p>
-          ))}
+      <div className="kpis">
+        <Kpi
+          dark
+          label={four ? t("money.paidLast4") : t("money.paidNext", { date: shortDate(data.next_statement_at, locale, tz) })}
+          value={money(paid, currency)}
+          note={four ? t("money.weeksCount", { count: recent.length }) : t("money.soFar")}
+          trend={paid >= 0 ? "up" : "down"}
+          series={four ? series : undefined}
+        />
+        <Kpi label={t("money.deliveryFees")} value={money(fees, currency)} note={four ? t("money.deliveriesCount", { count: recent.reduce((s, w) => s + w.deliveries, 0) }) : t("money.sinceLastStatement")} trend="up" />
+        <Kpi label={t("money.refundsCharged")} value={money(Math.abs(refunds), currency)} note={four ? null : t("money.refundsOnStatement")} trend={refunds < 0 ? "down" : null} />
+        <Kpi label={t("live.cashWithDrivers")} value={money(cashTotal, currency)} note={over > 0 ? t("live.overLimit", { count: over }) : t("live.driversHolding", { count: data.cash_by_driver.length })} trend={over > 0 ? "down" : null} />
+      </div>
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <section className="panel overflow-x-auto">
+          <h2 className="panel-title px-4 pt-4 pb-1">{t("money.statements")}</h2>
+          <table className="tbl min-w-[640px]">
+            <thead>
+              <tr>
+                <th scope="col">{t("money.week")}</th>
+                <th scope="col">{t("money.deliveries")}</th>
+                <th scope="col">{t("money.feesEarned")}</th>
+                <th scope="col">{t("money.refunds")}</th>
+                <th scope="col">{t("money.youGet")}</th>
+                <th scope="col">{t("money.status")}</th>
+                <th scope="col">
+                  <span className="sr-only">PDF</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="num">
+              {weeks.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-[var(--kit-muted)]">
+                    {t("money.noStatements")}
+                  </td>
+                </tr>
+              )}
+              {weeks.map((w) => (
+                <tr key={`${w.week}-${w.currency}`}>
+                  <td>
+                    <Link href={`/money/${w.week}`} className="strong no-underline hover:underline">
+                      {weekRange(w.period_start, w.period_end, locale, tz)}
+                    </Link>
+                  </td>
+                  <td>{w.deliveries}</td>
+                  <td>{money(w.fees_minor, w.currency)}</td>
+                  <td className={w.refunds_minor < 0 ? "text-[var(--pill-red)]" : ""}>{money(w.refunds_minor, w.currency)}</td>
+                  <td className="strong">{money(w.net_minor, w.currency)}</td>
+                  <td>
+                    <Pill tone={statusTone[w.status]}>{w.status === "paid" && w.paid_at ? t("money.paidOn", { date: shortDate(w.paid_at, locale, tz) }) : t(`money.status.${w.status}`)}</Pill>
+                  </td>
+                  <td>
+                    <a className="btn-quiet" href={`/statements/${w.week}/download?format=pdf`}>
+                      PDF
+                    </a>
+                  </td>
+                </tr>
+              ))}
+              {main && (
+                <tr>
+                  <td className="strong">{t("money.thisWeekSoFar")}</td>
+                  <td>–</td>
+                  <td>{money(main.deliveries_minor + main.tips_minor, main.currency)}</td>
+                  <td>–</td>
+                  <td className="strong">{money(main.estimate_minor, main.currency)}</td>
+                  <td>
+                    <Pill tone="amber">{t("money.paysOn", { date: shortDate(data.next_statement_at, locale, tz) })}</Pill>
+                  </td>
+                  <td />
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <p className="m-0 px-4 py-3 text-[12px] text-[var(--kit-muted)]">{t("money.refundNote")}</p>
         </section>
 
-        <section className="card flex flex-col gap-4 p-6" aria-labelledby="fleet-cash-title">
-          <h2 id="fleet-cash-title" className="m-0 text-[13px] font-medium text-ink-2">
-            {t("money.fleetCash")}
-          </h2>
-          <div className="display num text-[32px] text-strong">
-            {data.fleet_holds.length === 0 ? money(0, data.currency) : data.fleet_holds.map((h) => money(h.held_minor, h.currency)).join(" · ")}
+        <section className="panel panel-pad">
+          <div className="mb-1 flex items-center gap-2">
+            <h2 className="panel-title flex-1">{t("money.cashToHandIn")}</h2>
+            {cashTotal > 0 && <Pill tone="amber">{money(cashTotal, currency)}</Pill>}
           </div>
-          <p className="m-0 text-[13px] text-ink-3">{t("money.fleetCashNote")}</p>
-          {data.fleet_cash_recent.length > 0 && (
-            <ul className="num m-0 flex list-none flex-col gap-2 border-t border-line p-0 pt-3 text-[13px]">
-              {data.fleet_cash_recent.slice(0, 6).map((e, i) => (
-                <li key={i} className="flex justify-between gap-3">
-                  <span className="text-ink-2">
-                    {shortDate(e.occurred_at, locale, tz)} · {e.kind === "received" ? t("money.received", { name: e.by ?? "" }) : t("money.handedIn")}
-                  </span>
-                  <span style={{ color: e.amount_minor < 0 ? "var(--mint)" : "var(--strong)" }}>{money(e.amount_minor, e.currency)}</span>
-                </li>
-              ))}
-            </ul>
+          {data.cash_by_driver.length === 0 && <p className="m-0 py-2 text-[13px] text-[var(--kit-muted)]">{t("money.noCash")}</p>}
+          {data.cash_by_driver.map((c) => (
+            <div key={c.driver_id} className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2.5 first:border-t-0">
+              <Avatar name={c.name} size={30} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-bold text-[var(--strong)]">{c.name}</span>
+                <span className="block text-[12px] text-[var(--kit-muted)]">{c.level === "over" ? t("money.overLimit") : c.level === "warning" ? t("money.nearLimit") : t("money.holding")}</span>
+              </span>
+              <span className="num text-[13px] font-extrabold text-[var(--strong)]">{money(c.held_minor, c.currency)}</span>
+              <HandInButton driverId={c.driver_id} name={c.name ?? ""} held={[{ currency: c.currency, held_minor: c.held_minor }]} compact />
+            </div>
+          ))}
+          <p className="m-0 mt-3 text-[12px] text-[var(--kit-muted)]">{limit === null ? t("money.noLimitNote") : t("money.limitNote", { limit: money(limit, currency) })}</p>
+          {data.fleet_holds.some((h) => h.held_minor > 0) && (
+            <div className="mt-3 rounded-[12px] bg-[var(--kit-seg)] px-3 py-2.5 text-[12px]">
+              {t("money.companyHolds", { amount: data.fleet_holds.map((h) => money(h.held_minor, h.currency)).join(" · ") })}
+            </div>
           )}
         </section>
       </div>
-
-      <section className="card p-6" aria-labelledby="drivers-cash-title">
-        <div className="mb-4 flex flex-wrap items-baseline gap-3">
-          <h2 id="drivers-cash-title" className="display m-0 text-[17px] text-strong">
-            {t("money.driversCash")}
-          </h2>
-          {limit !== null && <span className="num text-[13px] text-ink-3">{t("money.limitNote", { amount: money(limit, data.currency) })}</span>}
-        </div>
-        {data.cash_by_driver.length === 0 ? (
-          <p className="m-0 text-[13px] text-ink-3">{t("money.noDriverCash")}</p>
-        ) : (
-          <ul className="m-0 grid list-none gap-x-8 gap-y-3 p-0 md:grid-cols-2">
-            {data.cash_by_driver.map((c) => {
-              // Against the city's limit when there is one, else against the most anyone holds.
-              const pct = Math.min(100, Math.round((c.held_minor * 100) / (c.limit_minor ?? most)));
-              const colour = c.level === "over" ? "var(--tomato)" : c.level === "warning" ? "var(--amber)" : c.limit_minor === null ? "var(--ink-3)" : "var(--mint)";
-              return (
-                <li key={c.driver_id} className="flex flex-col gap-1.5">
-                  <div className="num flex justify-between text-[13px]">
-                    <span className="font-medium">{c.name}</span>
-                    <span style={{ color: c.level === "over" ? "var(--tomato)" : undefined }}>{money(c.held_minor, c.currency)}</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-track">
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: colour }} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section className="card overflow-hidden" aria-labelledby="statements-title">
-        <h2 id="statements-title" className="display m-0 px-6 pt-6 pb-3 text-[17px] text-strong">
-          {t("money.statements")}
-        </h2>
-        {data.statements.length === 0 ? (
-          <p className="m-0 px-6 pb-6 text-[13px] text-ink-3">{t("money.noStatements")}</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table" style={{ minWidth: 640 }}>
-              <thead>
-                <tr>
-                  <th scope="col">{t("money.colWeek")}</th>
-                  <th scope="col" className="text-right">
-                    {t("money.colDrivers")}
-                  </th>
-                  <th scope="col" className="text-right">
-                    {t("money.colEarned")}
-                  </th>
-                  <th scope="col" className="text-right">
-                    {t("money.colNet")}
-                  </th>
-                  <th scope="col">{t("money.colStatus")}</th>
-                </tr>
-              </thead>
-              <tbody className="num">
-                {data.statements.map((s) => (
-                  <tr key={`${s.period_start}-${s.currency}`}>
-                    <td>
-                      {shortDate(s.period_start, locale, tz)} – {shortDate(s.period_end, locale, tz)}
-                    </td>
-                    <td className="text-right">{s.drivers}</td>
-                    <td className="text-right">{money(s.gross_minor, s.currency)}</td>
-                    <td className="text-right font-semibold text-strong">{money(s.net_minor, s.currency)}</td>
-                    <td>
-                      <span className={`badge ${STATUS_BADGE[s.status]}`}>{t(`money.status.${s.status}` as MessageKey)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Line({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
-  return (
-    <div className="flex justify-between">
-      <dt className="text-ink-2">{label}</dt>
-      <dd className={`m-0 ${muted ? "text-ink-2" : "font-semibold text-strong"}`}>{value}</dd>
-    </div>
+    </main>
   );
 }

@@ -116,6 +116,15 @@ final class FleetPortalController extends Controller
         return ApiResponse::data($this->figures->statements($this->fleet($request)));
     }
 
+    public function statement(Request $request, string $week): JsonResponse
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $week) !== 1) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+
+        return ApiResponse::data($this->figures->week($this->fleet($request), $week) ?? throw DomainException::of(ErrorCode::NotFound));
+    }
+
     public function download(Request $request, string $week, FleetStatementDocuments $documents): Response
     {
         $validated = $request->validate(['format' => ['required', Rule::in(['pdf', 'csv'])]]);

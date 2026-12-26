@@ -18,6 +18,7 @@ use App\Models\FleetCashEntry;
 use App\Models\FleetDriverNote;
 use App\Models\FleetPartner;
 use App\Models\FleetShiftTarget;
+use App\Models\Order;
 use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
 use App\Models\User;
@@ -33,8 +34,6 @@ use Illuminate\Support\Collection;
  */
 final class FleetPortalFigures
 {
-    private const ON_THE_ROAD = ['assigned', 'toRestaurant', 'atRestaurant', 'pickedUp', 'toCustomer', 'arrived', 'handover'];
-
     public function __construct(
         private readonly DriverCash $cash,
         private readonly CashLimits $limits,
@@ -70,20 +69,14 @@ final class FleetPortalFigures
             }
         }
 
-        $alerts = 0;
+        // The live board's "Needs you", counted the same way.
+        $alerts = count(app(FleetBoard::class)->snapshot((int) $fleet->id, $tz)['alerts']);
         $cashToHandIn = 0;
         foreach ($drivers as $driver) {
-            $held = $this->cash->heldBy((int) $driver->id);
-            if ($held !== []) {
+            if ($this->cash->heldBy((int) $driver->id) !== []) {
                 $cashToHandIn++;
-                if ($this->limits->assess((int) $driver->getAttribute('city_id'), $held)['level'] === CashLimits::OVER) {
-                    $alerts++;
-                }
             }
         }
-        // Deliveries on the road past the time the customer was shown.
-        $alerts += $ids === [] ? 0 : Delivery::query()->whereIn('driver_id', $ids)
-            ->whereIn('stage', self::ON_THE_ROAD)->whereNotNull('dropoff_eta_at')->where('dropoff_eta_at', '<', now())->count();
 
         $attention = 0;
         foreach (app(FleetDriverReport::class)->list((int) $fleet->id)['drivers'] as $row) {
@@ -94,6 +87,7 @@ final class FleetPortalFigures
 
         return [
             'badges' => [
+                'live' => $alerts,
                 'drivers' => $attention,
                 'money' => $cashToHandIn,
                 'shifts' => DriverShiftRequest::query()->where('fleet_partner_id', $fleet->id)->where('status', DriverShiftRequest::PENDING)->count(),
@@ -292,6 +286,72 @@ final class FleetPortalFigures
                     'paid_at' => $paid->count() === $group->count() ? $paid->max('paid_at')?->toIso8601String() : null,
                 ];
             })->sortByDesc('week')->values()->all();
+    }
+
+    /**
+     * One week's statement for the company's own page: the totals, the lines
+     * day by day (delivery fees per day, each refund or bonus on its own),
+     * and the drivers with what each brought in.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function week(FleetPartner $fleet, string $week): ?array
+    {
+        $statements = collect($this->weekStatements($fleet, $week));
+        if ($statements->isEmpty()) {
+            return null;
+        }
+        $tz = $this->timezone($fleet);
+        /** @var SettlementStatement $first */
+        $first = $statements->first();
+        $lines = SettlementLine::query()->whereIn('settlement_statement_id', $statements->pluck('id')->all())
+            ->whereIn('kind', ['delivery', 'adjustment'])->orderBy('occurred_at')->get();
+        $orders = Order::query()->whereIn('id', $lines->pluck('order_id')->filter()->unique()->all())->pluck('reference', 'id');
+
+        $days = $lines->where('kind', 'delivery')
+            ->groupBy(fn (SettlementLine $l): string => CarbonImmutable::instance($l->getAttribute('occurred_at'))->setTimezone($tz)->toDateString())
+            ->map(fn (Collection $group, string $day): array => [
+                'kind' => 'fees',
+                'day' => $day,
+                'count' => $group->count(),
+                'amount_minor' => (int) $group->sum('net_minor'),
+                'reason' => null,
+                'order_reference' => null,
+            ])->values();
+        $adjustments = $lines->where('kind', 'adjustment')->map(fn (SettlementLine $l): array => [
+            'kind' => (int) $l->getAttribute('adjustment_minor') < 0 ? 'refund' : 'bonus',
+            'day' => CarbonImmutable::instance($l->getAttribute('occurred_at'))->setTimezone($tz)->toDateString(),
+            'count' => 1,
+            'amount_minor' => (int) $l->getAttribute('adjustment_minor'),
+            'reason' => (string) $l->getAttribute('reference'),
+            'order_reference' => $orders->get($l->getAttribute('order_id')),
+        ])->values();
+
+        $byDriver = $statements->map(fn (SettlementStatement $s): array => [
+            'driver_id' => $s->driver?->public_id,
+            'name' => $s->driver?->user?->name,
+            'deliveries' => $lines->where('settlement_statement_id', $s->id)->where('kind', 'delivery')->count(),
+            'net_minor' => (int) $s->getAttribute('net_minor'),
+        ])->sortByDesc('net_minor')->values()->all();
+        $paid = $statements->filter(fn (SettlementStatement $s): bool => $s->getAttribute('status') === 'paid');
+        $refunds = $adjustments->where('kind', 'refund');
+
+        return [
+            'week' => $week,
+            'period_start' => $first->getAttribute('period_start')->toIso8601String(),
+            'period_end' => $first->getAttribute('period_end')->toIso8601String(),
+            'currency' => (string) $first->getAttribute('currency'),
+            'status' => $paid->count() === $statements->count() ? 'paid' : ($paid->isEmpty() ? 'issued' : 'part_paid'),
+            'paid_at' => $paid->count() === $statements->count() ? $paid->max('paid_at')?->toIso8601String() : null,
+            'payment_reference' => $paid->first()?->getAttribute('payment_reference'),
+            'deliveries' => $lines->where('kind', 'delivery')->count(),
+            'fees_minor' => (int) $statements->sum('gross_minor'),
+            'refunds_minor' => (int) $statements->sum(fn (SettlementStatement $s): int => min(0, (int) $s->getAttribute('adjustments_minor'))),
+            'refunds_count' => $refunds->count(),
+            'net_minor' => (int) $statements->sum('net_minor'),
+            'lines' => $days->concat($adjustments)->sortBy('day')->values()->all(),
+            'by_driver' => $byDriver,
+        ];
     }
 
     /** @return list<SettlementStatement> the drivers' statements of one week */

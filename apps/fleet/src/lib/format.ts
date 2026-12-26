@@ -38,6 +38,25 @@ export function weekday(date: string, locale: string): string {
   );
 }
 
+/** "14–20 Dec": a statement week. The end is a moment just before midnight, read on its own day. */
+export function weekRange(startIso: string, endIso: string, locale: string, timeZone: string): string {
+  const start = new Date(startIso);
+  const end = new Date(new Date(endIso).getTime() - 3 * 3_600_000);
+  const day = (d: Date) => new Intl.DateTimeFormat(intlTag(locale), { day: "numeric", timeZone }).format(d);
+  const month = (d: Date) => new Intl.DateTimeFormat(intlTag(locale), { month: "short", timeZone }).format(d);
+  return month(start) === month(end) ? `${day(start)}–${day(end)} ${month(end)}` : `${day(start)} ${month(start)} – ${day(end)} ${month(end)}`;
+}
+
+/** "Wed 24": the short day name and the day of the month. */
+export function shortDay(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(intlTag(locale), { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
+}
+
+/** "Wed": the short day name only. */
+export function dayName(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(intlTag(locale), { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
+}
+
 /** "Patrick Mukendi" → "PM". */
 export function initials(name: string | null | undefined): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -78,4 +97,9 @@ export function parseAmount(text: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
   const minor = Math.round(Number(cleaned) * 100);
   return minor > 0 ? minor : null;
+}
+
+/** Whole minutes from a moment until now. */
+export function minutesSince(iso: string): number {
+  return Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
 }

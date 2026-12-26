@@ -146,7 +146,7 @@ export function TargetsButton({ weekday, dayLabel, targets }: { weekday: number;
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>
-        {t("shifts.targets")}
+        {dayLabel}
       </button>
       <Sheet
         open={open}

@@ -159,6 +159,19 @@ final class Fleets implements FleetRoster
      * Take a login off the fleet. Its sessions end at once. The fleet's last
      * owner stays, so there is always someone who can manage the team.
      */
+    public function changeRole(FleetMember $member, string $role, User $actor): void
+    {
+        if ($member->isOwner() && $role !== FleetMember::OWNER
+            && FleetMember::query()->where('fleet_partner_id', $member->fleet_partner_id)->where('role', FleetMember::OWNER)->count() === 1) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'member' => [__('A delivery company always keeps one owner. Add another owner first.')],
+            ]);
+        }
+        $before = (string) $member->getAttribute('role');
+        $member->forceFill(['role' => $role])->save();
+        $this->audit->record('fleet.member.role_changed', $member, $actor, before: ['role' => $before], after: ['role' => $role]);
+    }
+
     public function removeMember(FleetMember $member, User $actor): void
     {
         if ($member->isOwner() && FleetMember::query()->where('fleet_partner_id', $member->fleet_partner_id)->where('role', FleetMember::OWNER)->count() === 1) {
