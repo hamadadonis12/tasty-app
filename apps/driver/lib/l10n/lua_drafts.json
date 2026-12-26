@@ -446,5 +446,8 @@
   "shiftOnlyDuring": "{fleet} udi ukutumina ma commande anu mu bikondo bia mudimu webe bilongolola.",
   "shiftMore": "{count, plural, =1{Mudimu 1 mukuabu lumingu elu} other{Midimu {count} mikuabu lumingu elu}}",
   "pickupCodeTitle": "Code wa kuangata",
-  "pickupCodeHint": "Muleja ku comptoir"
+  "pickupCodeHint": "Muleja ku comptoir",
+  "chatTheRestaurant": "Restaurant",
+  "chatWithRestaurant": "Fundila restaurant",
+  "callRestaurantInApp": "Bikila restaurant mu app"
 }

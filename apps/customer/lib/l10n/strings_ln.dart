@@ -1691,4 +1691,6 @@ const lingalaStrings = <String, String>{
   'Your order is ready at {restaurant}': 'Commande na yo ebongi na {restaurant}',
   '{driver} picked it up from {restaurant}': '{driver} azwi yango na {restaurant}',
   '{driver} is at your door': '{driver} azali na porte na yo',
+  'Message from {name}': 'Mesaje ya {name}',
+  'The restaurant writes first. You can answer its message here.': 'Restaurant ekomaka liboso. Okoki kozongisa eyano awa.',
 };

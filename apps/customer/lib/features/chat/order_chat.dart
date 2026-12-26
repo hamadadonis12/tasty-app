@@ -79,9 +79,13 @@ class ChatWithDriverButton extends StatelessWidget {
 }
 
 class OrderChatScreen extends StatefulWidget {
-  const OrderChatScreen({super.key, required this.orderId, this.controller});
+  const OrderChatScreen({super.key, required this.orderId, this.controller, this.withRestaurant = false});
 
   final String orderId;
+
+  /// The restaurant's messages (RestaurantChat): the customer answers them,
+  /// never writes first.
+  final bool withRestaurant;
 
   /// For tests; otherwise made from the app's API client.
   final ChatController? controller;
@@ -103,7 +107,9 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
     var chat = widget.controller;
     final client = CustomerServices.instance.client;
     if (chat == null && client != null) {
-      chat = ChatController(transport: customerChatTransport(client), path: '/customer/orders/${widget.orderId}/chat');
+      chat = widget.withRestaurant
+          ? ChatController(transport: customerChatTransport(client), path: '/customer/orders/${widget.orderId}/restaurant-chat', canType: false)
+          : ChatController(transport: customerChatTransport(client), path: '/customer/orders/${widget.orderId}/chat');
       _owned = true;
     }
     _chat = chat;
@@ -157,7 +163,9 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
     final text = Theme.of(context).textTheme;
     final chat = _chat;
 
-    final name = chat == null || chat.otherName.isEmpty ? tr('Your driver') : chat.otherName;
+    final name = chat == null || chat.otherName.isEmpty
+        ? (widget.withRestaurant ? tr('The restaurant') : tr('Your driver'))
+        : chat.otherName;
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -195,6 +203,17 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
                     child: Text(
                       chat.closedMessage ?? tr('Messages are possible during the delivery and up to 30 minutes after it.'),
                       key: const Key('chat-closed'),
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  )
+                // The restaurant has not written yet: nothing to answer.
+                else if (!chat.canWrite)
+                  Padding(
+                    padding: const EdgeInsets.all(TastySpacing.marginPage),
+                    child: Text(
+                      tr('The restaurant writes first. You can answer its message here.'),
+                      key: const Key('chat-restaurant-first'),
                       textAlign: TextAlign.center,
                       style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                     ),
@@ -364,6 +383,116 @@ class _Bubble extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// The restaurant's messages on the order (owner request, Dec 2026). Shown
+/// only once the restaurant has written: the customer answers, never starts.
+class RestaurantMessagesCard extends StatefulWidget {
+  const RestaurantMessagesCard({super.key, required this.orderId});
+
+  final String orderId;
+
+  /// From CustomerLiveUpdates: the restaurant wrote to one of the customer's orders.
+  static void Function(Map<String, dynamic> data)? changed;
+
+  @override
+  State<RestaurantMessagesCard> createState() => _RestaurantMessagesCardState();
+}
+
+class _RestaurantMessagesCardState extends State<RestaurantMessagesCard> {
+  String _name = '';
+  String _last = '';
+  int _unread = 0;
+  bool _any = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    RestaurantMessagesCard.changed = (data) {
+      if (data['order_id'] == widget.orderId) unawaited(_read());
+    };
+    unawaited(_read());
+    // A slow check too, for a phone whose live connection is down.
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_read()));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    RestaurantMessagesCard.changed = null;
+    super.dispose();
+  }
+
+  Future<void> _read() async {
+    final client = CustomerServices.instance.client;
+    if (client == null) return;
+    final result = await client.get('/customer/orders/${widget.orderId}/restaurant-chat');
+    if (!mounted) return;
+    result.fold((json) {
+      final data = json['data'] is Map ? (json['data'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+      final messages = (data['messages'] as List? ?? const []).whereType<Map>().toList();
+      setState(() {
+        _any = messages.isNotEmpty;
+        _name = ((data['other'] as Map?)?['first_name'] as String?) ?? '';
+        _unread = (data['unread'] as num?)?.toInt() ?? 0;
+        _last = messages.isEmpty ? '' : (messages.last['text'] as String? ?? '');
+      });
+    }, (_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_any) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+      child: Material(
+        key: const Key('tracking-restaurant-messages'),
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.cardRadius,
+        child: InkWell(
+          borderRadius: TastyRadii.cardRadius,
+          onTap: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => OrderChatScreen(orderId: widget.orderId, withRestaurant: true)),
+            );
+            unawaited(_read());
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(TastySpacing.gutterCard),
+            child: Row(
+              children: [
+                Badge(
+                  isLabelVisible: _unread > 0,
+                  label: Text(_unread > 9 ? '9+' : '$_unread'),
+                  child: const Icon(Icons.storefront_outlined),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Message from {name}', {'name': _name.isEmpty ? tr('The restaurant') : _name}),
+                        style: text.titleSmall,
+                      ),
+                      if (_last.isNotEmpty)
+                        Text(_last, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
           ),
         ),
       ),

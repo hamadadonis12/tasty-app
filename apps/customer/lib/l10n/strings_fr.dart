@@ -2794,4 +2794,6 @@ const frenchStrings = <String, String>{
   'Your order is ready at {restaurant}': 'Votre commande est prête chez {restaurant}',
   '{driver} picked it up from {restaurant}': '{driver} l’a récupérée chez {restaurant}',
   '{driver} is at your door': '{driver} est à votre porte',
+  'Message from {name}': 'Message de {name}',
+  'The restaurant writes first. You can answer its message here.': 'Le restaurant écrit en premier. Vous pouvez répondre à son message ici.',
 };

@@ -2149,5 +2149,17 @@
   "pickupCodeHint": "Show it at the counter",
   "@pickupCodeHint": {
     "description": "Under the pickup code: the restaurant checks it before handing over the food"
+  },
+  "chatTheRestaurant": "The restaurant",
+  "@chatTheRestaurant": {
+    "description": "Title of the restaurant chat before its name is known"
+  },
+  "chatWithRestaurant": "Message the restaurant",
+  "@chatWithRestaurant": {
+    "description": "Tooltip of the Message button before pickup"
+  },
+  "callRestaurantInApp": "Call the restaurant in the app",
+  "@callRestaurantInApp": {
+    "description": "Tooltip of the Call button before pickup: an in-app call"
   }
 }

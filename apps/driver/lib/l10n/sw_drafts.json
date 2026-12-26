@@ -446,5 +446,8 @@
   "shiftOnlyDuring": "{fleet} inakutumia oda tu wakati wa zamu zako zilizopangwa.",
   "shiftMore": "{count, plural, =1{Zamu 1 zaidi wiki hii} other{Zamu {count} zaidi wiki hii}}",
   "pickupCodeTitle": "Nambari ya kuchukua",
-  "pickupCodeHint": "Ionyeshe kaunta"
+  "pickupCodeHint": "Ionyeshe kaunta",
+  "chatTheRestaurant": "Mgahawa",
+  "chatWithRestaurant": "Andikia mgahawa",
+  "callRestaurantInApp": "Piga mgahawa ndani ya programu"
 }

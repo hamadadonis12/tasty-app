@@ -1691,4 +1691,6 @@ const tshilubaStrings = <String, String>{
   'Your order is ready at {restaurant}': 'Commande webe mmilongolola kudi {restaurant}',
   '{driver} picked it up from {restaurant}': '{driver} mmuyangate kudi {restaurant}',
   '{driver} is at your door': '{driver} udi ku tshibi tshiebe',
+  'Message from {name}': 'Mukenji wa {name}',
+  'The restaurant writes first. You can answer its message here.': 'Restaurant udi ufunda kumpala. Udi mua kuandamuna apa.',
 };

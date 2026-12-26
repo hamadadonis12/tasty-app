@@ -2785,6 +2785,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show it at the counter'**
   String get pickupCodeHint;
+
+  /// Title of the restaurant chat before its name is known
+  ///
+  /// In en, this message translates to:
+  /// **'The restaurant'**
+  String get chatTheRestaurant;
+
+  /// Tooltip of the Message button before pickup
+  ///
+  /// In en, this message translates to:
+  /// **'Message the restaurant'**
+  String get chatWithRestaurant;
+
+  /// Tooltip of the Call button before pickup: an in-app call
+  ///
+  /// In en, this message translates to:
+  /// **'Call the restaurant in the app'**
+  String get callRestaurantInApp;
 }
 
 class _AppLocalizationsDelegate

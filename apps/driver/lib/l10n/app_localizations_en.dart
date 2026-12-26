@@ -1574,4 +1574,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pickupCodeHint => 'Show it at the counter';
+
+  @override
+  String get chatTheRestaurant => 'The restaurant';
+
+  @override
+  String get chatWithRestaurant => 'Message the restaurant';
+
+  @override
+  String get callRestaurantInApp => 'Call the restaurant in the app';
 }

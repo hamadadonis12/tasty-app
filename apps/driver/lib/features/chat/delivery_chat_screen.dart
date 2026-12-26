@@ -32,9 +32,12 @@ ChatTransport driverChatTransport(ApiClient client) => (method, path, {body, que
     };
 
 class DeliveryChatScreen extends StatefulWidget {
-  const DeliveryChatScreen({super.key, required this.deliveryId, this.controller});
+  const DeliveryChatScreen({super.key, required this.deliveryId, this.controller, this.withRestaurant = false});
 
   final String deliveryId;
+
+  /// The restaurant's thread (RestaurantChat) instead of the customer's.
+  final bool withRestaurant;
 
   /// For tests; otherwise made from [transport].
   final ChatController? controller;
@@ -59,7 +62,9 @@ class _DeliveryChatScreenState extends State<DeliveryChatScreen> {
     var chat = widget.controller;
     final transport = DeliveryChatScreen.transport;
     if (chat == null && transport != null) {
-      chat = ChatController(transport: transport, path: '/driver/delivery/${widget.deliveryId}/chat');
+      chat = widget.withRestaurant
+          ? ChatController(transport: transport, path: '/driver/delivery/${widget.deliveryId}/restaurant-chat', canType: false)
+          : ChatController(transport: transport, path: '/driver/delivery/${widget.deliveryId}/chat');
       _owned = true;
     }
     _chat = chat;
@@ -110,7 +115,9 @@ class _DeliveryChatScreenState extends State<DeliveryChatScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final chat = _chat;
-    final name = chat == null || chat.otherName.isEmpty ? l.chatTheCustomer : chat.otherName;
+    final name = chat == null || chat.otherName.isEmpty
+        ? (widget.withRestaurant ? l.chatTheRestaurant : l.chatTheCustomer)
+        : chat.otherName;
 
     return Scaffold(
       backgroundColor: TastyColors.surface,

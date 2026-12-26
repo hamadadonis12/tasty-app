@@ -135,6 +135,7 @@ class ChatController extends ChangeNotifier {
     required ChatTransport transport,
     required this.path,
     this.pollEvery = const Duration(seconds: 10),
+    this.canType = true,
     String Function()? newClientId,
   })  : _transport = transport,
         _newClientId = newClientId ?? newChatClientId;
@@ -145,6 +146,9 @@ class ChatController extends ChangeNotifier {
   /// /driver/delivery/{id}/chat.
   final String path;
   final Duration pollEvery;
+
+  /// Whether the server takes "typing…" here (the restaurant chat does not).
+  final bool canType;
   final String Function() _newClientId;
 
   final List<ChatMessage> _messages = [];
@@ -154,6 +158,7 @@ class ChatController extends ChangeNotifier {
   bool _loaded = false;
   bool _loading = false;
   bool _closed = false;
+  bool _canWrite = true;
   String? _closedMessage;
   String? _error;
   DateTime? _otherTypingUntil;
@@ -175,6 +180,10 @@ class ChatController extends ChangeNotifier {
   /// The server no longer lets this person write here (after the 30
   /// minutes, or the order went to another driver).
   bool get closed => _closed;
+
+  /// Whether this side may write now: false for a customer the restaurant
+  /// has not written to yet (it only answers the restaurant).
+  bool get canWrite => _canWrite && !_closed;
   String? get closedMessage => _closedMessage;
 
   /// The last failure to read, kept beside what was read before.
@@ -231,6 +240,7 @@ class ChatController extends ChangeNotifier {
     _closed = false;
     _loaded = true;
     _otherName = ((data['other'] as Map?)?['first_name'] as String?) ?? _otherName;
+    _canWrite = data['can_write'] is bool ? data['can_write'] as bool : true;
     _privacyNote = data['privacy_note'] as String? ?? _privacyNote;
     _quickReplies = ((data['quick_replies'] as List?) ?? const [])
         .whereType<Map>()
@@ -343,7 +353,7 @@ class ChatController extends ChangeNotifier {
   /// "Typing…" on the other phone, at most every few seconds.
   void typing() {
     final last = _typingSentAt;
-    if (_closed || (last != null && DateTime.now().difference(last) < const Duration(seconds: 4))) return;
+    if (!canType || _closed || (last != null && DateTime.now().difference(last) < const Duration(seconds: 4))) return;
     _typingSentAt = DateTime.now();
     unawaited(_transport('POST', '$path/typing'));
   }
@@ -354,10 +364,11 @@ class ChatController extends ChangeNotifier {
     if (_disposed) return;
 
     switch (type) {
-      case 'chat.message':
+      // The restaurant's chat sends order_chat.* (RestaurantChat).
+      case 'chat.message' || 'order_chat.message':
         _otherTypingUntil = null;
         unawaited(refresh());
-      case 'chat.read':
+      case 'chat.read' || 'order_chat.read':
         final upTo = (data['up_to'] as num?)?.toInt() ?? 0;
         final now = DateTime.now();
         for (var i = 0; i < _messages.length; i++) {

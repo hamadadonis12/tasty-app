@@ -525,6 +525,16 @@ class _QuickActions extends StatelessWidget {
           tooltip: l.callCustomerInApp,
           onPressed: () => DriverCalls.current!.callCustomer(delivery.id, phoneNumber: number),
         )
+      // Before the pickup: the restaurant, in the app too (its branch rings
+      // in the portal), with its number offered if the call cannot be made.
+      else if (!toCustomer && DriverCalls.current != null)
+        DriverQuickAction(
+          key: const Key('call-restaurant'),
+          icon: Icons.call,
+          label: l.call,
+          tooltip: l.callRestaurantInApp,
+          onPressed: () => DriverCalls.current!.callRestaurant(delivery.id, phoneNumber: number),
+        )
       else if ((number ?? '').isNotEmpty)
         DriverQuickAction(
           key: Key(toCustomer ? 'call-customer' : 'call-restaurant'),
@@ -535,7 +545,21 @@ class _QuickActions extends StatelessWidget {
         ),
       // Messages with the customer, beside the call (package "After
       // ordering"), with the number unread. Only while the server allows it.
-      if (delivery.chatAvailable)
+      // Before the pickup: messages with the restaurant (either side writes first).
+      if (!toCustomer)
+        DriverQuickAction(
+          key: const Key('restaurant-chat'),
+          icon: Icons.chat_bubble_outline,
+          label: l.chatMessage,
+          tooltip: l.chatWithRestaurant,
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => DeliveryChatScreen(deliveryId: delivery.id, withRestaurant: true)),
+            );
+            unawaited(session.refreshFromPush());
+          },
+        )
+      else if (delivery.chatAvailable)
         DriverQuickAction(
           key: const Key('delivery-chat'),
           icon: Icons.chat_bubble_outline,

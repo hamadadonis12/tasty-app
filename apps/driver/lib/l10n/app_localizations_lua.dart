@@ -1494,4 +1494,13 @@ class AppLocalizationsLua extends AppLocalizations {
 
   @override
   String get pickupCodeHint => 'Muleja ku comptoir';
+
+  @override
+  String get chatTheRestaurant => 'Restaurant';
+
+  @override
+  String get chatWithRestaurant => 'Fundila restaurant';
+
+  @override
+  String get callRestaurantInApp => 'Bikila restaurant mu app';
 }

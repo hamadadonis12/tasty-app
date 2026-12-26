@@ -186,6 +186,8 @@ void main() {
       expect(find.byTooltip('Open the restaurant in Google Maps'), findsOneWidget);
       expect(find.byKey(const Key('call-restaurant')), findsOneWidget);
       expect(find.byKey(const Key('call-customer')), findsNothing);
+      // Messages with the restaurant, in the app (owner request, Dec 2026).
+      expect(find.byKey(const Key('restaurant-chat')), findsOneWidget);
       expect(find.byKey(const Key('delivery-help')), findsOneWidget);
     });
 
@@ -198,6 +200,7 @@ void main() {
       expect(find.byTooltip('Open the customer in Google Maps'), findsOneWidget);
       expect(find.byKey(const Key('call-customer')), findsOneWidget);
       expect(find.byKey(const Key('call-restaurant')), findsNothing);
+      expect(find.byKey(const Key('restaurant-chat')), findsNothing);
     });
 
     testWidgets('Waze is offered too, with the same destination', (tester) async {
