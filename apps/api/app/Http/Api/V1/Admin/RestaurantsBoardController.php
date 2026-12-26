@@ -16,6 +16,7 @@ use App\Models\Restaurant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -60,16 +61,7 @@ final class RestaurantsBoardController extends Controller
             ->orderBy('name')->limit(500)->get();
         $ids = $restaurants->pluck('id');
 
-        $stats = DB::table('orders')->join('branches', 'branches.id', '=', 'orders.branch_id')
-            ->whereIn('branches.restaurant_id', $ids)->where('orders.placed_at', '>=', $since)
-            ->groupBy('branches.restaurant_id')
-            ->selectRaw('branches.restaurant_id as r, count(*) as n')
-            ->selectRaw("count(*) filter (where orders.status = 'cancelled') as cancelled")
-            ->selectRaw('count(*) filter (where orders.accepted_at is not null) as accepted')
-            ->selectRaw("count(*) filter (where orders.accepted_at is not null and orders.accepted_at <= orders.placed_at + interval '3 minutes') as quick")
-            ->selectRaw('count(*) filter (where orders.ready_at is not null and orders.estimated_ready_at is not null) as timed')
-            ->selectRaw('count(*) filter (where orders.ready_at is not null and orders.estimated_ready_at is not null and orders.ready_at <= orders.estimated_ready_at) as ready_on_time')
-            ->get()->keyBy('r');
+        $stats = self::stats($ids, $since);
         $sales = DB::table('orders')->join('branches', 'branches.id', '=', 'orders.branch_id')
             ->whereIn('branches.restaurant_id', $ids)->where('orders.placed_at', '>=', $today)->where('orders.status', '<>', 'cancelled')
             ->groupBy('branches.restaurant_id')->selectRaw('branches.restaurant_id as r, sum(orders.total_centimes) as s')->pluck('s', 'r');
@@ -99,20 +91,7 @@ final class RestaurantsBoardController extends Controller
                 }
             }
 
-            $parts = [];
-            if ($s !== null && (int) $s->accepted > 0) {
-                $parts[] = (int) $s->quick / (int) $s->accepted;
-            }
-            if ($s !== null && (int) $s->timed > 0) {
-                $parts[] = (int) $s->ready_on_time / (int) $s->timed;
-            }
-            if ($s !== null && (int) $s->n > 0) {
-                $parts[] = 1 - min(1, 10 * (int) $s->cancelled / (int) $s->n);
-            }
             $rating = (int) $r->rating_count > 0 ? (int) $r->rating_total / (int) $r->rating_count : null;
-            if ($rating !== null) {
-                $parts[] = $rating / 5;
-            }
             $zone = $r->branches->first()?->deliveryZone?->name;
 
             return [
@@ -123,7 +102,7 @@ final class RestaurantsBoardController extends Controller
                 'status' => $r->status->value,
                 'now' => $state,
                 'busy_minutes' => $busyMinutes,
-                'health' => $parts === [] ? null : (int) round(100 * array_sum($parts) / count($parts)),
+                'health' => self::health($s, $rating),
                 'rating' => $rating === null ? null : round($rating, 1),
                 'sales_today_minor' => (int) ($sales[$r->id] ?? 0),
                 'cancelled_percent' => $s === null || (int) $s->n === 0 ? null : round(100 * (int) $s->cancelled / (int) $s->n, 1),
@@ -160,5 +139,46 @@ final class RestaurantsBoardController extends Controller
             'apply_url' => rtrim((string) config('app.owner_portal_url'), '/').'/apply',
             'cuisines' => DB::table('cuisines')->where('active', true)->orderBy('position')->get(['public_id as id', 'name_en', 'name_fr']),
         ]);
+    }
+
+    /**
+     * Order figures per restaurant since a moment: count, cancelled, accepted
+     * (and within 3 minutes), timed and ready on time.
+     *
+     * @param  Collection<int, int>  $ids
+     * @return Collection<int, object>
+     */
+    public static function stats(Collection $ids, \DateTimeInterface $since): Collection
+    {
+        return DB::table('orders')->join('branches', 'branches.id', '=', 'orders.branch_id')
+            ->whereIn('branches.restaurant_id', $ids)->where('orders.placed_at', '>=', $since)
+            ->groupBy('branches.restaurant_id')
+            ->selectRaw('branches.restaurant_id as r, count(*) as n')
+            ->selectRaw("count(*) filter (where orders.status = 'cancelled') as cancelled")
+            ->selectRaw('count(*) filter (where orders.accepted_at is not null) as accepted')
+            ->selectRaw("count(*) filter (where orders.accepted_at is not null and orders.accepted_at <= orders.placed_at + interval '3 minutes') as quick")
+            ->selectRaw('count(*) filter (where orders.ready_at is not null and orders.estimated_ready_at is not null) as timed')
+            ->selectRaw('count(*) filter (where orders.ready_at is not null and orders.estimated_ready_at is not null and orders.ready_at <= orders.estimated_ready_at) as ready_on_time')
+            ->get()->keyBy('r');
+    }
+
+    /** The health score (see the class note); null while there is nothing to score. */
+    public static function health(?object $s, ?float $rating): ?int
+    {
+        $parts = [];
+        if ($s !== null && (int) $s->accepted > 0) {
+            $parts[] = (int) $s->quick / (int) $s->accepted;
+        }
+        if ($s !== null && (int) $s->timed > 0) {
+            $parts[] = (int) $s->ready_on_time / (int) $s->timed;
+        }
+        if ($s !== null && (int) $s->n > 0) {
+            $parts[] = 1 - min(1, 10 * (int) $s->cancelled / (int) $s->n);
+        }
+        if ($rating !== null) {
+            $parts[] = $rating / 5;
+        }
+
+        return $parts === [] ? null : (int) round(100 * array_sum($parts) / count($parts));
     }
 }

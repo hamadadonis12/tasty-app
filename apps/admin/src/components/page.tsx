@@ -27,8 +27,11 @@ export async function PageHeader({
   breadcrumbs,
   actions,
   badges,
+  leading,
 }: {
   title: React.ReactNode;
+  /** Before the title, e.g. a restaurant's initials. */
+  leading?: React.ReactNode;
   description?: React.ReactNode;
   /** The pages above this one; this page itself is added at the end. */
   breadcrumbs?: Crumb[];
@@ -43,12 +46,15 @@ export async function PageHeader({
           redesign): a deeper page adds its own name there. */}
       {breadcrumbs && breadcrumbs.length > 0 && typeof title === "string" && <SetCrumbs crumbs={[{ label: title }]} />}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-[min(100%,22rem)] flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.7px] text-ink">{title}</h1>
-            {badges}
+        <div className="flex min-w-[min(100%,22rem)] flex-1 items-center gap-4">
+          {leading}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.7px] text-ink">{title}</h1>
+              {badges}
+            </div>
+            {description && <div className="mt-[3px] max-w-3xl text-sm text-ink-muted">{description}</div>}
           </div>
-          {description && <div className="mt-[3px] max-w-3xl text-sm text-ink-muted">{description}</div>}
         </div>
         {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>

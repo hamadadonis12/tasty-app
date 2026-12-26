@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Driver;
 use App\Models\Order;
+use App\Models\Restaurant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -71,5 +72,18 @@ final class ContactRevealController extends Controller
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         return ApiResponse::data(['phone' => $this->reveals->reveal($model->user, 'driver', $request->user())]);
+    }
+
+    /** A restaurant owner's phone number, from the restaurant's page ("Call owner"). */
+    public function restaurantOwner(Request $request, string $restaurant): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminRestaurantManage);
+        $this->requirePermission($request, Permission::AdminContactReveal);
+
+        $model = $this->inAdminCities(Restaurant::query(), 'city_id')->where('public_id', $restaurant)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        $owner = $model->members()->where('role', 'owner')->with('user')->oldest('id')->first()?->user;
+
+        return ApiResponse::data(['phone' => $owner === null ? null : $this->reveals->reveal($owner, 'restaurant_owner', $request->user())]);
     }
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { HourLines, Sparkline } from "@/components/overview-charts";
+import { FigureCard } from "@/components/figure-card";
+import { HourLines } from "@/components/overview-charts";
 import { PageHeader } from "@/components/page";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money } from "@/lib/api";
@@ -170,7 +171,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       />
 
       <section aria-label={t("home.kpis")} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <Figure
+        <FigureCard
           dark
           label={t(yesterday ? "ov.salesYesterday" : "ov.salesToday")}
           value={money(today.gmv_minor, currency)}
@@ -179,7 +180,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           line={runningTotal(hours.map((h) => h.gmv_minor ?? 0))}
           color="#ff9930"
         />
-        <Figure
+        <FigureCard
           label={t(yesterday ? "ov.ordersYesterday" : "home.ordersToday")}
           value={String(today.orders)}
           change={vsText(compare(today.orders, before.orders, true))}
@@ -188,7 +189,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           color="#ff9930"
           href={can("admin.order.view") ? "/orders" : undefined}
         />
-        <Figure
+        <FigureCard
           label={t("home.averageDelivery")}
           value={today.average_delivery_minutes === null ? "—" : t("home.minutes", { minutes: today.average_delivery_minutes })}
           change={
@@ -204,7 +205,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           line={hours.map((h) => h.delivery_minutes ?? null).filter((v): v is number => v !== null)}
           color="#2da44e"
         />
-        <Figure
+        <FigureCard
           label={t("ov.cancelled")}
           value={cancelNow === null ? "—" : `${cancelNow.toLocaleString(tag, { maximumFractionDigits: 1 })}%`}
           change={
@@ -426,47 +427,3 @@ function initialsOf(name: string): string {
   );
 }
 
-/** One of the day's four figures, with its change against last week and a small line. */
-function Figure({
-  label,
-  value,
-  change,
-  delta,
-  line,
-  color,
-  dark = false,
-  href,
-}: {
-  label: string;
-  value: string;
-  change: string | null;
-  delta: Delta | null;
-  line: number[];
-  color: string;
-  dark?: boolean;
-  href?: string;
-}) {
-  const good = delta?.good;
-  const tone = good === true ? (dark ? "text-[#7be09a]" : "text-[#1b7a3a]") : good === false ? (dark ? "text-[#ff8a80]" : "text-[#b3261e]") : dark ? "text-[#bdb4aa]" : "text-ink-muted";
-  const arrow = delta === null || delta.direction === "flat" ? "" : delta.direction === "up" ? "▲ " : "▼ ";
-  return (
-    <section className={`relative flex flex-col gap-1.5 rounded-2xl px-[18px] py-4 ${dark ? "bg-[#141414] text-white" : "border bg-surface"}`}>
-      <h2 className={`m-0 text-[13px] font-semibold ${dark ? "text-[#bdb4aa]" : "text-ink-muted"}`}>
-        {href ? (
-          <Link href={href} className="after:absolute after:inset-0 after:rounded-2xl">
-            {label}
-          </Link>
-        ) : (
-          label
-        )}
-      </h2>
-      <div className="flex items-end justify-between gap-2">
-        <div className="min-w-0">
-          <p className="m-0 whitespace-nowrap text-[26px] font-extrabold leading-[1.1] tracking-[-0.6px] tabular-nums">{value}</p>
-          {change && <p className={`m-0 mt-1 text-xs font-bold ${tone}`}>{arrow + change}</p>}
-        </div>
-        <Sparkline values={line} color={color} />
-      </div>
-    </section>
-  );
-}

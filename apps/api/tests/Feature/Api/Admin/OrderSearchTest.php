@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Admin;
 
+use App\Application\Orders\AdminOrderSearch;
+use App\Application\Reporting\LiveOperationsBoard;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Customer;
@@ -58,8 +60,8 @@ final class OrderSearchTest extends TestCase
         $this->assertSame(['all' => 3, 'live' => 2, 'late' => 1, 'no_driver' => 1, 'cancelled' => 1, 'refunds' => 0], $views);
 
         // "Late" uses the live map's thresholds.
-        $this->assertSame(\App\Application\Reporting\LiveOperationsBoard::NO_DRIVER_AFTER_MINUTES, \App\Application\Orders\AdminOrderSearch::NO_DRIVER_AFTER_MINUTES);
-        $this->assertSame(Delivery::STUCK_AFTER_MINUTES, \App\Application\Orders\AdminOrderSearch::STUCK_AFTER_MINUTES);
+        $this->assertSame(LiveOperationsBoard::NO_DRIVER_AFTER_MINUTES, AdminOrderSearch::NO_DRIVER_AFTER_MINUTES);
+        $this->assertSame(Delivery::STUCK_AFTER_MINUTES, AdminOrderSearch::STUCK_AFTER_MINUTES);
 
         $late = $this->actingAs($this->admin)->getJson('/api/v1/admin/orders?view=late')->assertOk()->json('data');
         $this->assertSame([$waiting->public_id], array_column($late, 'id'));

@@ -127,3 +127,13 @@ export function waitLength(minutes: number, locale: Locale = "fr"): string {
   if (hours > 0) return mins > 0 ? `${hours} h ${mins} min` : `${hours} h`;
   return `${mins} min`;
 }
+
+/**
+ * Francs in a figure card, short enough to sit beside its small line:
+ * "10,5 M FC" from a million francs up, the full amount below that.
+ */
+export function shortMoney(centimes: number, currency: string = "CDF", locale: Locale = "fr"): string {
+  const whole = Math.trunc(centimes / 100);
+  if (currency === "USD" || Math.abs(whole) < 1_000_000) return money(centimes, currency);
+  return `${new Intl.NumberFormat(INTL[locale], { maximumFractionDigits: 1 }).format(whole / 1_000_000)} M FC`;
+}

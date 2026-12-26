@@ -144,6 +144,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/LiveExtrasController.php' => 'Reporting',
         'Api/V1/Admin/DriversBoardController.php' => 'Reporting',
         'Api/V1/Admin/RestaurantsBoardController.php' => 'Reporting',
+        'Api/V1/Admin/RestaurantOverviewController.php' => 'Reporting',
         'Api/V1/Admin/DeliveryController.php' => 'Fulfilment',
         'Api/V1/Admin/DeliveryFailureController.php' => 'Fulfilment',
         'Api/V1/Admin/DemoController.php' => 'Fulfilment',
