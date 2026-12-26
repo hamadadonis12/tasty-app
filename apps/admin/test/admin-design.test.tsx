@@ -110,9 +110,10 @@ const me = (permissions: string[]) => ({ body: { data: { user: { name: "Grace", 
 
 function overviewApi(permissions: string[], pos: unknown[] = []) {
   return (call: ApiCall) => {
-    if (call.path === "/auth/me") return me(permissions);
-    if (call.path === "/admin/dashboard/summary") return { body: { data: summary() } };
-    if (call.path === "/admin/dashboard") return { body: { data: dashboard } };
+    const path = call.path.split("?")[0];
+    if (path === "/auth/me") return me(permissions);
+    if (path === "/admin/dashboard/summary") return { body: { data: summary() } };
+    if (path === "/admin/dashboard") return { body: { data: dashboard } };
     if (call.path === "/admin/integrations") return { body: { data: { connections: pos, providers: [], event_types: [], branches: [], webhooks_enabled: true } } };
     return { body: { data: null } };
   };
@@ -164,9 +165,9 @@ describe("the operations home", () => {
     ]));
     view = await render(await OverviewPage({} as never));
 
-    assert.ok(apiCalls.some((c) => c.path === "/admin/dashboard/summary"));
+    assert.ok(apiCalls.some((c) => c.path.startsWith("/admin/dashboard/summary?day=today")));
     assert.match(view.text(), /Orders today/);
-    assert.match(view.text(), /\+20% vs last Wednesday/);
+    assert.match(view.text(), /▲ 20% vs last Wednesday/);
     assert.match(view.text(), /31 min/);
     assert.match(view.text(), /Orders by hour/);
     assert.ok(view.get('a[href="/deliveries/d-late"]'));
@@ -185,7 +186,7 @@ describe("the operations home", () => {
   });
 
   it("says the overview failed rather than showing zeros", async () => {
-    apiAnswers((call) => (call.path === "/admin/dashboard/summary" ? { status: 500, body: { error: { code: "SERVER_ERROR", message: "Down" } } } : overviewApi(["admin.dashboard.view"])(call)));
+    apiAnswers((call) => (call.path.startsWith("/admin/dashboard/summary") ? { status: 500, body: { error: { code: "SERVER_ERROR", message: "Down" } } } : overviewApi(["admin.dashboard.view"])(call)));
     view = await render(await OverviewPage({} as never));
     assert.ok(view.get('[role="alert"]'));
     assert.doesNotMatch(view.text(), /Orders today/);
@@ -193,13 +194,13 @@ describe("the operations home", () => {
 });
 
 describe("shared page parts", () => {
-  it("a page header shows where you are, the title, a description and the actions", async () => {
+  it("a page header shows the title, a description and the actions; where you are is in the top bar", async () => {
     view = await render(
       await ui.PageHeader({ title: "TL-1", description: "One order", breadcrumbs: [{ label: "Orders", href: "/orders" }], actions: <button type="button">Do</button> }),
     );
     assert.equal(view.get("h1").textContent, "TL-1");
-    assert.ok(view.get('nav a[href="/orders"]'));
-    assert.equal(view.get('[aria-current="page"]').textContent, "TL-1");
+    // The breadcrumb moved to the top bar (portal redesign): none in the header.
+    assert.equal(view.container.querySelector("nav"), null);
     assert.match(view.text(), /One order/);
   });
 

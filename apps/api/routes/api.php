@@ -22,6 +22,7 @@ use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantApplicationController as AdminRestaurantApplicationController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
 use App\Http\Api\V1\Admin\RiskController as AdminRiskController;
+use App\Http\Api\V1\Admin\ShellController;
 use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Auth\PasswordController;
 use App\Http\Api\V1\Auth\TwoFactorController;
@@ -672,6 +673,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
         // The overview page's operations home (admin design close-out).
         Route::get('dashboard/summary', AdminDashboardSummaryController::class)->middleware('read-replica')->name('dashboard.summary');
+        // The console's frame: menu counts, status, cities, and the top bar's search.
+        Route::get('shell', [ShellController::class, 'show'])->name('shell');
+        Route::get('search', [ShellController::class, 'search'])->middleware('throttle:60,1')->name('search');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])

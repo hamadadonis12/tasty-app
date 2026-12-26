@@ -16,12 +16,20 @@ export function Popover({
   children,
   align = "right",
   width = "w-80",
+  buttonClassName = "relative inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-black/70 hover:bg-muted hover:text-ink",
+  up = false,
+  boxClassName = "relative",
 }: {
   label: string;
   button: React.ReactNode;
-  children: React.ReactNode;
+  /** The content, or a function given a way to close the popover. */
+  children: React.ReactNode | ((close: () => void) => React.ReactNode);
   align?: "left" | "right";
   width?: string;
+  buttonClassName?: string;
+  /** Opens above the button (the side bar's person card). */
+  up?: boolean;
+  boxClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -43,13 +51,13 @@ export function Popover({
   }, [open]);
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={boxClassName}>
       <button
         type="button"
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="relative inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-black/70 hover:bg-muted hover:text-ink"
+        className={buttonClassName}
       >
         {button}
       </button>
@@ -58,11 +66,11 @@ export function Popover({
           onClick={(event) => {
             if ((event.target as HTMLElement).closest("a")) setOpen(false);
           }}
-          className={`absolute top-full z-50 mt-2 ${width} max-w-[calc(100vw-1.5rem)] rounded-xl border border-line bg-surface p-2 shadow-lg ${
+          className={`absolute z-50 ${up ? "bottom-full mb-2" : "top-full mt-2"} ${width} max-w-[calc(100vw-1.5rem)] rounded-xl border border-line bg-surface p-2 shadow-lg ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
-          {children}
+          {typeof children === "function" ? children(() => setOpen(false)) : children}
         </div>
       )}
     </div>
@@ -80,13 +88,12 @@ export function NotificationMenu({ notices, footer }: { notices: Notice[]; foote
   return (
     <Popover
       label={`${t("shell.notifications")}${notices.length ? ` (${notices.length})` : ""}`}
+      buttonClassName="relative inline-flex h-[38px] w-[38px] items-center justify-center rounded-[10px] border border-[var(--kit-field-line)] bg-[var(--kit-field)] text-ink hover:bg-muted"
       button={
         <>
-          <Icon name="bell" />
+          <Icon name="bell" size={18} />
           {notices.length > 0 && (
-            <span className="absolute right-1 top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-4 text-white tabular-nums">
-              {notices.length > 9 ? "9+" : notices.length}
-            </span>
+            <span aria-hidden="true" className="absolute right-[7px] top-1.5 h-2 w-2 rounded-full border-2 border-[var(--kit-field)] bg-[#b3261e]" />
           )}
         </>
       }

@@ -1,3 +1,4 @@
+import { SetCrumbs } from "@/components/app-shell";
 import Link from "next/link";
 
 import { getT } from "@/lib/i18n/server";
@@ -35,40 +36,19 @@ export async function PageHeader({
   /** Status badges shown next to the title. */
   badges?: React.ReactNode;
 }) {
-  const t = await getT();
 
   return (
     <header className="space-y-2" data-page-header="">
-      {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav aria-label={t("page.breadcrumbs")}>
-          <ol className="flex flex-wrap items-center gap-1 text-xs text-black/60">
-            {breadcrumbs.map((crumb) => (
-              <li key={crumb.label} className="flex items-center gap-1">
-                {crumb.href ? (
-                  <Link href={crumb.href} className="rounded hover:text-ink hover:underline">
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  <span>{crumb.label}</span>
-                )}
-                <span aria-hidden="true" className="text-black/35">
-                  /
-                </span>
-              </li>
-            ))}
-            <li aria-current="page" className="max-w-[40ch] truncate font-medium text-black/75">
-              {title}
-            </li>
-          </ol>
-        </nav>
-      )}
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      {/* The pages above this one are in the top bar's breadcrumb (portal
+          redesign): a deeper page adds its own name there. */}
+      {breadcrumbs && breadcrumbs.length > 0 && typeof title === "string" && <SetCrumbs crumbs={[{ label: title }]} />}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-[min(100%,22rem)] flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-ink">{title}</h1>
+            <h1 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.7px] text-ink">{title}</h1>
             {badges}
           </div>
-          {description && <div className="mt-1.5 max-w-3xl text-sm text-black/60">{description}</div>}
+          {description && <div className="mt-[3px] max-w-3xl text-sm text-ink-muted">{description}</div>}
         </div>
         {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>

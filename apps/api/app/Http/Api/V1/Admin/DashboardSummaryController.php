@@ -20,11 +20,13 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\City;
 use App\Models\Delivery;
+use App\Models\DeliveryZone;
 use App\Models\Driver;
 use App\Models\DriverPayoutAccount;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\OrderRating;
+use App\Models\Payment;
 use App\Models\Restaurant;
 use App\Models\RestaurantDocument;
 use App\Models\RestaurantPayoutAccount;
@@ -73,7 +75,7 @@ final class DashboardSummaryController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDashboardView);
 
-        $request->validate(['city_id' => ['nullable', 'uuid']]);
+        $request->validate(['city_id' => ['nullable', 'uuid'], 'day' => ['nullable', 'in:today,yesterday']]);
         $city = $request->filled('city_id')
             ? $this->inAdminCities(City::query(), 'id')->where('public_id', (string) $request->query('city_id'))->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound))
             : null;
@@ -91,7 +93,10 @@ final class DashboardSummaryController extends Controller
         $currency = app(CityDirectory::class)->currency($cityId);
         $tz = app(CityDirectory::class)->timezone($cityId);
 
-        $now = CarbonImmutable::now($tz);
+        // "Today" up to now, or all of yesterday (the overview's day picker).
+        $yesterday = $request->query('day') === 'yesterday';
+        $clock = CarbonImmutable::now($tz);
+        $now = $yesterday ? $clock->subDay()->endOfDay() : $clock;
         $today = $now->startOfDay();
         $lastWeek = $today->subWeek();
         // The same moment of the day, a week ago.
@@ -107,6 +112,8 @@ final class DashboardSummaryController extends Controller
             'generated_at' => $now->toIso8601String(),
             'currency' => $currency,
             'timezone' => $tz,
+            // The city the figures are for; with none chosen, the only one there is.
+            'city_name' => $city?->getAttribute('name') ?? (City::query()->count() === 1 ? City::query()->value('name') : null),
 
             'today' => $this->day($orders, $today, $now, $currency),
             'same_day_last_week' => $this->day($orders, $lastWeek, $lastWeekNow, $currency),
@@ -132,6 +139,7 @@ final class DashboardSummaryController extends Controller
                     'escalated_at' => $d->getAttribute('escalated_at')?->toIso8601String(),
                 ])->values()->all(),
 
+            'day' => $yesterday ? 'yesterday' : 'today',
             'by_hour' => [
                 'today' => $this->byHour($orders, $today, $now),
                 'same_day_last_week' => $this->byHour($orders, $lastWeek, $lastWeek->endOfDay()),
@@ -151,6 +159,18 @@ final class DashboardSummaryController extends Controller
                 'late_reason' => $o['late_reason'],
                 'minutes_late' => $o['minutes_late'],
             ], array_slice($late, 0, self::LATE_LISTED)),
+
+            // Each zone this minute and today (portal redesign: "Zones right now").
+            'zones' => $this->zones($orders, $today, $now, $cityId),
+
+            // The day's best restaurants by sales, with the zone of their busiest branch.
+            'top_restaurants' => $this->topRestaurants($orders, $today, $now, $currency),
+
+            // Payments owed back to customers and not paid yet.
+            'refunds_waiting' => $this->refundsWaiting($cityId, $clock),
+
+            'restaurants_open' => Restaurant::query()->where('status', RestaurantStatus::Active->value)
+                ->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId))->count(),
 
             // Work waiting for a decision, each with its own page.
             'queues' => [
@@ -233,25 +253,136 @@ final class DashboardSummaryController extends Controller
      * Hours not reached yet today are left out rather than shown as zero.
      *
      * @param  callable(): Builder<Order>  $orders
-     * @return list<array{hour: int, orders: int}>
+     * @return list<array{hour: int, orders: int, gmv_minor: int, cancelled: int, delivery_minutes: ?int}>
      */
     private function byHour(callable $orders, CarbonImmutable $from, CarbonImmutable $until): array
     {
         $tz = $from->getTimezone()->getName();
 
-        $counts = $orders()
+        $placed = $orders()
             ->where('placed_at', '>=', $from->utc())
             ->where('placed_at', '<=', $until->utc())
             ->selectRaw('extract(hour from placed_at at time zone ?)::int as hour, count(*) as n', [$tz])
+            ->selectRaw('coalesce(sum(total_centimes) filter (where status <> ?), 0) as gmv', [OrderStatus::Cancelled->value])
             ->groupBy('hour')
-            ->toBase()->get()
-            ->mapWithKeys(fn ($r): array => [(int) $r->hour => (int) $r->n]);
+            ->toBase()->get()->keyBy(fn ($r): int => (int) $r->hour);
+
+        $delivered = $orders()->where('status', OrderStatus::Delivered)
+            ->where('delivered_at', '>=', $from->utc())
+            ->where('delivered_at', '<=', $until->utc())
+            ->selectRaw('extract(hour from delivered_at at time zone ?)::int as hour', [$tz])
+            ->selectRaw('avg(extract(epoch from (delivered_at - placed_at))) as seconds')
+            ->groupBy('hour')
+            ->toBase()->get()->keyBy(fn ($r): int => (int) $r->hour);
+
+        $cancelled = $orders()->where('status', OrderStatus::Cancelled)
+            ->where('cancelled_at', '>=', $from->utc())
+            ->where('cancelled_at', '<=', $until->utc())
+            ->selectRaw('extract(hour from cancelled_at at time zone ?)::int as hour, count(*) as n', [$tz])
+            ->groupBy('hour')
+            ->toBase()->get()->keyBy(fn ($r): int => (int) $r->hour);
 
         $hours = [];
         for ($hour = 0; $hour <= $until->hour; $hour++) {
-            $hours[] = ['hour' => $hour, 'orders' => (int) ($counts[$hour] ?? 0)];
+            $seconds = $delivered[$hour]->seconds ?? null;
+            $hours[] = [
+                'hour' => $hour,
+                'orders' => (int) ($placed[$hour]->n ?? 0),
+                'gmv_minor' => (int) ($placed[$hour]->gmv ?? 0),
+                'cancelled' => (int) ($cancelled[$hour]->n ?? 0),
+                'delivery_minutes' => $seconds === null ? null : (int) round(((float) $seconds) / 60),
+            ];
         }
 
         return $hours;
+    }
+
+    /**
+     * Live orders, average delivery time and the share delivered by the
+     * promised time, by the delivery zone of the branch. Busiest first.
+     *
+     * @param  callable(): Builder<Order>  $orders
+     * @return list<array{zone: string, live: int, delivery_minutes: ?int, on_time_percent: ?int}>
+     */
+    private function zones(callable $orders, CarbonImmutable $from, CarbonImmutable $until, ?int $cityId): array
+    {
+        $live = $orders()->whereIn('orders.status', ['placed', 'accepted', 'preparing', 'ready', 'dispatched', 'picked_up'])
+            ->join('branches as zb', 'zb.id', '=', 'orders.branch_id')->whereNotNull('zb.delivery_zone_id')
+            ->selectRaw('zb.delivery_zone_id as zone, count(*) as n')->groupBy('zb.delivery_zone_id')
+            ->toBase()->pluck('n', 'zone');
+
+        $done = $orders()->where('orders.status', OrderStatus::Delivered)
+            ->where('orders.delivered_at', '>=', $from->utc())->where('orders.delivered_at', '<=', $until->utc())
+            ->join('branches as zb', 'zb.id', '=', 'orders.branch_id')->whereNotNull('zb.delivery_zone_id')
+            ->selectRaw('zb.delivery_zone_id as zone')
+            ->selectRaw('avg(extract(epoch from (orders.delivered_at - orders.placed_at))) as seconds')
+            ->selectRaw('count(*) filter (where orders.promised_arrival_at is not null) as promised')
+            ->selectRaw('count(*) filter (where orders.promised_arrival_at is not null and orders.delivered_at <= orders.promised_arrival_at) as on_time')
+            ->groupBy('zb.delivery_zone_id')->toBase()->get()->keyBy('zone');
+
+        $ids = collect($live->keys())->merge($done->keys())->unique()->values()->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        return DeliveryZone::query()->whereIn('id', $ids)
+            ->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId))
+            ->get(['id', 'name'])
+            ->map(function (DeliveryZone $z) use ($live, $done): array {
+                $d = $done[$z->id] ?? null;
+                $promised = (int) ($d->promised ?? 0);
+
+                return [
+                    'zone' => (string) $z->name,
+                    'live' => (int) ($live[$z->id] ?? 0),
+                    'delivery_minutes' => isset($d->seconds) ? (int) round(((float) $d->seconds) / 60) : null,
+                    'on_time_percent' => $promised > 0 ? (int) round(100 * (int) $d->on_time / $promised) : null,
+                ];
+            })
+            ->sortByDesc('live')->take(6)->values()->all();
+    }
+
+    /**
+     * @param  callable(): Builder<Order>  $orders
+     * @return list<array{name: string, zone: ?string, orders: int, gmv_minor: int}>
+     */
+    private function topRestaurants(callable $orders, CarbonImmutable $from, CarbonImmutable $until, string $currency): array
+    {
+        $rows = $orders()
+            ->where('orders.placed_at', '>=', $from->utc())->where('orders.placed_at', '<=', $until->utc())
+            ->where('orders.status', '<>', OrderStatus::Cancelled->value)->where('orders.currency', $currency)
+            ->join('branches as tb', 'tb.id', '=', 'orders.branch_id')
+            ->selectRaw('tb.restaurant_id as restaurant, count(*) as n, sum(orders.total_centimes) as gmv')
+            ->selectRaw('mode() within group (order by tb.delivery_zone_id) as zone')
+            ->groupBy('tb.restaurant_id')->orderByDesc('gmv')->limit(4)
+            ->toBase()->get();
+
+        $names = Restaurant::query()->whereIn('id', $rows->pluck('restaurant'))->pluck('name', 'id');
+        $zones = DeliveryZone::query()->whereIn('id', $rows->pluck('zone')->filter())->pluck('name', 'id');
+
+        return $rows->map(fn ($r): array => [
+            'name' => (string) ($names[$r->restaurant] ?? ''),
+            'zone' => $r->zone !== null ? ($zones[$r->zone] ?? null) : null,
+            'orders' => (int) $r->n,
+            'gmv_minor' => (int) $r->gmv,
+        ])->values()->all();
+    }
+
+    /** @return array{count: int, amount_minor: int, oldest_minutes: ?int} */
+    private function refundsWaiting(?int $cityId, CarbonImmutable $now): array
+    {
+        $row = $this->inAdminCities(Payment::query(), 'order.branch.city_id')
+            ->when($cityId !== null, fn ($q) => $q->whereHas('order.branch', fn ($b) => $b->where('city_id', $cityId)))
+            ->whereNotNull('refund_required_at')->whereNull('refunded_at')
+            ->selectRaw('count(*) as n, coalesce(sum(amount_centimes), 0) as amount, min(refund_required_at) as oldest')
+            ->toBase()->first();
+
+        $oldest = $row->oldest ?? null;
+
+        return [
+            'count' => (int) ($row->n ?? 0),
+            'amount_minor' => (int) ($row->amount ?? 0),
+            'oldest_minutes' => $oldest === null ? null : (int) max(0, CarbonImmutable::parse($oldest)->diffInMinutes($now, true)),
+        ];
     }
 }

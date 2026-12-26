@@ -198,7 +198,8 @@ describe("network access (docs/ops/admin-vpn.md)", () => {
     }));
     view = await render(await ConsoleLayout({ children: <p>page</p> }));
     assert.match(view.text(), /2 requests to use the console from new addresses are waiting/);
-    assert.match(view.text(), /Network access/);
+    // Network access sits under "Cities, team, settings" in the menu (portal redesign).
+    assert.match(view.text(), /Cities, team, settings/);
     await view.unmount();
 
     resetNext();

@@ -8,6 +8,7 @@ use App\Application\Dispatch\DispatchService;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Promotions\OfferReview;
 use App\Models\Branch;
+use App\Models\DeliveryZone;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\OrderRating;
@@ -147,6 +148,45 @@ final class DashboardSummaryTest extends TestCase
         $this->assertSame(1, $data['live']['escalated']);
         $this->assertSame($delivery->public_id, $data['escalated'][0]['delivery_id']);
         $this->assertSame('no_driver', $data['escalated'][0]['reason']);
+    }
+
+    #[Test]
+    public function it_gives_zones_top_restaurants_and_yesterday(): void
+    {
+        $zone = DeliveryZone::factory()->create(['name' => 'Gombe', 'city_id' => $this->branch->city_id]);
+        $this->branch->update(['delivery_zone_id' => $zone->id]);
+
+        // Today: one delivered on time, one late, one live.
+        Order::factory()->status(OrderStatus::Delivered)->create([
+            'branch_id' => $this->branch->id, 'placed_at' => '2026-12-09 08:30:00', 'delivered_at' => '2026-12-09 09:00:00', 'promised_arrival_at' => '2026-12-09 09:10:00',
+        ]);
+        Order::factory()->status(OrderStatus::Delivered)->create([
+            'branch_id' => $this->branch->id, 'placed_at' => '2026-12-09 09:00:00', 'delivered_at' => '2026-12-09 10:00:00', 'promised_arrival_at' => '2026-12-09 09:40:00',
+        ]);
+        Order::factory()->create(['branch_id' => $this->branch->id, 'placed_at' => '2026-12-09 10:30:00']);
+        // Yesterday: one.
+        Order::factory()->status(OrderStatus::Delivered)->create([
+            'branch_id' => $this->branch->id, 'placed_at' => '2026-12-08 18:00:00', 'delivered_at' => '2026-12-08 18:30:00',
+        ]);
+
+        $data = $this->actingAs($this->admin)->getJson('/api/v1/admin/dashboard/summary')->assertOk()->json('data');
+
+        $this->assertSame('today', $data['day']);
+        $this->assertSame([['zone' => 'Gombe', 'live' => 1, 'delivery_minutes' => 45, 'on_time_percent' => 50]], $data['zones']);
+        $this->assertSame(3, $data['top_restaurants'][0]['orders']);
+        $this->assertSame('Gombe', $data['top_restaurants'][0]['zone']);
+        $this->assertSame(['count' => 0, 'amount_minor' => 0, 'oldest_minutes' => null], $data['refunds_waiting']);
+        // The hour chart carries sales and delivery time too.
+        $nine = collect($data['by_hour']['today'])->firstWhere('hour', 9);
+        $this->assertSame(1, $nine['orders']);
+        $this->assertSame(1100000, $nine['gmv_minor']);
+        // Delivered at 10:00 on Kinshasa's clock, in 30 minutes.
+        $this->assertSame(30, collect($data['by_hour']['today'])->firstWhere('hour', 10)['delivery_minutes']);
+
+        $before = $this->actingAs($this->admin)->getJson('/api/v1/admin/dashboard/summary?day=yesterday')->assertOk()->json('data');
+        $this->assertSame('yesterday', $before['day']);
+        $this->assertSame(1, $before['today']['orders']);
+        $this->assertCount(24, $before['by_hour']['today']);
     }
 
     #[Test]
