@@ -101,7 +101,7 @@ final class FleetPartnerController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190'],
-            'role' => ['required', Rule::in([FleetMember::OWNER, FleetMember::DISPATCHER])],
+            'role' => ['required', Rule::in(FleetMember::ROLES)],
         ]);
 
         $result = $this->fleets->addMember($this->find($fleet), $validated['name'], $validated['email'], $validated['role'], $request->user());

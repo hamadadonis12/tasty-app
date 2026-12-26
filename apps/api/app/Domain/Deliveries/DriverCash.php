@@ -25,4 +25,12 @@ interface DriverCash
      * @return array<string, int> currency => minor units
      */
     public function heldBy(int $driverId): array;
+
+    /**
+     * The driver's latest hand-ins, to TastyLife or to their delivery
+     * company, newest first, so the app shows each one was recorded.
+     *
+     * @return list<array{to: string, amount_minor: int, currency: string, at: ?string}>
+     */
+    public function recentHandIns(int $driverId, int $limit = 5): array;
 }

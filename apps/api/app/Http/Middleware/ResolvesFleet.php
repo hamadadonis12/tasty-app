@@ -19,7 +19,10 @@ use Symfony\Component\HttpFoundation\Response;
  * so none can be pointed at another company's drivers. A suspended fleet's
  * people are refused here, with the reason TastyLife gave.
  *
- * `fleet:owner` lets only the fleet's owners through (money, team).
+ * `fleet:owner` lets only the fleet's owners through (team); `fleet:money`
+ * owners and accountants (payouts, statements); `fleet:ops` owners and
+ * dispatchers (live board, drivers, shifts); `fleet:any` everyone of the
+ * company (who am I, the side bar, Message TastyLife).
  *
  * Sets `fleet_member` (the membership), and plain `fleet_id`, `fleet_role`
  * and `fleet_city_id` for endpoints of modules that do not read Drivers'
@@ -45,6 +48,12 @@ final class ResolvesFleet
 
         if ($need === 'owner' && ! $member->isOwner()) {
             return ApiResponse::error(ErrorCode::Forbidden, [], __('Only the company owner can do this.'));
+        }
+        if ($need === 'money' && ! $member->seesMoney()) {
+            return ApiResponse::error(ErrorCode::Forbidden, [], __('Only the company owner can do this.'));
+        }
+        if (($need === null || $need === 'ops') && ! $member->runsOperations()) {
+            return ApiResponse::error(ErrorCode::Forbidden);
         }
 
         $request->attributes->set('fleet_member', $member);

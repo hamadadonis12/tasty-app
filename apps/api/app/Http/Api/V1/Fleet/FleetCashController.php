@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Fleet;
 
+use App\Application\Realtime\EventBus;
 use App\Application\Settlements\FleetCash;
 use App\Domain\Drivers\FleetRoster;
 use App\Domain\Shared\ErrorCode;
@@ -32,6 +33,12 @@ final class FleetCashController extends Controller
         $driverId = $roster->driverIdIn($fleetId, $driver) ?? throw DomainException::of(ErrorCode::NotFound);
 
         $entry = $cash->receiveFromDriver($fleetId, $driverId, (int) $validated['amount_minor'], $validated['currency'], $request->user(), $validated['note'] ?? null);
+
+        // The driver sees in the app that the company recorded it.
+        $roster->tellDriver($driverId, EventBus::translatable('Your company recorded :amount :currency handed in.'), [
+            'amount' => number_format($entry->amount_minor / 100, 0, ',', ' '),
+            'currency' => (string) $entry->currency,
+        ], 'fleet.cash_received');
 
         return ApiResponse::data([
             'amount_minor' => $entry->amount_minor,

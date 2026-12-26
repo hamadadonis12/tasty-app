@@ -1488,4 +1488,112 @@ class AppLocalizationsLua extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get shiftRequestOpen => 'Shintulula mukalu anyi lomba dituku dia kuikisha';
+
+  @override
+  String shiftRequestsWaiting(String count) {
+    return 'Dilomba $count didi ditekemena kompanyi webe';
+  }
+
+  @override
+  String get shiftRequestTitle => 'Shintulula mukalu anyi lomba dituku dia kuikisha';
+
+  @override
+  String shiftRequestIntro(String fleet) {
+    return '$fleet neandamune mu mikenji ya application.';
+  }
+
+  @override
+  String get shiftRequestSwap => 'Pesha mukalu';
+
+  @override
+  String get shiftRequestDayOff => 'Dituku dia kuikisha';
+
+  @override
+  String get shiftRequestNoShifts => 'Kakuena mukalu wa kupesha to.';
+
+  @override
+  String get shiftRequestAlreadyAsked => 'Wakadi mulombe';
+
+  @override
+  String get shiftRequestPickDay => 'Sungula dituku';
+
+  @override
+  String get shiftRequestNote => 'Bua tshinyi (bu musue)';
+
+  @override
+  String get shiftRequestSend => 'Tuma kudi kompanyi wanyi';
+
+  @override
+  String get shiftRequestSending => 'Tudi tutuma…';
+
+  @override
+  String get shiftRequestSent => 'Mutuma. Kompanyi webe neandamune mu mikenji yebe.';
+
+  @override
+  String get shiftRequestYours => 'Malomba ebe';
+
+  @override
+  String shiftRequestSwapLine(String date, String time) {
+    return 'Kupesha $date ku $time';
+  }
+
+  @override
+  String shiftRequestDayOffLine(String day) {
+    return 'Kuikisha $day';
+  }
+
+  @override
+  String get shiftRequestPending => 'Didi ditekemena kompanyi webe';
+
+  @override
+  String get shiftRequestApproved => 'Bakitabija';
+
+  @override
+  String get shiftRequestDeclined => 'Kabakitabija to';
+
+  @override
+  String get shiftRequestWithdrawn => 'Wakadipingaja';
+
+  @override
+  String get shiftRequestTakeBack => 'Pingaja';
+
+  @override
+  String get inboxTitle => 'Mikenji';
+
+  @override
+  String get inboxEmpty => 'Kakuena mukenji to. Mikenji ya kompanyi webe ne mandamuna a malomba ebe adi amueneka muaba eu.';
+
+  @override
+  String inboxUnread(String count) {
+    return '$count mipia';
+  }
+
+  @override
+  String get companyYourCompany => 'Kompanyi webe wa malambula';
+
+  @override
+  String companyCall(String phone) {
+    return 'Bikila $phone';
+  }
+
+  @override
+  String get companyPausedShort => 'Mukuimanyike katataka';
+
+  @override
+  String companyPaused(String company) {
+    return '$company mukuimanyike. Kuena upeta mikomande to too pababakupingaja.';
+  }
+
+  @override
+  String companyPausedBecause(String company, String reason) {
+    return '$company mukuimanyike: $reason. Kuena upeta mikomande to too pababakupingaja.';
+  }
+
+  @override
+  String cashLastHandIn(String amount) {
+    return 'Dipesha dia ndekelu difunda: $amount';
+  }
 }

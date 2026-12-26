@@ -6,10 +6,12 @@ namespace App\Application\Drivers;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Realtime\EventBus;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Drivers\FleetRoster;
 use App\Domain\Drivers\KycStatus;
+use App\Domain\Providers\SmsSender;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\City;
@@ -38,6 +40,9 @@ use Illuminate\Support\Str;
  */
 final class Fleets implements FleetRoster
 {
+    /** The languages the app link can be texted in. */
+    public const INVITE_LANGUAGES = ['fr', 'en', 'ln', 'sw', 'lua'];
+
     /** A driver who left a fleet: no orders until TastyLife decides. */
     public const UNASSIGNED = 'unassigned';
 
@@ -154,6 +159,19 @@ final class Fleets implements FleetRoster
      * Take a login off the fleet. Its sessions end at once. The fleet's last
      * owner stays, so there is always someone who can manage the team.
      */
+    public function changeRole(FleetMember $member, string $role, User $actor): void
+    {
+        if ($member->isOwner() && $role !== FleetMember::OWNER
+            && FleetMember::query()->where('fleet_partner_id', $member->fleet_partner_id)->where('role', FleetMember::OWNER)->count() === 1) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'member' => [__('A delivery company always keeps one owner. Add another owner first.')],
+            ]);
+        }
+        $before = (string) $member->getAttribute('role');
+        $member->forceFill(['role' => $role])->save();
+        $this->audit->record('fleet.member.role_changed', $member, $actor, before: ['role' => $before], after: ['role' => $role]);
+    }
+
     public function removeMember(FleetMember $member, User $actor): void
     {
         if ($member->isOwner() && FleetMember::query()->where('fleet_partner_id', $member->fleet_partner_id)->where('role', FleetMember::OWNER)->count() === 1) {
@@ -250,6 +268,7 @@ final class Fleets implements FleetRoster
     {
         $driver->forceFill(['fleet_paused_at' => now(), 'fleet_paused_reason' => $reason])->save();
         $this->audit->record('fleet.driver.paused', $driver, $actor, $reason);
+        $this->tell($driver, EventBus::translatable('Your company paused you: :reason'), ['reason' => $reason], 'fleet.paused');
 
         return $driver;
     }
@@ -258,6 +277,7 @@ final class Fleets implements FleetRoster
     {
         $driver->forceFill(['fleet_paused_at' => null, 'fleet_paused_reason' => null])->save();
         $this->audit->record('fleet.driver.resumed', $driver, $actor);
+        $this->tell($driver, EventBus::translatable('Your company resumed you. You can take orders again.'), [], 'fleet.resumed');
 
         return $driver;
     }
@@ -270,6 +290,7 @@ final class Fleets implements FleetRoster
     {
         $this->refuseWhileDelivering($driver);
         $fleetId = $driver->getAttribute('fleet_partner_id');
+        $fleetName = (string) ($driver->fleetPartner?->getAttribute('name') ?? '');
 
         DB::transaction(function () use ($driver, $fleetId, $actor, $reason): void {
             $driver->forceFill([
@@ -285,7 +306,27 @@ final class Fleets implements FleetRoster
             $this->audit->record('fleet.driver.released', $driver, $actor, $reason, ['fleet_partner_id' => $fleetId], ['shifts_cancelled' => $cancelled]);
         });
 
+        if ($fleetName !== '') {
+            app(EventBus::class)->notify((int) $driver->user_id, 'driver', [EventBus::translatable(':fleet'), EventBus::translatable('You no longer work for :fleet.')],
+                ['fleet' => $fleetName], ['type' => 'fleet.released']);
+        }
+
         return $driver;
+    }
+
+    /**
+     * A line in the driver's app inbox and a push, titled with the company's name.
+     *
+     * @param  array<string, string>  $replace
+     */
+    private function tell(Driver $driver, string $message, array $replace, string $type): void
+    {
+        $fleet = $driver->fleetPartner;
+        if ($fleet === null) {
+            return;
+        }
+        app(EventBus::class)->notify((int) $driver->user_id, 'driver', [EventBus::translatable(':fleet'), $message],
+            ['fleet' => (string) $fleet->getAttribute('name')] + $replace, ['type' => $type]);
     }
 
     /** The fleet a portal login runs, with its role, or null. */
@@ -334,11 +375,47 @@ final class Fleets implements FleetRoster
                 'vehicle_type' => $data['vehicle_type'],
                 'plate' => isset($data['plate']) && trim((string) $data['plate']) !== '' ? mb_strtoupper(trim((string) $data['plate'])) : null,
                 'invited_by' => $actor->id,
+                'language' => isset($data['language']) && in_array($data['language'], self::INVITE_LANGUAGES, true) ? $data['language'] : 'fr',
             ]);
             $this->audit->record('fleet.driver.invited', $fleet, $actor, after: ['name' => $invite->getAttribute('name')]);
 
             return ['driver' => null, 'invite' => $invite];
         });
+    }
+
+    /**
+     * Text the driver the company added a link to the driver app, in the
+     * language the company picked (logistics portal redesign). Never claims
+     * a text went when no SMS provider is set up.
+     *
+     * @return 'sent'|'not_configured'|'failed'
+     */
+    public function sendInviteSms(int $fleetId, string $invitePublicId, User $actor): string
+    {
+        $invite = FleetDriverInvite::query()->where('fleet_partner_id', $fleetId)->where('public_id', $invitePublicId)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        if (! $invite->isOpen()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['invite' => [__('This driver already joined, or was already taken off the list.')]]);
+        }
+        $sms = app(SmsSender::class);
+        if (! $sms->isConfigured()) {
+            return 'not_configured';
+        }
+
+        $language = (string) ($invite->getAttribute('language') ?? 'fr');
+        $link = (string) (config('client_config.apps.driver.android.store_url') ?? config('app.url'));
+        $text = __(':fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link', [
+            'fleet' => (string) $invite->fleet?->getAttribute('name'),
+            'link' => $link,
+        ], $language);
+        $result = $sms->send((string) $invite->getAttribute('phone'), $text);
+        if (! $result['delivered'] && ! $result['simulated']) {
+            return 'failed';
+        }
+        $invite->forceFill(['sms_sent_at' => now()])->save();
+        $this->audit->record('fleet.driver.invite_texted', $invite->fleet, $actor, after: ['name' => $invite->getAttribute('name')]);
+
+        return 'sent';
     }
 
     /** The fleet takes back a driver it added who has not signed up yet. */
@@ -391,6 +468,14 @@ final class Fleets implements FleetRoster
         $id = FleetPartner::query()->where('public_id', $fleetPublicId)->value('id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    public function tellDriver(int $driverId, string $message, array $replace, string $type): void
+    {
+        $driver = Driver::query()->find($driverId);
+        if ($driver !== null) {
+            $this->tell($driver, $message, $replace, $type);
+        }
     }
 
     public function fleetIdOfDriver(int $driverId): ?int

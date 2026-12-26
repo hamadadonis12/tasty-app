@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { deliveryDetail, messageDrivers, refreshLive, releaseDelivery } from "@/lib/actions";
 import { clock, initials, money } from "@/lib/format";
-import { colourOf, deliveryOf, driversIn, type LiveTab } from "@/lib/live";
+import { colourOf, deliveryOf } from "@/lib/live";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { DeliveryDetail, LiveDriver, LiveSnapshot, Me } from "@/lib/types";
 import { useIntentKey } from "@/lib/intent-key";
 import { ChatIcon, PhoneIcon, SearchIcon } from "./icons";
+import { Avatar, Kpi, PageHead, Pill } from "./kit";
 import { useT } from "./i18n";
 import { LiveMap } from "./live-map";
 import { Notice, ReasonForm, Sheet } from "./sheet";
@@ -18,24 +20,38 @@ const REFRESH_MS = 10_000;
 type Props = { initial: LiveSnapshot | null; me: Me; tileUrl: string; attribution: string };
 
 /**
- * The live page: the map fills the screen and three glass panels float over
- * it, as in the approved design. The header counts the fleet; the left panel
- * lists drivers by what they are doing; the right one shows the chosen
- * driver's order and what needs someone now. Refreshed every ten seconds
- * while the tab is visible.
+ * The live board of the approved design (Dec 2026): four figure cards, the
+ * map with "Needs you" over it, and the drivers on shift beside it ("List
+ * only" hides the map). Choosing a driver opens their order with Call,
+ * Message and Hand back. Refreshed every ten seconds while the tab is visible.
  */
 export function LiveBoard({ initial, me, tileUrl, attribution }: Props) {
   const t = useT();
   const tz = me.city.timezone ?? "Africa/Kinshasa";
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(initial);
   const [stale, setStale] = useState(initial === null);
-  const [tab, setTab] = useState<LiveTab>("road");
+  const [view, setView] = useState<"map" | "list">("map");
+  const [rightTab, setRightTab] = useState<"all" | "late" | "free">("all");
+  const [detailOpen, setDetailOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(() => initial?.drivers.find((d) => d.status === "delivering")?.driver_id ?? null);
   const [loaded, setLoaded] = useState<{ id: string; detail: DeliveryDetail | null } | null>(null);
   const [messageTo, setMessageTo] = useState<LiveDriver | "all" | null>(null);
   const [handBack, setHandBack] = useState(false);
-  const [now, setNow] = useState(() => new Date().toISOString());
+  const [, setNow] = useState(() => new Date().toISOString());
+  const params = useSearchParams();
+  const wanted = params.get("delivery");
+
+  // From the top bar's search: open the driver carrying that order, once per address.
+  const [seenWanted, setSeenWanted] = useState<string | null>(null);
+  if (wanted !== seenWanted && snapshot !== null) {
+    setSeenWanted(wanted);
+    const driver = wanted === null ? undefined : snapshot.drivers.find((d) => d.delivery_id === wanted);
+    if (driver) {
+      setSelected(driver.driver_id);
+      setDetailOpen(true);
+    }
+  }
 
   useEffect(() => {
     const tick = async () => {
@@ -72,7 +88,6 @@ export function LiveBoard({ initial, me, tileUrl, attribution }: Props) {
 
   const choose = useCallback((driverId: string) => setSelected(driverId), []);
 
-  const list = useMemo(() => (snapshot ? driversIn(snapshot, tab, search) : []), [snapshot, tab, search]);
 
   if (snapshot === null) {
     return (
@@ -86,153 +101,257 @@ export function LiveBoard({ initial, me, tileUrl, attribution }: Props) {
   }
 
   const counts = snapshot.counts;
-  const tabCount = (which: LiveTab) => driversIn(snapshot, which, "").length;
   const liveDelivery = selectedDriver ? deliveryOf(snapshot, selectedDriver) : undefined;
 
+  const extra = snapshot.extra ?? null;
+  const late = snapshot.drivers.filter((d) => {
+    const delivery = deliveryOf(snapshot, d);
+    return (delivery?.late ?? false) || d.status === "idle";
+  });
+  const onShiftList = snapshot.drivers.filter((d) => ["free", "idle", "delivering"].includes(d.status));
+  const rows = (rightTab === "late" ? late : rightTab === "free" ? onShiftList.filter((d) => d.status === "free") : onShiftList).filter(
+    (d) => search === "" || (d.name ?? "").toLowerCase().includes(search.toLowerCase()) || (d.plate ?? "").toLowerCase().includes(search.toLowerCase()),
+  );
+  const atRestaurant = snapshot.drivers.filter((d) => deliveryOf(snapshot, d)?.step === 2).length;
+  const lastWeek = extra?.delivered_last_week ?? null;
+  const diff = lastWeek === null ? null : counts.delivered_today - lastWeek;
+
   return (
-    <div className="live">
-      <LiveMap
-        snapshot={snapshot}
-        selectedDriverId={selected}
-        onSelect={choose}
-        tileUrl={tileUrl}
-        attribution={attribution}
-        padding={{ left: 360, right: 380, top: 110, bottom: 60 }}
-      />
-
-      {/* The panels float over the map; the map stays usable between them. */}
-      <div className="pointer-events-none absolute inset-5 z-[500] flex flex-col gap-3">
-        {/* Header: the fleet at a glance. */}
-        <header className="glass pointer-events-auto flex flex-wrap items-center gap-x-6 gap-y-3 px-[18px] py-3.5">
-          <div className="flex items-baseline gap-3">
-            <h1 className="display m-0 text-[26px] text-strong">{t("live.title")}</h1>
-            <span className="num text-[13px] text-ink-2">
-              {me.city.name} {clock(now, tz)}
-            </span>
-          </div>
-          <div className="num flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
-            <Kpi value={counts.online} label={t("live.online")} />
-            <Kpi value={counts.delivering} label={t("live.delivering")} />
-            <Kpi value={counts.idle} label={t("live.idle")} colour={counts.idle > 0 ? "var(--amber)" : undefined} />
-            <Kpi value={counts.late} label={t("live.late")} colour={counts.late > 0 ? "var(--tomato)" : undefined} />
-            <Kpi value={counts.on_time_percent === null ? "–" : `${counts.on_time_percent}%`} label={t("live.onTime")} />
-          </div>
-          <div className="ml-auto flex flex-wrap gap-2.5">
-            <label className="flex h-[38px] w-[200px] items-center gap-2 rounded-[10px] border border-line bg-map px-3 text-ink-3">
-              <SearchIcon />
-              <input
-                aria-label={t("live.search")}
-                placeholder={t("live.searchPlaceholder")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full border-0 bg-transparent text-[13px] text-ink outline-none"
-              />
-            </label>
-            <button type="button" className="btn btn-primary h-[38px]" onClick={() => setMessageTo("all")} disabled={counts.drivers === 0}>
-              {t("live.message")}
-            </button>
-          </div>
-        </header>
-
-        <div className="flex min-h-0 flex-1 justify-between gap-3">
-          {/* Left: the drivers, by what they are doing. */}
-          <section aria-label={t("live.listLabel")} className="glass pointer-events-auto flex w-[320px] flex-col overflow-hidden max-md:hidden">
-            <div role="tablist" className="flex gap-1 px-3 pt-3">
-              <TabButton selected={tab === "road"} onClick={() => setTab("road")} label={t("live.tabRoad")} count={tabCount("road")} colour="var(--saffron)" />
-              <TabButton selected={tab === "free"} onClick={() => setTab("free")} label={t("live.tabFree")} count={tabCount("free")} colour="var(--mint)" />
-              <TabButton selected={tab === "idle"} onClick={() => setTab("idle")} label={t("live.tabIdle")} count={tabCount("idle")} colour="var(--amber)" />
-              <TabButton selected={tab === "off"} onClick={() => setTab("off")} label={t("live.tabOff")} count={tabCount("off")} />
-            </div>
-            <div className="flex flex-col gap-0.5 overflow-auto px-2 pt-2 pb-3">
-              {snapshot.drivers.length === 0 ? (
-                <p className="m-3 text-[13px] leading-relaxed text-ink-2">{t("live.noDrivers")}</p>
-              ) : list.length === 0 ? (
-                <p className="m-3 text-[13px] text-ink-3">{t("live.emptyList")}</p>
-              ) : (
-                list.map((driver) => (
-                  <DriverCard key={driver.driver_id} driver={driver} snapshot={snapshot} selected={driver.driver_id === selected} onSelect={choose} />
-                ))
-              )}
-            </div>
-          </section>
-
-          {/* Right: the chosen driver's order, then what needs someone now. */}
-          <div className="pointer-events-auto flex w-[340px] flex-col gap-3 overflow-auto max-md:hidden">
-            <section aria-label={t("live.order", { reference: "", area: "" })} className="glass flex flex-col gap-4 p-5">
-              {selectedDriver === null ? (
-                <p className="m-0 text-[13px] text-ink-2">{t("live.selectHint")}</p>
-              ) : (
-                <SelectedDriver
-                  driver={selectedDriver}
-                  delivery={liveDelivery}
-                  detail={detail}
-                  tz={tz}
-                  onMessage={() => setMessageTo(selectedDriver)}
-                  onHandBack={() => setHandBack(true)}
-                />
-              )}
-            </section>
-
-            <section aria-label={t("live.needsYou")} className="glass p-5">
-              <h2 className="display m-0 mb-3 text-[15px] text-strong">{t("live.needsYou")}</h2>
-              {snapshot.alerts.length === 0 ? (
-                <p className="m-0 text-[13px] text-ink-3">{t("live.allGood")}</p>
-              ) : (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                  {snapshot.alerts.map((alert, i) => (
-                    <li key={`${alert.kind}-${alert.driver_id}-${i}`}>
-                      <button
-                        type="button"
-                        onClick={() => alert.driver_id && choose(alert.driver_id)}
-                        className="flex w-full items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-2 py-2 text-left text-[13px] text-ink hover:bg-hover"
-                      >
-                        <span className="dot" style={{ background: alert.kind === "late" || alert.kind === "cash_limit" ? "var(--tomato)" : "var(--amber)" }} />
-                        <span className="flex-1">{alertText(t, alert.kind, alert.name ?? "", alert.minutes)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+    <main className="main">
+      <PageHead title={t("live.title")} intro={t("live.intro")}>
+        <div className="seg" role="group" aria-label={t("live.view")}>
+          <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}>
+            {t("live.mapAndList")}
+          </button>
+          <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
+            {t("live.listOnly")}
+          </button>
         </div>
+        <button type="button" className="btn-ink" onClick={() => setMessageTo("all")} disabled={counts.drivers === 0}>
+          {t("live.message")}
+        </button>
+      </PageHead>
+
+      <div className="kpis">
+        <Kpi
+          dark
+          label={t("live.onlineNow")}
+          value={extra && extra.planned_now > 0 ? t("live.xOfY", { x: counts.online, y: extra.planned_now }) : String(counts.online)}
+          note={extra && extra.short_now > 0 ? t("live.shortForRush", { count: extra.short_now }) : extra && extra.planned_now > 0 ? t("live.allOnShift") : null}
+          trend={extra && extra.short_now > 0 ? "down" : extra && extra.planned_now > 0 ? "up" : null}
+        />
+        <Kpi
+          label={t("live.deliveriesToday")}
+          value={String(counts.delivered_today)}
+          note={diff === null ? null : diff === 0 ? t("live.sameAsLastWeek") : t(diff > 0 ? "live.moreThanLastWeek" : "live.fewerThanLastWeek", { count: Math.abs(diff) })}
+          trend={diff === null || diff === 0 ? null : diff > 0 ? "up" : "down"}
+          series={extra ? cumulative(extra.hourly_delivered) : undefined}
+          colour="#FF9930"
+        />
+        <Kpi
+          label={t("live.onTimeToday")}
+          value={counts.on_time_percent === null ? "–" : `${counts.on_time_percent}%`}
+          note={counts.late > 0 ? t("live.lateNow", { count: counts.late }) : counts.on_time_percent !== null ? t("live.noneLateNow") : null}
+          trend={counts.late > 0 ? "down" : counts.on_time_percent !== null ? "up" : null}
+          series={extra?.hourly_on_time}
+        />
+        <Kpi
+          label={t("live.cashWithDrivers")}
+          value={extra ? money(extra.cash.held_minor, extra.cash.currency) : "–"}
+          note={extra ? (extra.cash.over_limit > 0 ? t("live.overLimit", { count: extra.cash.over_limit }) : t("live.driversHolding", { count: extra.cash.drivers })) : null}
+          trend={extra && extra.cash.over_limit > 0 ? "down" : null}
+        />
       </div>
 
-      {/* Legend and freshness. */}
-      <div className="glass num absolute bottom-5 left-1/2 z-[500] flex -translate-x-1/2 flex-wrap items-center gap-4 px-4 py-2 text-xs text-ink-2 max-md:hidden">
-        <Legend colour="#FF9930" label={t("live.legendDelivering")} />
-        <Legend colour="#4CC9A0" label={t("live.legendFree")} />
-        <Legend colour="#F5A524" label={t("live.legendIdle")} />
-        <Legend colour="#F2545B" label={t("live.legendLate")} />
-        <span className={stale ? "text-amber" : "text-ink-3"} role="status">
-          {stale ? t("live.stale") : t("live.updated", { time: clock(snapshot.generated_at, tz) })}
-        </span>
+      <div className={`grid min-h-0 gap-4 ${view === "map" ? "grid-cols-[minmax(0,1fr)_380px] max-lg:grid-cols-1" : "grid-cols-1"}`}>
+        {view === "map" && (
+          <section className="live live-card" aria-label={t("live.mapLabel")}>
+            <LiveMap snapshot={snapshot} selectedDriverId={selected} onSelect={(id) => { choose(id); setDetailOpen(true); }} tileUrl={tileUrl} attribution={attribution} padding={{ left: 40, right: 40, top: 70, bottom: 200 }} />
+            <div className="map-legend num" aria-hidden="true">
+              <Legend colour="#2DA44E" label={t("live.legendFreeN", { count: counts.free })} />
+              <Legend colour="#FF9930" label={t("live.legendDeliveringN", { count: counts.delivering - atRestaurant })} />
+              <Legend colour="#1F4FD1" label={t("live.legendRestaurantN", { count: atRestaurant })} />
+              <Legend colour="#B3261E" label={t("live.legendLateN", { count: late.length })} />
+            </div>
+            <NeedsYou alerts={snapshot.alerts} onPick={(id) => { choose(id); setDetailOpen(true); }} onMessage={(d) => setMessageTo(d)} drivers={snapshot.drivers} />
+            <span className={`absolute right-3 bottom-[170px] z-[500] rounded-lg bg-[var(--kit-field)] px-2 py-1 text-[11px] ${stale ? "text-amber" : "text-ink-3"}`} role="status">
+              {stale ? t("live.stale") : t("live.updated", { time: clock(snapshot.generated_at, tz) })}
+            </span>
+          </section>
+        )}
+
+        <section className="panel flex min-h-[520px] flex-col p-3" aria-label={t("live.onShift")}>
+          <div className="flex flex-wrap items-center gap-2 px-1.5 pt-1 pb-2">
+            <h2 className="panel-title flex-1">{t("live.onShift")}</h2>
+            <div className="seg" role="tablist">
+              <button type="button" role="tab" aria-selected={rightTab === "all"} onClick={() => setRightTab("all")}>
+                {t("live.tabAll", { count: onShiftList.length })}
+              </button>
+              <button type="button" role="tab" aria-selected={rightTab === "late"} onClick={() => setRightTab("late")}>
+                {t("live.tabLate", { count: late.length })}
+              </button>
+              <button type="button" role="tab" aria-selected={rightTab === "free"} onClick={() => setRightTab("free")}>
+                {t("live.tabFreeN", { count: counts.free })}
+              </button>
+            </div>
+          </div>
+          {view === "list" && (
+            <label className="field-box mx-1.5 mb-2">
+              <SearchIcon />
+              <input aria-label={t("live.search")} placeholder={t("live.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+          )}
+          <div className="flex flex-col gap-0.5 overflow-auto">
+            {snapshot.drivers.length === 0 ? (
+              <p className="m-3 text-[13px] leading-relaxed text-ink-2">{t("live.noDrivers")}</p>
+            ) : rows.length === 0 ? (
+              <p className="m-3 text-[13px] text-ink-3">{t("live.emptyList")}</p>
+            ) : (
+              rows.map((driver) => (
+                <DriverRowItem
+                  key={driver.driver_id}
+                  driver={driver}
+                  snapshot={snapshot}
+                  selected={driver.driver_id === selected}
+                  onSelect={(id) => {
+                    choose(id);
+                    setDetailOpen(true);
+                  }}
+                />
+              ))
+            )}
+          </div>
+          {view === "list" && snapshot.alerts.length > 0 && (
+            <div className="mt-3 border-t border-[var(--kit-row)] pt-3">
+              <NeedsYou alerts={snapshot.alerts} onPick={(id) => { choose(id); setDetailOpen(true); }} onMessage={(d) => setMessageTo(d)} drivers={snapshot.drivers} inline />
+            </div>
+          )}
+        </section>
       </div>
+
+      <Sheet open={detailOpen && selectedDriver !== null} title={selectedDriver?.name ?? ""} onClose={() => setDetailOpen(false)}>
+        {selectedDriver && (
+          <div className="flex flex-col gap-4">
+            <SelectedDriver
+              driver={selectedDriver}
+              delivery={liveDelivery}
+              detail={detail}
+              tz={tz}
+              onMessage={() => setMessageTo(selectedDriver)}
+              onHandBack={() => setHandBack(true)}
+            />
+            <a className="btn-quiet h40" href={`/drivers/${selectedDriver.driver_id}`}>
+              {t("live.openDriver")}
+            </a>
+          </div>
+        )}
+      </Sheet>
 
       <MessageSheet target={messageTo} onClose={() => setMessageTo(null)} />
 
       <Sheet open={handBack} title={t("live.handBackTitle")} intro={t("live.handBackIntro")} onClose={() => setHandBack(false)}>
         {liveDelivery && <HandBackForm deliveryId={liveDelivery.delivery_id} onDone={async () => setSnapshot((await refreshLive()) ?? snapshot)} />}
       </Sheet>
+    </main>
+  );
+}
+
+/** Deliveries so far today, hour by hour, for the card's line. */
+function cumulative(values: number[]): number[] {
+  let total = 0;
+  return values.map((v) => (total += v));
+}
+
+/** "Needs you": late orders, cash over the limit, no signal, idle; each with the one thing to do. */
+function NeedsYou({
+  alerts,
+  drivers,
+  onPick,
+  onMessage,
+  inline = false,
+}: {
+  alerts: LiveSnapshot["alerts"];
+  drivers: LiveDriver[];
+  onPick: (id: string) => void;
+  onMessage: (driver: LiveDriver) => void;
+  inline?: boolean;
+}) {
+  const t = useT();
+  if (alerts.length === 0 && !inline) {
+    return (
+      <div className="needs-you panel">
+        <h2 className="panel-title text-[15px]">{t("live.needsYou")}</h2>
+        <p className="m-0 mt-1 text-[13px] text-ink-3">{t("live.allGood")}</p>
+      </div>
+    );
+  }
+  return (
+    <div className={inline ? "px-1.5" : "needs-you panel"}>
+      <div className="mb-1 flex items-center gap-2">
+        <h2 className="panel-title flex-1 text-[15px]">{t("live.needsYou")}</h2>
+        {alerts.length > 0 && <span className="pill pill-red num">{alerts.length}</span>}
+      </div>
+      <ul className="m-0 flex max-h-[150px] list-none flex-col overflow-auto p-0">
+        {alerts.slice(0, 6).map((alert, i) => {
+          const driver = drivers.find((d) => d.driver_id === alert.driver_id) ?? null;
+          return (
+            <li key={`${alert.kind}-${alert.driver_id}-${i}`} className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2 first:border-t-0">
+              <span className={`pill ${alert.kind === "late" ? "pill-red" : alert.kind === "cash_limit" ? "pill-amber" : "pill-grey"}`}>{t(`alert.kind.${alert.kind}`)}</span>
+              <button type="button" className="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[13px] text-ink" onClick={() => alert.driver_id && onPick(alert.driver_id)}>
+                {alertText(t, alert.kind, alert.name ?? "", alert.minutes)}
+              </button>
+              {driver && (
+                <button type="button" className="btn-quiet" onClick={() => onMessage(driver)}>
+                  {alert.kind === "cash_limit" ? t("live.askHandIn") : t("live.messageOne")}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-function Kpi({ value, label, colour }: { value: number | string; label: string; colour?: string }) {
-  return (
-    <span>
-      <b className="display mr-1.5 text-[18px]" style={{ color: colour ?? "var(--strong)" }}>
-        {value}
-      </b>
-      {label}
-    </span>
-  );
-}
+/** One driver in "Drivers on shift": what they do now, a status pill, cash held. */
+function DriverRowItem({ driver, snapshot, selected, onSelect }: { driver: LiveDriver; snapshot: LiveSnapshot; selected: boolean; onSelect: (id: string) => void }) {
+  const t = useT();
+  const delivery = deliveryOf(snapshot, driver);
+  const noSignal = driver.location !== null && !driver.location.is_fresh;
+  const [tone, label] = noSignal
+    ? (["grey", t("live.pillNoSignal")] as const)
+    : delivery?.late
+      ? (["red", t("live.pillLate", { count: delivery.minutes_late })] as const)
+      : delivery?.step === 2
+        ? (["blue", t("live.pillAtRestaurant")] as const)
+        : delivery
+          ? (["amber", t("live.pillOnTime")] as const)
+          : driver.status === "idle"
+            ? (["grey", t("live.pillIdle", { count: driver.idle_minutes })] as const)
+            : (["green", t("live.pillFree")] as const);
+  const sub = delivery
+    ? delivery.step === 2
+      ? `${t("live.atRestaurant", { restaurant: delivery.restaurant ?? "" })} · ${delivery.order_reference ?? ""}`
+      : `${t("live.deliveringRef", { reference: delivery.order_reference ?? "" })}`
+    : taskText(t, driver, undefined);
 
-function TabButton({ selected, onClick, label, count, colour }: { selected: boolean; onClick: () => void; label: string; count: number; colour?: string }) {
   return (
-    <button type="button" role="tab" aria-selected={selected} className="tab px-1 text-[12.5px]" onClick={onClick}>
-      {label} <span style={{ color: colour ?? "var(--ink-3)" }}>{count}</span>
+    <button
+      type="button"
+      onClick={() => onSelect(driver.driver_id)}
+      aria-pressed={selected}
+      className="flex w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 px-3 py-2.5 text-left"
+      style={{ background: selected || delivery?.late ? "rgba(255,153,48,0.10)" : "transparent" }}
+    >
+      <Avatar name={driver.name} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-bold text-strong">{driver.name}</span>
+        <span className="block truncate text-[12px] text-[var(--kit-muted)]">{sub}</span>
+      </span>
+      <span className="flex flex-col items-end gap-1">
+        <Pill tone={tone}>{label}</Pill>
+        {delivery && delivery.cash_to_collect_minor > 0 && <span className="num text-[11px] text-[var(--kit-muted)]">{t("live.cashShort", { amount: money(delivery.cash_to_collect_minor, delivery.currency) })}</span>}
+      </span>
     </button>
   );
 }
@@ -243,62 +362,6 @@ function Legend({ colour, label }: { colour: string; label: string }) {
       <span className="dot" style={{ background: colour }} />
       {label}
     </span>
-  );
-}
-
-function DriverCard({
-  driver,
-  snapshot,
-  selected,
-  onSelect,
-}: {
-  driver: LiveDriver;
-  snapshot: LiveSnapshot;
-  selected: boolean;
-  onSelect: (id: string) => void;
-}) {
-  const t = useT();
-  const delivery = deliveryOf(snapshot, driver);
-  const colour = colourOf(driver, delivery);
-  const task = taskText(t, driver, delivery);
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(driver.driver_id)}
-      aria-pressed={selected}
-      className="flex w-full flex-col gap-2 rounded-xl border p-3 text-left"
-      style={{ background: selected ? "var(--current)" : "transparent", borderColor: selected ? "var(--line-strong)" : "transparent" }}
-    >
-      <span className="flex w-full items-center gap-2.5">
-        <span className="avatar" style={{ boxShadow: `0 0 0 2px ${colour}` }}>
-          {initials(driver.name)}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold text-strong">{driver.name}</span>
-          <span className="block truncate text-xs text-ink-2">{task}</span>
-        </span>
-        {delivery && delivery.eta_minutes !== null && (
-          <span className="num text-right">
-            <span className="display block text-[15px]" style={{ color: delivery.late ? "var(--tomato)" : "var(--strong)" }}>
-              {delivery.late ? `+${delivery.minutes_late}` : delivery.eta_minutes} min
-            </span>
-            <span className="block text-[11px] text-ink-3">{delivery.late ? t("live.lateLabel") : t("live.etaLabel")}</span>
-          </span>
-        )}
-      </span>
-      {delivery && (
-        <span className="grid w-full grid-cols-4 gap-[3px]" aria-hidden="true">
-          {[1, 2, 3, 4].map((step) => (
-            <span
-              key={step}
-              className="h-[3px] rounded-sm"
-              style={{ background: step < delivery.step ? "#4CC9A0" : step === delivery.step ? colour : "var(--line)" }}
-            />
-          ))}
-        </span>
-      )}
-    </button>
   );
 }
 

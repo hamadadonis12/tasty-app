@@ -20,7 +20,24 @@ class FleetMember extends Model
 
     public const DISPATCHER = 'dispatcher';
 
+    /** Money and statements only (logistics portal redesign). */
+    public const ACCOUNTANT = 'accountant';
+
+    public const ROLES = [self::OWNER, self::DISPATCHER, self::ACCOUNTANT];
+
     protected $guarded = [];
+
+    /** Runs the day: live board, drivers, shifts. */
+    public function runsOperations(): bool
+    {
+        return in_array($this->getAttribute('role'), [self::OWNER, self::DISPATCHER], true);
+    }
+
+    /** Sees the money: payouts, statements, cash. */
+    public function seesMoney(): bool
+    {
+        return in_array($this->getAttribute('role'), [self::OWNER, self::ACCOUNTANT], true);
+    }
 
     public function isOwner(): bool
     {

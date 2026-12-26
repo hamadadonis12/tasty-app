@@ -2141,5 +2141,176 @@
         "type": "int"
       }
     }
+  },
+  "shiftRequestOpen": "Swap a shift or ask for a day off",
+  "@shiftRequestOpen": {
+    "description": "Shift card: open the swap / day off sheet"
+  },
+  "shiftRequestsWaiting": "{count} request waiting for your company",
+  "@shiftRequestsWaiting": {
+    "description": "Requests the company has not answered",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftRequestTitle": "Swap a shift or ask for a day off",
+  "@shiftRequestTitle": {
+    "description": "Sheet title"
+  },
+  "shiftRequestIntro": "{fleet} answers in the app's messages.",
+  "@shiftRequestIntro": {
+    "description": "Who answers",
+    "placeholders": {
+      "fleet": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftRequestSwap": "Give a shift away",
+  "@shiftRequestSwap": {
+    "description": "Segment"
+  },
+  "shiftRequestDayOff": "Day off",
+  "@shiftRequestDayOff": {
+    "description": "Segment"
+  },
+  "shiftRequestNoShifts": "No booked shift to give away.",
+  "@shiftRequestNoShifts": {
+    "description": "No shift to give away"
+  },
+  "shiftRequestAlreadyAsked": "Already asked",
+  "@shiftRequestAlreadyAsked": {
+    "description": "Already asked"
+  },
+  "shiftRequestPickDay": "Pick the day",
+  "@shiftRequestPickDay": {
+    "description": "Pick a day"
+  },
+  "shiftRequestNote": "Why (optional)",
+  "@shiftRequestNote": {
+    "description": "Note field"
+  },
+  "shiftRequestSend": "Send to my company",
+  "@shiftRequestSend": {
+    "description": "Send button"
+  },
+  "shiftRequestSending": "Sending…",
+  "@shiftRequestSending": {
+    "description": "Sending"
+  },
+  "shiftRequestSent": "Sent. Your company will answer in your messages.",
+  "@shiftRequestSent": {
+    "description": "Sent"
+  },
+  "shiftRequestYours": "Your requests",
+  "@shiftRequestYours": {
+    "description": "Your requests"
+  },
+  "shiftRequestSwapLine": "Give away {date} at {time}",
+  "@shiftRequestSwapLine": {
+    "description": "A swap request",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftRequestDayOffLine": "Day off {day}",
+  "@shiftRequestDayOffLine": {
+    "description": "A day off request",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftRequestPending": "Waiting for your company",
+  "@shiftRequestPending": {
+    "description": "Status"
+  },
+  "shiftRequestApproved": "Approved",
+  "@shiftRequestApproved": {
+    "description": "Status"
+  },
+  "shiftRequestDeclined": "Declined",
+  "@shiftRequestDeclined": {
+    "description": "Status"
+  },
+  "shiftRequestWithdrawn": "Taken back",
+  "@shiftRequestWithdrawn": {
+    "description": "Status"
+  },
+  "shiftRequestTakeBack": "Take back",
+  "@shiftRequestTakeBack": {
+    "description": "Withdraw"
+  },
+  "inboxTitle": "Messages",
+  "@inboxTitle": {
+    "description": "Inbox title"
+  },
+  "inboxEmpty": "No messages yet. Your company's messages and answers to your requests show here.",
+  "@inboxEmpty": {
+    "description": "Empty inbox"
+  },
+  "inboxUnread": "{count} new",
+  "@inboxUnread": {
+    "description": "Unread count",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "companyYourCompany": "Your delivery company",
+  "@companyYourCompany": {
+    "description": "Menu subtitle"
+  },
+  "companyCall": "Call {phone}",
+  "@companyCall": {
+    "description": "Menu subtitle with phone",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "companyPausedShort": "Paused you for now",
+  "@companyPausedShort": {
+    "description": "Menu subtitle when paused"
+  },
+  "companyPaused": "{company} paused you. You get no orders until they resume you.",
+  "@companyPaused": {
+    "description": "Home banner",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "companyPausedBecause": "{company} paused you: {reason}. You get no orders until they resume you.",
+  "@companyPausedBecause": {
+    "description": "Home banner with reason",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "cashLastHandIn": "Last hand-in recorded: {amount}",
+  "@cashLastHandIn": {
+    "description": "Last hand-in recorded",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

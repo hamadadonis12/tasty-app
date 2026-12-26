@@ -90,3 +90,51 @@ export const BurgerIcon = ({ size = 14 }: P) => (
     <path d="M4 11h16M5 15h14a3 3 0 0 1-3 4H8a3 3 0 0 1-3-4zM6 11a6 6 0 0 1 12 0" />
   </svg>
 );
+
+/* Portal redesign (Dec 2026): the design's own side bar and top bar icons. */
+export const PinIcon = ({ size = 17 }: P) => (
+  <svg {...base(size)} strokeWidth={2}>
+    <path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z" />
+    <circle cx="12" cy="9" r="2.5" />
+  </svg>
+);
+
+export const MotoIcon = ({ size = 17 }: P) => (
+  <svg {...base(size)} strokeWidth={2}>
+    <circle cx="6" cy="17" r="3" />
+    <circle cx="18" cy="17" r="3" />
+    <path d="M9 17h6l-3-7h4M6 17l3-7" />
+  </svg>
+);
+
+export const CardIcon = ({ size = 17 }: P) => (
+  <svg {...base(size)} strokeWidth={2}>
+    <rect x="3" y="6" width="18" height="13" rx="2" />
+    <path d="M3 10h18M7 15h3" />
+  </svg>
+);
+
+export const PeopleIcon = ({ size = 17 }: P) => (
+  <svg {...base(size)} strokeWidth={2}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-2.5-5" />
+  </svg>
+);
+
+export const BellIcon = ({ size = 18 }: P) => (
+  <svg {...base(size)} strokeWidth={2}>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />
+  </svg>
+);
+
+export const UploadIcon = ({ size = 16 }: P) => (
+  <svg {...base(size)} strokeWidth={2}>
+    <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+  </svg>
+);
+
+export const CheckIcon = ({ size = 16 }: P) => (
+  <svg {...base(size)} strokeWidth={2.2}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);
