@@ -216,7 +216,8 @@ describe("menu extras (G-125)", () => {
     // Combos have their own tab (agreed design); the marks are on Options and extras.
     view = await render(await ExtrasPage({ searchParams: Promise.resolve({ show: "combos" }) }));
 
-    assert.match(view.text(), /Lunch deal · 10 000 FC/);
+    assert.match(view.text(), /Lunch deal/);
+    assert.match(view.text(), /10 000 FC/);
     assert.match(view.text(), /Lab Classic \+ 2 × Fries/);
     await view.unmount();
     view = await render(await ExtrasPage());

@@ -1,13 +1,13 @@
 import { MenuTabs } from "@/components/menu-tabs";
 import { ActionForm } from "@/components/action-form";
-import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
+import { Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { ApiError, api, money } from "@/lib/api";
 import { addPhoto, removePhoto, saveMarks, saveServingTimes, setComboActive } from "@/lib/catalogue-actions";
 import { ComboForm } from "@/components/combo-form";
 import { ALLERGENS, DIETARY, type Combo, type MenuCategory, type ServingTime } from "@/lib/catalogue-types";
 import { getT } from "@/lib/i18n/server";
 import type { ModifierGroup } from "@/lib/types";
-import type { Translator } from "@/lib/i18n/translate";
+import type { MessageKey, Translator } from "@/lib/i18n/translate";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -58,13 +58,13 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
   const dishes = categories.flatMap((c) => c.items);
 
   // Every option group on the menu, the same group on several dishes counted once.
-  type Group = { name: string; choices: string; rule: string; dishes: { id: string; name: string }[] };
+  type Group = { name: string; choices: string; rule: string; required: boolean; dishes: { id: string; name: string }[] };
   const groups = new Map<string, Group>();
   for (const dish of dishes) {
     for (const group of (dish as { modifier_groups?: ModifierGroup[] }).modifier_groups ?? []) {
       const choices = group.modifiers
-        .map((m) => (m.price_delta_centimes > 0 ? `${m.name} (+${money(m.price_delta_centimes, currency)})` : m.name))
-        .join(", ");
+        .map((m) => (m.price_delta_centimes > 0 ? `${m.name} +${money(m.price_delta_centimes, currency)}` : m.name))
+        .join(" · ");
       const key = `${group.name.toLowerCase()}|${choices}`;
       const rule =
         group.min_select === group.max_select
@@ -72,7 +72,7 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
           : group.min_select > 0
             ? t("extras.pickBetween", { min: group.min_select, max: group.max_select })
             : t("extras.pickUpTo", { count: group.max_select });
-      const entry: Group = groups.get(key) ?? { name: group.name, choices, rule: group.required ? `${rule}, ${t("extras.required")}` : rule, dishes: [] };
+      const entry: Group = groups.get(key) ?? { name: group.name, choices, rule: group.required ? `${rule} · ${t("extras.required")}` : rule, required: group.required, dishes: [] };
       entry.dishes.push({ id: String(dish.id), name: String(dish.name) });
       groups.set(key, entry);
     }
@@ -86,42 +86,35 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
 
       {!combosOnly && (
         <>
-      <section aria-labelledby="option-groups" className="overflow-hidden rounded-panel border bg-surface">
-        <div className="px-5 pb-3 pt-5">
-          <h2 id="option-groups" className="text-[1.0625rem] font-semibold text-ink">
+      <section aria-labelledby="option-groups" className="space-y-3">
+        <div>
+          <h2 id="option-groups" className="text-lg font-extrabold text-ink">
             {t("extras.optionsTitle")}
           </h2>
           <p className="mt-0.5 text-sm text-ink-muted">{t("extras.optionsDetail")}</p>
         </div>
         {groups.size === 0 ? (
-          <p className="px-5 pb-5 text-sm text-ink-muted">{t("extras.noOptions")}</p>
+          <p className="rounded-panel border border-dashed border-line-strong px-4 py-6 text-sm text-ink-muted">{t("extras.noOptions")}</p>
         ) : (
-          <table className="tl-table">
-            <thead>
-              <tr>
-                <th scope="col">{t("extras.colGroup")}</th>
-                <th scope="col">{t("extras.colChoices")}</th>
-                <th scope="col">{t("extras.colRule")}</th>
-                <th scope="col">{t("extras.colUsed")}</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {[...groups.values()].map((g) => (
-                <tr key={`${g.name}-${g.choices}`}>
-                  <td className="font-semibold">{g.name}</td>
-                  <td className="text-ink-muted">{g.choices}</td>
-                  <td className="text-ink-muted">{g.rule}</td>
-                  <td title={g.dishes.map((d) => d.name).join(", ")}>{t("extras.onDishes", { count: g.dishes.length })}</td>
-                  <td className="text-right">
-                    <a href={`/menu?dish=${g.dishes[0]?.id ?? ""}`} className="inline-flex min-h-9 items-center rounded-control border border-line-strong px-3 text-sm font-semibold hover:bg-muted">
-                      {t("extras.edit")}
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {[...groups.values()].map((g) => (
+              <li key={`${g.name}-${g.choices}`} className="rounded-panel border bg-surface p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-[0.9375rem] font-extrabold text-ink">{g.name}</h3>
+                  <span className={`shrink-0 text-xs font-bold ${g.required ? "text-danger" : "text-ink-muted"}`}>{g.rule}</span>
+                </div>
+                <p className="mt-1.5 text-sm text-ink">{g.choices}</p>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <span className="text-xs text-ink-muted" title={g.dishes.map((d) => d.name).join(", ")}>
+                    {t("extras.onDishes", { count: g.dishes.length })}
+                  </span>
+                  <a href={`/menu?dish=${g.dishes[0]?.id ?? ""}`} className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-muted">
+                    {t("extras.edit")}
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -129,54 +122,95 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
       )}
 
       {combosOnly && (
-      <Card title={t("extras.combos")}>
-        {combos.length === 0 && <Empty title={t("extras.noCombos")} />}
-        <ul className="space-y-3">
-          {combos.map((combo) => (
-            <li key={combo.id} className="rounded-xl border border-line p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold">
-                  {combo.name} · {money(combo.price_centimes, currency)} {!combo.active && <Pill tone="warn">{t("extras.hidden")}</Pill>}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <section aria-labelledby="combos-title" className="space-y-2.5">
+          <h2 id="combos-title" className="text-lg font-extrabold text-ink">{t("extras.combos")}</h2>
+          {combos.length === 0 && <Empty title={t("extras.noCombos")} />}
+          <ul className="space-y-2.5">
+            {combos.map((combo) => (
+              <li key={combo.id} className="flex flex-wrap items-center gap-4 rounded-panel border bg-surface p-3 pr-4">
+                <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-lg font-extrabold text-brand-text">
+                  {combo.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 font-extrabold text-ink">
+                    {combo.name}
+                    {!combo.active && <Pill tone="warn">{t("extras.hidden")}</Pill>}
+                  </p>
+                  <p className="text-sm text-ink-muted">{combo.items.map((i) => (i.quantity > 1 ? `${i.quantity} × ${i.name}` : i.name)).join(" + ")}</p>
                   {typeof combo.saving_centimes === "number" && combo.saving_centimes > 0 && (
-                    <Pill tone="good">{t("extras.comboSaves", { saving: money(combo.saving_centimes, currency) })}</Pill>
+                    <p className="text-xs font-bold text-success">{t("extras.comboSaves", { saving: money(combo.saving_centimes, currency) })}</p>
                   )}
-                  {combo.saving_centimes === 0 && <Pill tone="warn">{t("extras.comboNoSaving")}</Pill>}
+                  {combo.saving_centimes === 0 && <p className="text-xs font-bold text-warning">{t("extras.comboNoSaving")}</p>}
+                </div>
+                <span className="tl-num shrink-0 text-base font-extrabold text-ink">
+                  {money(combo.price_centimes, currency)}
                 </span>
                 <ActionForm action={setComboActive} submitLabel={combo.active ? t("extras.hide") : t("extras.show")} quiet>
                   <input type="hidden" name="branch" value={branch.id} />
                   <input type="hidden" name="combo" value={combo.id} />
                   <input type="hidden" name="active" value={combo.active ? "0" : "1"} />
                 </ActionForm>
-              </div>
-              <p className="text-sm text-black/70">{combo.items.map((i) => (i.quantity > 1 ? `${i.quantity} × ${i.name}` : i.name)).join(" + ")}</p>
-            </li>
-          ))}
-        </ul>
-        <h3 className="mt-4 text-sm font-semibold">{t("extras.newCombo")}</h3>
-        <ComboForm
-          branchId={branch.id}
-          currency={currency}
-          dishes={dishes.map((d) => ({ id: d.id, name: d.name, price_centimes: d.price_centimes }))}
-        />
-      </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby="new-combo" className="rounded-panel border bg-surface p-5">
+          <h2 id="new-combo" className="mb-3 text-[0.9375rem] font-extrabold text-ink">{t("extras.newCombo")}</h2>
+          <ComboForm
+            branchId={branch.id}
+            currency={currency}
+            dishes={dishes.map((d) => ({ id: d.id, name: d.name, price_centimes: d.price_centimes }))}
+          />
+        </section>
+      </div>
       )}
 
       {!combosOnly && (
         <>
 
-      {categories.map((category) => (
-        <Card key={category.id} title={category.name}>
-          <ServingTimesForm t={t} branchId={branch.id} target="categories" id={category.id} current={category.serving_times} />
-          <ul className="mt-4 space-y-4">
-            {category.items.map((dish) => (
-              <li key={dish.id} className="rounded-xl border border-line p-3">
-                <p className="font-semibold">{dish.name}</p>
-
+      <section aria-labelledby="dish-details" className="space-y-3">
+        <div>
+          <h2 id="dish-details" className="text-lg font-extrabold text-ink">{t("extras.dishDetailsTitle")}</h2>
+          <p className="mt-0.5 text-sm text-ink-muted">{t("extras.dishDetailsDetail")}</p>
+        </div>
+        {categories.map((category) => (
+          <div key={category.id} className="rounded-panel border bg-surface p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-[0.9375rem] font-extrabold text-ink">{category.name}</h3>
+              <span className="text-xs text-ink-muted">{t("menu.dishCount", { count: category.items.length })}</span>
+            </div>
+            <div className="mt-2">
+              <ServingTimesForm t={t} branchId={branch.id} target="categories" id={category.id} current={category.serving_times} />
+            </div>
+            <ul className="mt-3 divide-y divide-line border-t border-line">
+              {category.items.map((dish) => {
+                const marks = [
+                  ...dish.allergens.map((a) => t(`extras.allergen.${a.code}` as MessageKey)),
+                  ...dish.dietary.map((a) => t(`extras.diet.${a.code}` as MessageKey)),
+                ];
+                return (
+                  <li key={dish.id}>
+                    <details className="group py-1">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-1 hover:bg-muted/60">
+                        <span aria-hidden="true" className="text-ink-subtle transition-transform group-open:rotate-90">›</span>
+                        <span className="font-bold text-ink">{dish.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm text-ink-muted">
+                          {[
+                            marks.length > 0 ? marks.join(" · ") : t("extras.noMarks"),
+                            dish.own_serving_times.length > 0 ? t("extras.ownTimes") : null,
+                            dish.photos.length > 0 ? t("extras.photoCount", { count: dish.photos.length }) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </summary>
+                      <div className="space-y-3 pb-3 pl-6 pt-1">
                 <ActionForm action={saveMarks} submitLabel={t("common.save")} className="mt-2 space-y-2 text-sm">
                   <input type="hidden" name="branch" value={branch.id} />
                   <input type="hidden" name="item" value={dish.id} />
                   <fieldset>
-                    <legend className="text-black/65">{t("extras.allergens")}</legend>
+                    <legend className="text-ink-muted">{t("extras.allergens")}</legend>
                     <div className="mt-1 flex flex-wrap gap-2">
                       {ALLERGENS.map((code) => (
                         <label key={code} className="flex items-center gap-1">
@@ -187,7 +221,7 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
                     </div>
                   </fieldset>
                   <fieldset>
-                    <legend className="text-black/65">{t("extras.dietary")}</legend>
+                    <legend className="text-ink-muted">{t("extras.dietary")}</legend>
                     <div className="mt-1 flex flex-wrap gap-2">
                       {DIETARY.map((code) => (
                         <label key={code} className="flex items-center gap-1">
@@ -222,11 +256,15 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
                     <input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label={t("menu.photoOf", { item: dish.name })} className="text-sm" />
                   </ActionForm>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ))}
+                      </div>
+                    </details>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </section>
         </>
       )}
     </>

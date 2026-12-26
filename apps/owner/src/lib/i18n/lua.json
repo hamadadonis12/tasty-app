@@ -413,7 +413,7 @@
   "extras.addPhoto": "Ongela foto",
   "extras.removePhoto": "Umbusha",
   "extras.saveTimes": "Lama mêba",
-  "extras.ownTimes": "Tshiakudia etshi anu ku (lekela yonso kayi tshimanyinu bua kulonda catégorie wayi)",
+  "extras.ownTimes": "mêba adi",
   "extras.categoryTimes": "Bidi bipesha ku (lekela yonso kayi tshimanyinu bua tshikondo tshionso branche mmubuluke)",
   "extras.from": "Kufuma",
   "extras.until": "Too ne",
@@ -1398,5 +1398,9 @@
   "menuTabs.options": "Masungula ne bia kubueja",
   "menuTabs.combos": "Ma combo",
   "menuTabs.menus": "Ma menu ne bitupa",
-  "extras.combosIntro": "Biakudia bipana pamue ku mushinga umue, mu bitupa bionso."
+  "extras.combosIntro": "Biakudia bipana pamue ku mushinga umue, mu bitupa bionso.",
+  "extras.dishDetailsTitle": "Ma allergène, mêba a kupana ne ma foto",
+  "extras.dishDetailsDetail": "Bilongolola ku tshiakudia tshionso. Bulula tshiakudia bua kushintulula.",
+  "extras.noMarks": "Kakuena allergène",
+  "extras.photoCount": "foto {count} wa kubueja|ma foto {count} a kubueja"
 }

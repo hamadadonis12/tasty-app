@@ -413,7 +413,7 @@
   "extras.addPhoto": "Ajouter une photo",
   "extras.removePhoto": "Retirer",
   "extras.saveTimes": "Enregistrer les horaires",
-  "extras.ownTimes": "Ce plat uniquement le (ne cochez rien pour suivre sa catégorie)",
+  "extras.ownTimes": "horaires propres",
   "extras.categoryTimes": "Servi le (ne cochez rien pour toutes les heures d’ouverture)",
   "extras.from": "De",
   "extras.until": "À",
@@ -1398,5 +1398,9 @@
   "menuTabs.options": "Options et extras",
   "menuTabs.combos": "Formules",
   "menuTabs.menus": "Menus et points de vente",
-  "extras.combosIntro": "Des plats vendus ensemble à un seul prix, dans tous les points de vente."
+  "extras.combosIntro": "Des plats vendus ensemble à un seul prix, dans tous les points de vente.",
+  "extras.dishDetailsTitle": "Allergènes, horaires et photos",
+  "extras.dishDetailsDetail": "Réglés sur chaque plat. Ouvrez un plat pour les changer.",
+  "extras.noMarks": "Aucun allergène indiqué",
+  "extras.photoCount": "{count} photo en plus|{count} photos en plus"
 }

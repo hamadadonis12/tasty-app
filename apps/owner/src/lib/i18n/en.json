@@ -413,7 +413,7 @@
   "extras.addPhoto": "Add photo",
   "extras.removePhoto": "Remove",
   "extras.saveTimes": "Save times",
-  "extras.ownTimes": "This dish only on (leave all unticked to follow its category)",
+  "extras.ownTimes": "own serving times",
   "extras.categoryTimes": "Served on (leave all unticked for whenever the branch is open)",
   "extras.from": "From",
   "extras.until": "Until",
@@ -1398,5 +1398,9 @@
   "menuTabs.options": "Options and extras",
   "menuTabs.combos": "Combos",
   "menuTabs.menus": "Menus and branches",
-  "extras.combosIntro": "Dishes sold together at one price, at every branch."
+  "extras.combosIntro": "Dishes sold together at one price, at every branch.",
+  "extras.dishDetailsTitle": "Allergens, serving times and photos",
+  "extras.dishDetailsDetail": "Set on each dish. Open a dish to change it.",
+  "extras.noMarks": "No allergens marked",
+  "extras.photoCount": "{count} extra photo|{count} extra photos"
 }

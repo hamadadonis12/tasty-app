@@ -413,7 +413,7 @@
   "extras.addPhoto": "Ongeza picha",
   "extras.removePhoto": "Ondoa",
   "extras.saveTimes": "Hifadhi saa",
-  "extras.ownTimes": "Mlo huu tu siku (acha zote bila alama kufuata aina yake)",
+  "extras.ownTimes": "nyakati zake",
   "extras.categoryTimes": "Huhudumiwa siku (acha zote bila alama kwa wakati wowote tawi liko wazi)",
   "extras.from": "Kutoka",
   "extras.until": "Hadi",
@@ -1398,5 +1398,9 @@
   "menuTabs.options": "Chaguo na nyongeza",
   "menuTabs.combos": "Michanganyiko",
   "menuTabs.menus": "Menyu na matawi",
-  "extras.combosIntro": "Milo inayouzwa pamoja kwa bei moja, katika matawi yote."
+  "extras.combosIntro": "Milo inayouzwa pamoja kwa bei moja, katika matawi yote.",
+  "extras.dishDetailsTitle": "Vizio, nyakati za kuuza na picha",
+  "extras.dishDetailsDetail": "Huwekwa kwa kila mlo. Fungua mlo kubadilisha.",
+  "extras.noMarks": "Hakuna vizio vilivyowekwa",
+  "extras.photoCount": "picha {count} ya ziada|picha {count} za ziada"
 }

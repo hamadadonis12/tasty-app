@@ -413,7 +413,7 @@
   "extras.addPhoto": "Bakisa foto",
   "extras.removePhoto": "Longola",
   "extras.saveTimes": "Bomba ba ngonga",
-  "extras.ownTimes": "Bilei oyo kaka na (tika nyonso kozanga elembo mpo na kolanda catégorie na yango)",
+  "extras.ownTimes": "ntango na yango moko",
   "extras.categoryTimes": "Epesamaka na (tika nyonso kozanga elembo mpo na ntango nyonso branche efungwami)",
   "extras.from": "Uta",
   "extras.until": "Kino",
@@ -1398,5 +1398,9 @@
   "menuTabs.options": "Maponi mpe biloko ya kobakisa",
   "menuTabs.combos": "Ba combo",
   "menuTabs.menus": "Ba menu mpe ba branche",
-  "extras.combosIntro": "Bilei etekami esika moko na ntalo moko, na ba branche nyonso."
+  "extras.combosIntro": "Bilei etekami esika moko na ntalo moko, na ba branche nyonso.",
+  "extras.dishDetailsTitle": "Ba allergène, ntango ya kotekisa mpe ba foto",
+  "extras.dishDetailsDetail": "Ebongisami na bilei moko moko. Fungola bilei mpo na kobongola.",
+  "extras.noMarks": "Allergène moko te",
+  "extras.photoCount": "foto {count} ya kobakisa|ba foto {count} ya kobakisa"
 }
