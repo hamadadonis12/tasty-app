@@ -1430,5 +1430,12 @@
   "offers.moreRules": "Plus de règles : minimum, horaires, limites",
   "offers.sendToTastyLife": "Envoyer à TastyLife",
   "offers.tileFreeDelivery": "Livraison offerte",
-  "offers.until": "jusqu'au {date}"
+  "offers.until": "jusqu'au {date}",
+  "reviews.side.unanswered": "En attente de réponse",
+  "reviews.side.all": "Tous les avis",
+  "reviews.side.with_comment": "Avec un commentaire",
+  "reviews.side.reported": "Signalés à TastyLife",
+  "reviews.starsOnly": "Étoiles seulement, sans mots",
+  "reviews.replyPlaceholder": "Écrivez une réponse que le client et tout le monde verront",
+  "reviews.showScore": "{score} étoiles : {count}"
 }

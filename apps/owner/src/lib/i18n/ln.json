@@ -801,7 +801,7 @@
   "reviews.report": "Yebisa lokola maloba mabe",
   "reviews.replyLabel": "Eyano na yo, oyo ekolakisama na ba client nyonso na nse ya likanisi",
   "reviews.replyHint": "Ba nimero ya telefone, ba adresse email to ba lien te.",
-  "reviews.publish": "Tia eyano",
+  "reviews.publish": "Tinda eyano",
   "reviews.cancel": "Tika",
   "reviews.replySaved": "Eyano etiami.",
   "reviews.reportWhy": "Mpo na nini TastyLife esengeli kotala yango?",
@@ -1430,5 +1430,12 @@
   "offers.moreRules": "Mibeko mosusu: minimum, ntango, ndelo",
   "offers.sendToTastyLife": "Tinda na TastyLife",
   "offers.tileFreeDelivery": "Botambwisi ofele",
-  "offers.until": "tii {date}"
+  "offers.until": "tii {date}",
+  "reviews.side.unanswered": "Ezali kozela eyano",
+  "reviews.side.all": "Makanisi nyonso",
+  "reviews.side.with_comment": "Na maloba",
+  "reviews.side.reported": "Eyebisami na TastyLife",
+  "reviews.starsOnly": "Minzoto kaka, maloba te",
+  "reviews.replyPlaceholder": "Koma eyano oyo mosombi mpe bato nyonso bakomona",
+  "reviews.showScore": "Minzoto {score}: {count}"
 }

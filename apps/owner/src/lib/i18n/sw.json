@@ -801,7 +801,7 @@
   "reviews.report": "Ripoti kama matusi",
   "reviews.replyLabel": "Jibu lako, litaonyeshwa kwa kila mteja chini ya maoni",
   "reviews.replyHint": "Hakuna namba za simu, anwani za barua pepe au viungo.",
-  "reviews.publish": "Chapisha jibu",
+  "reviews.publish": "Tuma jibu",
   "reviews.cancel": "Ghairi",
   "reviews.replySaved": "Jibu limechapishwa.",
   "reviews.reportWhy": "Kwa nini TastyLife iiangalie?",
@@ -1430,5 +1430,12 @@
   "offers.moreRules": "Sheria zaidi: kiwango cha chini, nyakati, mipaka",
   "offers.sendToTastyLife": "Tuma kwa TastyLife",
   "offers.tileFreeDelivery": "Usafirishaji bure",
-  "offers.until": "hadi {date}"
+  "offers.until": "hadi {date}",
+  "reviews.side.unanswered": "Inasubiri jibu",
+  "reviews.side.all": "Maoni yote",
+  "reviews.side.with_comment": "Yenye maneno",
+  "reviews.side.reported": "Yaliyoripotiwa kwa TastyLife",
+  "reviews.starsOnly": "Nyota tu, bila maneno",
+  "reviews.replyPlaceholder": "Andika jibu ambalo mteja na kila mtu ataona",
+  "reviews.showScore": "Nyota {score}: {count}"
 }

@@ -801,7 +801,7 @@
   "reviews.report": "Report as abusive",
   "reviews.replyLabel": "Your reply, shown to every customer under the review",
   "reviews.replyHint": "No phone numbers, email addresses or links.",
-  "reviews.publish": "Publish reply",
+  "reviews.publish": "Post reply",
   "reviews.cancel": "Cancel",
   "reviews.replySaved": "Reply published.",
   "reviews.reportWhy": "Why should TastyLife look at it?",
@@ -1430,5 +1430,12 @@
   "offers.moreRules": "More rules: minimum, times, limits",
   "offers.sendToTastyLife": "Send to TastyLife",
   "offers.tileFreeDelivery": "Free delivery",
-  "offers.until": "until {date}"
+  "offers.until": "until {date}",
+  "reviews.side.unanswered": "Waiting for a reply",
+  "reviews.side.all": "All reviews",
+  "reviews.side.with_comment": "With words",
+  "reviews.side.reported": "Reported to TastyLife",
+  "reviews.starsOnly": "Stars only, no words",
+  "reviews.replyPlaceholder": "Write a reply the customer and everyone will see",
+  "reviews.showScore": "{score} stars: {count}"
 }

@@ -14,9 +14,6 @@ export const dynamic = "force-dynamic";
 const FILTERS = ["all", "unanswered", "with_comment", "reported"] as const;
 type Filter = (typeof FILTERS)[number];
 
-function stars(score: number): string {
-  return "★".repeat(score) + "☆".repeat(Math.max(0, 5 - score));
-}
 
 /**
  * Customers' reviews for the branch (restaurant portal, "Reviews"): read
@@ -64,99 +61,130 @@ export default async function ReviewsPage({
   const summary = meta.summary;
   const maxCount = Math.max(1, ...Object.values(summary.by_score ?? {}));
 
+  const filterOrder: Filter[] = ["unanswered", "all", "with_comment", "reported"];
+  const initials = (name: string | null | undefined) =>
+    (name ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "★";
+
   return (
     <>
-      <PageHeader title={t("nav.reviews")} detail={t("reviews.publicNote")} />
+      <PageHeader title={t("nav.reviews")} />
       {branch.isAll && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] [&>*]:min-w-0">
-        <section aria-label={t("reviews.summary")} className="rounded-panel border bg-surface p-6 lg:sticky lg:top-[calc(var(--tl-topbar-height)+1.5rem)]">
-          <p className="tl-display tl-num text-[3rem] font-semibold leading-none text-ink">
-            {summary.average === null ? "—" : summary.average.toFixed(1)}
-            {summary.average !== null && <span className="text-[1.5rem] text-brand"> ★</span>}
-          </p>
-          <p className="mt-2 text-lg tracking-[0.15em] text-brand" aria-hidden="true">
-            {stars(Math.round(summary.average ?? 0))}
-          </p>
-          <p className="mt-1 text-sm text-ink-muted">{t("reviews.count", { count: summary.count })}</p>
-          <ol className="mt-5 space-y-1.5">
-            {[5, 4, 3, 2, 1].map((s) => {
-              const n = summary.by_score?.[String(s)] ?? 0;
-              const share = summary.count > 0 ? Math.round((n / summary.count) * 100) : 0;
-              return (
-                <li key={s}>
+      <div className="grid items-start gap-4 lg:grid-cols-[18.75rem_minmax(0,1fr)] [&>*]:min-w-0">
+        <div className="space-y-4 lg:sticky lg:top-[calc(var(--tl-topbar-height)+1.5rem)]">
+          <section aria-label={t("reviews.summary")} className="rounded-panel border bg-surface p-5">
+            <p className="tl-num flex items-baseline gap-1 text-[3rem] font-extrabold leading-none text-ink">
+              {summary.average === null ? "—" : summary.average.toFixed(1)}
+              {summary.average !== null && <span className="text-2xl text-[#E5A32A]">★</span>}
+            </p>
+            <p className="mt-1.5 text-sm text-ink-muted">{t("reviews.count", { count: summary.count })}</p>
+            <ol className="mt-4 space-y-1">
+              {[5, 4, 3, 2, 1].map((s) => {
+                const n = summary.by_score?.[String(s)] ?? 0;
+                return (
+                  <li key={s}>
+                    <Link
+                      href={link({ score: score === String(s) ? undefined : String(s), page: undefined })}
+                      aria-current={score === String(s) ? "true" : undefined}
+                      aria-label={t("reviews.showScore", { score: s, count: n })}
+                      className="flex min-h-6 items-center gap-3 rounded-sm text-sm hover:text-ink"
+                    >
+                      <span className="w-3 tabular-nums text-ink">{s}</span>
+                      <span className="h-1.5 flex-1 rounded-full bg-muted">
+                        <span className={`block h-1.5 rounded-full ${score === String(s) ? "bg-ink" : "bg-[#E5A32A]"}`} style={{ width: `${(n / maxCount) * 100}%` }} />
+                      </span>
+                      <span className="w-9 text-right tabular-nums text-ink">{n}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          <nav aria-label={t("reviews.filters")} className="rounded-panel border bg-surface p-3">
+            <ul className="space-y-0.5">
+              {filterOrder.map((f) => (
+                <li key={f}>
                   <Link
-                    href={link({ score: score === String(s) ? undefined : String(s), page: undefined })}
-                    aria-current={score === String(s) ? "true" : undefined}
-                    className="flex min-h-7 items-center gap-3 rounded-sm text-sm hover:text-ink"
+                    href={link({ filter: f, page: undefined })}
+                    aria-current={filter === f ? "page" : undefined}
+                    className={`flex min-h-10 items-center justify-between rounded-xl px-3 text-sm ${filter === f ? "bg-muted font-extrabold text-ink" : "font-medium text-ink hover:bg-muted/60"}`}
                   >
-                    <span className="w-4 tabular-nums text-ink-muted">{s}</span>
-                    <span className="h-2 flex-1 rounded-full bg-muted">
-                      <span className={`block h-2 rounded-full ${score === String(s) ? "bg-ink" : "bg-brand"}`} style={{ width: `${(n / maxCount) * 100}%` }} />
-                    </span>
-                    <span className="w-10 text-right tabular-nums text-ink-muted">{share}%</span>
+                    {t(`reviews.side.${f}` as MessageKey)}
+                    {f === "unanswered" && summary.unanswered > 0 && (
+                      <span className="tl-num rounded-full bg-brand px-2 text-xs font-bold text-[#141414]">{summary.unanswered}</span>
+                    )}
                   </Link>
                 </li>
-              );
-            })}
-          </ol>
-          <p className="mt-5 flex items-center justify-between border-t border-line pt-4 text-sm">
-            <span className="text-ink-muted">{t("reviews.unanswered")}</span>
-            <span className={`tl-num rounded-full px-2.5 py-0.5 text-xs font-semibold ${summary.unanswered > 0 ? "bg-warning-soft text-warning" : "bg-muted text-ink-muted"}`}>
-              {summary.unanswered}
-            </span>
-          </p>
-        </section>
-
-        <div className="min-w-0 space-y-4">
-          <nav className="flex flex-wrap gap-2" aria-label={t("reviews.filters")}>
-            {FILTERS.map((f) => (
-              <Link
-                key={f}
-                href={link({ filter: f, page: undefined })}
-                aria-current={filter === f ? "page" : undefined}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${filter === f ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-ink hover:bg-muted"}`}
-              >
-                {t(`reviews.filter.${f}` as MessageKey)}
-                {f === "unanswered" && summary.unanswered > 0 && <span className="tl-num opacity-80">{summary.unanswered}</span>}
-              </Link>
-            ))}
+              ))}
+            </ul>
             {score && (
-              <Link href={link({ score: undefined, page: undefined })} className="inline-flex min-h-9 items-center rounded-full border border-line-strong bg-surface px-3.5 text-sm hover:bg-muted">
+              <Link href={link({ score: undefined, page: undefined })} className="mt-2 flex min-h-9 items-center rounded-xl px-3 text-sm text-ink-muted underline-offset-2 hover:underline">
                 {t("reviews.clearScore", { score })}
               </Link>
             )}
           </nav>
+        </div>
 
+        <div className="min-w-0">
           {reviews.length === 0 ? (
             <Empty title={t("reviews.none")} />
           ) : (
             <ul className="space-y-3">
-              {reviews.map((review) => (
-                <li key={review.id} className="space-y-3 rounded-[1.125rem] border border-line bg-surface p-5">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-text">
-                      {review.score}★
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-ink">{review.order_reference ?? t("today.aCustomer")}</span>
-                      {branch.isAll && review.branch && <span className="block text-xs text-ink-subtle">{review.branch}</span>}
-                    </span>
-                    {review.reported && <Pill tone="warn">{t("reviews.reportedPill")}</Pill>}
-                    <span className={review.score <= 2 ? "text-danger" : "text-brand"} aria-label={t("reviews.stars", { count: review.score })}>
-                      {stars(review.score)}
-                    </span>
-                    <span className="text-xs text-ink-subtle">{shortDate(review.created_at, locale)}</span>
-                  </div>
-                  {review.comment ? <p className="text-[0.9375rem] text-ink">{review.comment}</p> : <p className="text-sm text-ink-subtle">{t("reviews.noComment")}</p>}
-                  {review.reply && (
-                    <div className="rounded-xl bg-muted px-4 py-3 text-sm">
-                      <span className="font-semibold text-ink">{t("reviews.yourReply")}:</span> {review.reply}
+              {[...reviews]
+                // Waiting for an answer first; otherwise newest first, as the API sends them.
+                .sort((a, b) => Number(Boolean(b.comment) && !b.reply) - Number(Boolean(a.comment) && !a.reply))
+                .map((review) => {
+                const waiting = Boolean(review.comment) && !review.reply && canAnswer;
+                return (
+                  <li
+                    key={review.id}
+                    className={`space-y-3 rounded-panel border bg-surface p-5 ${waiting ? "outline outline-2 -outline-offset-1 outline-brand" : ""}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
+                          review.score >= 4 ? "bg-success-soft text-success" : review.score <= 2 ? "bg-brand-soft text-brand-text" : "bg-muted text-ink"
+                        }`}
+                      >
+                        {initials(review.customer)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-extrabold text-ink">{review.customer ?? t("today.aCustomer")}</span>
+                        <span className="block text-xs text-ink-muted">
+                          {[
+                            review.comment ? review.order_reference : t("reviews.starsOnly"),
+                            shortDate(review.created_at, locale),
+                            review.branch,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                      {review.reported && <Pill tone="warn">{t("reviews.reportedPill")}</Pill>}
+                      <span className="shrink-0 tracking-[0.12em]" aria-label={t("reviews.stars", { count: review.score })}>
+                        <span className="text-[#E5A32A]">{"★".repeat(review.score)}</span>
+                        <span className="text-line-strong">{"★".repeat(Math.max(0, 5 - review.score))}</span>
+                      </span>
                     </div>
-                  )}
-                  {canAnswer && <ReviewActions branchId={branch.id} review={review} maxLength={meta.reply_max_length ?? 600} />}
-                </li>
-              ))}
+                    {review.comment && <p className="text-[0.9375rem] text-ink">{review.comment}</p>}
+                    {review.reply && (
+                      <div className="rounded-xl bg-muted px-4 py-3 text-sm">
+                        <span className="font-bold text-ink">{t("reviews.yourReply")}:</span> {review.reply}
+                      </div>
+                    )}
+                    {canAnswer && (review.comment || review.reply || !review.reported) && (
+                      <ReviewActions branchId={branch.id} review={review} maxLength={meta.reply_max_length ?? 600} />
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

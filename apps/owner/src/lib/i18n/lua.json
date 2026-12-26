@@ -801,7 +801,7 @@
   "reviews.report": "Manyisha bu mêyi mabi",
   "reviews.replyLabel": "Diandamuna diebe, didi dileja kudi ba client bonso kuinshi kua mêyi",
   "reviews.replyHint": "Kayi ma nimero a telefone, ma adresse a email anyi ma lien.",
-  "reviews.publish": "Tuisha diandamuna",
+  "reviews.publish": "Tuma diandamuna",
   "reviews.cancel": "Lekela",
   "reviews.replySaved": "Diandamuna mdituishibua.",
   "reviews.reportWhy": "Bua tshinyi TastyLife udi ne bua kudi tangila?",
@@ -1430,5 +1430,12 @@
   "offers.moreRules": "Mikenji mikuabo: minimum, mêba, mikalu",
   "offers.sendToTastyLife": "Tuma kudi TastyLife",
   "offers.tileFreeDelivery": "Dituma dia patupu",
-  "offers.until": "too ne {date}"
+  "offers.until": "too ne {date}",
+  "reviews.side.unanswered": "Idi ikindila diandamuna",
+  "reviews.side.all": "Mmanyi yonso",
+  "reviews.side.with_comment": "Ne mêyi",
+  "reviews.side.reported": "Bimanyishibue kudi TastyLife",
+  "reviews.starsOnly": "Ntoto patupu, kakuyi mêyi",
+  "reviews.replyPlaceholder": "Funda diandamuna didi muntu ne bonso nebamone",
+  "reviews.showScore": "Ntoto {score}: {count}"
 }

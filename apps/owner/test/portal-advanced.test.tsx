@@ -180,25 +180,26 @@ describe("reviews", () => {
     answer({ [`/owner/branches/${BRANCH}/reviews`]: list });
     view = await render(await ReviewsPage({ searchParams: Promise.resolve({ filter: "unanswered" }) }));
     const text = view.text();
-    assert.match(text, /3\.0 ★/);
+    assert.match(text, /3\.0\s?★/);
     assert.match(text, /Cold food/);
     assert.match(text, /Your public reply/);
     assert.match(text, /Thank you!/);
     assert.match(text, /Reported to TastyLife/);
     assert.ok(apiCalls.some((c) => c.path.includes("filter=unanswered")));
-    assert.ok(view.byText("Reply in public", "button"));
+    // A review waiting for an answer opens with its reply box (agreed design).
+    assert.ok(view.get("textarea"));
+    assert.ok(view.byText("Post reply", "button"));
   });
 
   it("keeps Publish off while the reply has a phone number", async () => {
     view = await render(<reviews.ReviewActions branchId={BRANCH} review={list.data[0] as never} maxLength={600} />);
-    await click(view.byText("Reply in public", "button"));
     const area = view.get("textarea") as HTMLTextAreaElement;
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
     setter.call(area, "Call 0812345678");
     area.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
     assert.match(view.text(), /cannot contain a phone number/);
-    assert.equal((view.byText("Publish reply", "button") as HTMLButtonElement).disabled, true);
+    assert.equal((view.byText("Post reply", "button") as HTMLButtonElement).disabled, true);
   });
 
   it("reports a review with its reason and note", async () => {
