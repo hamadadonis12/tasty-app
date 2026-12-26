@@ -37,11 +37,16 @@ final class PreparationSuggestion
         $hour = (int) $placed->copy()->setTimezone($timezone)->format('G');
         $size = self::sizeOf((int) $order->items->sum('quantity'));
 
-        return Cache::remember(
+        $minutes = Cache::remember(
             "prep-suggestion:{$branch->id}:{$hour}:{$size}",
             now()->addMinutes(10),
             fn (): ?int => $this->work($branch->id, $timezone, $hour, $size),
         );
+
+        // The Redis cache keeps a number as plain text and gives it back as a
+        // string ("15"), which broke the restaurant's order list on staging
+        // (TypeError on this method's int return) from the second request on.
+        return $minutes === null ? null : (int) $minutes;
     }
 
     /** 1 or 2 items, 3 to 5, or 6 and more. */
