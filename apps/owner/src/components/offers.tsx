@@ -358,7 +358,10 @@ export function OfferStateButtons({ branchId, offer }: { branchId: string; offer
   );
 }
 
-/** "Change" opens the form in place. */
+/**
+ * "Change" opens the form in place. A refused offer says "Edit and resend":
+ * changing its terms sends it back to TastyLife for a fresh check.
+ */
 export function OfferChange(props: Omit<Parameters<typeof OfferEditor>[0], "onDone"> & { offer: Offer }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -374,7 +377,7 @@ export function OfferChange(props: Omit<Parameters<typeof OfferEditor>[0], "onDo
     </div>
   ) : (
     <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-semibold">
-      {t("offers.change")}
+      {props.offer.review_status === "rejected" ? t("offers.editResend") : t("offers.change")}
     </button>
   );
 }

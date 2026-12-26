@@ -1357,7 +1357,7 @@
   "order.youReceive": "Unapokea",
   "order.youReceiveAfter": "Unapokea (baada ya ada ya {percent}%)",
   "order.ranOut": "Kitu kimeisha?",
-  "order.ranOutBody": "Ondoa au badilisha bidhaa; mteja anaulizwa kwanza.",
+  "order.ranOutBody": "Ondoa bidhaa iliyokosekana. Iliyobaki bado inatumwa na mteja anaarifiwa.",
   "order.nthOrder": "Oda ya {count} hapa",
   "order.firstOrder": "Oda ya kwanza hapa",
   "order.areaOnly": "Unaona eneo tu. Dereva anapata anwani kamili.",
@@ -1518,5 +1518,14 @@
   "call.noMicrophone": "Ruhusu kipaza sauti kwenye kivinjari ili upige.",
   "call.declined": "Wamekataa simu.",
   "call.noAnswer": "Hakuna jibu.",
-  "call.dismiss": "Funga"
+  "call.dismiss": "Funga",
+  "integrations.developerIntro": "Kampuni ya POS yako hujenga muunganisho kwa API yetu na funguo za majaribio. Watumie kiungo cha wasanidi: kina kila wanachohitaji.",
+  "integrations.copyDeveloperLink": "Nakili kiungo cha wasanidi",
+  "integrations.linkCopied": "Kiungo kimenakiliwa",
+  "integrations.openGuide": "Fungua mwongozo",
+  "offers.editResend": "Hariri na utume tena",
+  "staff.lastActive": "aliingia mwisho {when}",
+  "staff.notSignedIn": "Mwaliko umetumwa · bado hajaingia",
+  "staff.resend": "Tuma tena",
+  "staff.resent": "Imetumwa tena"
 }

@@ -1357,7 +1357,7 @@
   "order.youReceive": "You receive",
   "order.youReceiveAfter": "You receive (after {percent}% fee)",
   "order.ranOut": "Something ran out?",
-  "order.ranOutBody": "Remove or swap an item; the customer is asked first.",
+  "order.ranOutBody": "Take the missing item off. The rest still goes out and the customer is told.",
   "order.nthOrder": "Order {count} here",
   "order.firstOrder": "First order here",
   "order.areaOnly": "You see the area only. The driver gets the full address.",
@@ -1518,5 +1518,14 @@
   "call.noMicrophone": "Allow the microphone in your browser to call.",
   "call.declined": "They declined the call.",
   "call.noAnswer": "No answer.",
-  "call.dismiss": "Dismiss"
+  "call.dismiss": "Dismiss",
+  "integrations.developerIntro": "Your till company builds the connection with our API and sandbox keys. Send them the developer link: it has everything they need.",
+  "integrations.copyDeveloperLink": "Copy developer link",
+  "integrations.linkCopied": "Link copied",
+  "integrations.openGuide": "Open the guide",
+  "offers.editResend": "Edit and resend",
+  "staff.lastActive": "last signed in {when}",
+  "staff.notSignedIn": "Invitation sent · not signed in yet",
+  "staff.resend": "Resend",
+  "staff.resent": "Sent again"
 }

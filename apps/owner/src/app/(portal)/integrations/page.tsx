@@ -4,6 +4,7 @@ import { IntegrationPanel } from "@/components/integration-panel";
 import type { PosIntegration } from "@/lib/integration-types";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { DeveloperLink } from "@/components/developer-link";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,10 @@ export default async function IntegrationsPage() {
         {data.connection === null ? (
           <Card title={t("integrations.pos")}>
             <Empty title={t("integrations.none")} detail={t("integrations.noneDetail")} />
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="mb-3 text-sm text-ink-muted">{t("integrations.developerIntro")}</p>
+              <DeveloperLink />
+            </div>
           </Card>
         ) : (
           <IntegrationPanel branchId={branch.id} data={data} locale={locale} />

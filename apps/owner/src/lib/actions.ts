@@ -376,6 +376,16 @@ export async function setStaffBranches(restaurantId: string, memberId: string, b
   }
 }
 
+/** Send a staff member's invitation again (they have not signed in yet). */
+export async function resendStaffInvitation(restaurantId: string, memberId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/restaurants/${restaurantId}/staff/${memberId}/resend-invitation`, { method: "POST" });
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
 export async function removeStaff(restaurantId: string, memberId: string): Promise<ActionResult> {
   try {
     await api(`/owner/restaurants/${restaurantId}/staff/${memberId}`, { method: "DELETE" });

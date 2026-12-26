@@ -150,6 +150,35 @@ final class AccountInvitationTest extends TestCase
     }
 
     #[Test]
+    public function an_owner_resends_a_staff_invitation_until_they_sign_in(): void
+    {
+        $restaurant = Restaurant::factory()->create();
+        $owner = User::factory()->owner()->create();
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id]);
+        $base = "/api/v1/owner/restaurants/{$restaurant->public_id}/staff";
+
+        $id = $this->actingAs($owner)->postJson($base, [
+            'name' => 'Grace Ilunga', 'email' => 'grace@burgerlab.test', 'role' => 'staff',
+        ])->assertCreated()->json('data.id');
+
+        $this->getJson($base)->assertOk()
+            ->assertJsonPath('data.1.signed_in', false)
+            ->assertJsonPath('data.1.last_active_at', null);
+
+        $this->postJson("{$base}/{$id}/resend-invitation")->assertOk()->assertJsonPath('data.invitation_sent', true);
+        Mail::assertQueued(AccountInvitation::class, 2);
+        $this->assertTrue(AuditLog::where('action', 'restaurant.staff.invitation_resent')->exists());
+
+        // The owner's own invitation is TastyLife's to resend.
+        $this->postJson("{$base}/{$owner->public_id}/resend-invitation")->assertForbidden();
+
+        // Once they have signed in there is nothing to resend.
+        User::where('public_id', $id)->update(['last_login_at' => now()]);
+        $this->getJson($base)->assertJsonPath('data.1.signed_in', true);
+        $this->postJson("{$base}/{$id}/resend-invitation")->assertUnprocessable();
+    }
+
+    #[Test]
     public function forgot_password_answers_the_same_whether_or_not_the_account_exists(): void
     {
         User::factory()->owner()->create(['email' => 'real@burgerlab.test']);

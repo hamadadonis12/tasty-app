@@ -48,6 +48,10 @@ final class StaffController extends Controller
             'email' => $m->user->email,
             'role' => $m->role,
             'suspended' => $m->user->isSuspended(),
+            // Whether they ever signed in, and when last: an invitation not
+            // yet taken up can be sent again from the Staff page.
+            'signed_in' => $m->user->last_login_at !== null,
+            'last_active_at' => $m->user->last_login_at?->toIso8601String(),
             'branches' => $m->branches->map(fn (Branch $b): array => [
                 'id' => $b->public_id, 'name' => $b->name,
             ])->values()->all(),
@@ -126,6 +130,40 @@ final class StaffController extends Controller
             'id' => $membership->user?->getAttribute('public_id'),
             'invitation_sent' => $invited,
         ], status: 201);
+    }
+
+    /**
+     * Send a staff member's invitation again, when they have not signed in
+     * yet (design: "Invitation sent · not signed in yet", Resend). The old
+     * link stops working. Owners' invitations are TastyLife's to resend.
+     */
+    public function resendInvitation(Request $request, string $restaurant, string $member): JsonResponse
+    {
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->authorizeStaff($request);
+
+        $membership = RestaurantUser::whereHas('user', fn ($q) => $q->where('public_id', $member))->where('restaurant_id', $model->id)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        if ($membership->role === 'owner') {
+            throw DomainException::of(ErrorCode::Forbidden, [
+                'hint' => __('Owner access is managed by TastyLife administrators.'),
+            ]);
+        }
+
+        $sent = app(PasswordSetup::class)->resendInvitation($membership->user, $request->user());
+
+        $this->audit->record(
+            action: 'restaurant.staff.invitation_resent',
+            subject: $membership,
+            actor: $request->user(),
+            after: ['user' => $membership->user?->getAttribute('public_id')],
+        );
+
+        return ApiResponse::data([
+            'id' => $membership->user?->getAttribute('public_id'),
+            'invitation_sent' => $sent,
+        ]);
     }
 
     public function update(Request $request, string $restaurant, string $member): JsonResponse

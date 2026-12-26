@@ -658,6 +658,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('restaurant')->name('staff.store');
         Route::patch('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'update'])
             ->whereUuid('restaurant')->whereUuid('member')->name('staff.update');
+        Route::post('restaurants/{restaurant}/staff/{member}/resend-invitation', [OwnerStaffController::class, 'resendInvitation'])
+            ->whereUuid('restaurant')->whereUuid('member')->name('staff.resend-invitation');
         Route::delete('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'destroy'])
             ->whereUuid('restaurant')->whereUuid('member')->name('staff.destroy');
     });
