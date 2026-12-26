@@ -3978,5 +3978,17 @@
   "cancel.partToWallet": "{amount} na portefeuille",
   "cancel.submitPart": "Zongisa na portefeuille",
   "cancel.partNeeded": "Koma motuya ya kozongisa.",
-  "cancel.partDone": "Ezongisami na portefeuille ya mosombi."
+  "cancel.partDone": "Ezongisami na portefeuille ya mosombi.",
+  "nav.zonesSurge": "Ba zone mpe bato ebele",
+  "lmap.show_heat": "Molunge",
+  "lmap.lateTag": "Ezali sima",
+  "lmap.seenAgo": "amonani {duration} eleki",
+  "lmap.noPosition": "esika eyebani te",
+  "lmap.call": "Benga",
+  "lmap.reassign": "Pesa mosusu",
+  "lmap.closeCard": "Kanga",
+  "lmap.offeredTo": "Epesami na {name}, eyano na {duration}",
+  "lmap.autoIn": "Kopesa yango moko na {duration}",
+  "lmap.autoSoon": "Kopesa yango moko liboso ya 1 min",
+  "lmap.autoStopped": "TastyLife etiki komeka: pona motambwisi"
 }

@@ -3978,5 +3978,17 @@
   "cancel.partToWallet": "{amount} mu portefeuille",
   "cancel.submitPart": "Pingaja mu portefeuille",
   "cancel.partNeeded": "Funda bungi bua kupingaja.",
-  "cancel.partDone": "Mapingajibue mu portefeuille wa muena kusumba."
+  "cancel.partDone": "Mapingajibue mu portefeuille wa muena kusumba.",
+  "nav.zonesSurge": "Ba zone ne bantu bavule",
+  "lmap.show_heat": "Tshiluila",
+  "lmap.lateTag": "Mutantshile",
+  "lmap.seenAgo": "mumueneka {duration} mupite",
+  "lmap.noPosition": "kakuena muaba",
+  "lmap.call": "Bikila",
+  "lmap.reassign": "Fila mukuabu",
+  "lmap.closeCard": "Kanga",
+  "lmap.offeredTo": "Mipeyibue kudi {name}, diandamuna mu {duration}",
+  "lmap.autoIn": "Kufila nkayawu mu {duration}",
+  "lmap.autoSoon": "Kufila nkayawu kumpala kua 1 min",
+  "lmap.autoStopped": "TastyLife mulekele kuteta: sungula mutambuishi"
 }

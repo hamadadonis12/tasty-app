@@ -3978,5 +3978,17 @@
   "cancel.partToWallet": "{amount} sur le portefeuille",
   "cancel.submitPart": "Rendre sur le portefeuille",
   "cancel.partNeeded": "Saisissez le montant à rendre.",
-  "cancel.partDone": "Rendu sur le portefeuille du client."
+  "cancel.partDone": "Rendu sur le portefeuille du client.",
+  "nav.zonesSurge": "Zones et affluence",
+  "lmap.show_heat": "Chaleur",
+  "lmap.lateTag": "En retard",
+  "lmap.seenAgo": "vu il y a {duration}",
+  "lmap.noPosition": "pas de position",
+  "lmap.call": "Appeler",
+  "lmap.reassign": "Réattribuer",
+  "lmap.closeCard": "Fermer",
+  "lmap.offeredTo": "Proposée à {name}, réponse sous {duration}",
+  "lmap.autoIn": "Attribution auto dans {duration}",
+  "lmap.autoSoon": "Attribution auto dans moins d’1 min",
+  "lmap.autoStopped": "TastyLife a arrêté d’essayer : choisissez un livreur"
 }

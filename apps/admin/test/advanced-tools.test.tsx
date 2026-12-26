@@ -93,6 +93,22 @@ describe("the live operations map", () => {
     assert.ok(view.get(`a[href="/deliveries/${DELIVERY}"]`));
   });
 
+  it("opens a driver's card from the map and says what TastyLife does next by itself", async () => {
+    const until = new Date(Date.now() + 40_000).toISOString();
+    apiAnswers((call) => {
+      if (call.path.startsWith("/admin/live-operations/extras")) {
+        return { body: { data: { nearest: { [DELIVERY]: [] }, companies: [], pickup_wait_minutes: null, orders_per_driver: null, busy_fee: null, auto: { [DELIVERY]: { state: "offered", driver: "David K.", until } }, heat: [] } } };
+      }
+      return call.path.startsWith("/admin/live-operations") ? { body: { data: board } } : { body: { data: [] } };
+    });
+    view = await render(await LiveMapPage({ searchParams: Promise.resolve({ driver: DRIVER }) }));
+    const card = view.get('[data-testid="driver-card"]');
+    assert.match(card.textContent ?? "", /Patrick/);
+    assert.match(card.textContent ?? "", /Call/);
+    assert.match(view.text(), /Offered to David K\., answer within/);
+    assert.ok(view.get('a[href*="show=heat"]'));
+  });
+
   it("gives the order to the chosen driver with a reason and protection against a double click", async () => {
     apiAnswers(() => ({ body: { data: { delivery_id: DELIVERY } } }));
     const result = await actions.offerToDriver(null, form({ delivery: DELIVERY, driver_id: DRIVER, reason: "Closest to the restaurant" }));

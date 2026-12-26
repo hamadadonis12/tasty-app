@@ -3978,5 +3978,17 @@
   "cancel.partToWallet": "{amount} to the wallet",
   "cancel.submitPart": "Give back to the wallet",
   "cancel.partNeeded": "Enter the amount to give back.",
-  "cancel.partDone": "Given back to the customer's wallet."
+  "cancel.partDone": "Given back to the customer's wallet.",
+  "nav.zonesSurge": "Zones and surge",
+  "lmap.show_heat": "Heat",
+  "lmap.lateTag": "Late",
+  "lmap.seenAgo": "seen {duration} ago",
+  "lmap.noPosition": "no position",
+  "lmap.call": "Call",
+  "lmap.reassign": "Reassign",
+  "lmap.closeCard": "Close",
+  "lmap.offeredTo": "Offered to {name}, answer within {duration}",
+  "lmap.autoIn": "Auto-assign in {duration}",
+  "lmap.autoSoon": "Auto-assign in under 1 min",
+  "lmap.autoStopped": "TastyLife stopped trying: choose a driver"
 }

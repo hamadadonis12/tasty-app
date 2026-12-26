@@ -42,7 +42,13 @@ export type MapDriver = {
   busy: boolean;
   fresh: boolean;
   label: string;
+  /** Clicking the dot opens the driver's card (Call, Reassign). */
+  href?: string;
+  selected?: boolean;
 };
+
+/** Where orders came from lately: a soft circle per area, bigger with more orders. */
+export type HeatPoint = { lat: number; lng: number; orders: number };
 
 function colour(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -58,6 +64,7 @@ export function LiveMapView({
   drivers,
   fitKey,
   label,
+  heat = [],
 }: {
   tileUrl: string;
   attribution: string;
@@ -67,6 +74,7 @@ export function LiveMapView({
   /** Changes when the city filter changes: the map frames everything again. */
   fitKey: string;
   label: string;
+  heat?: HeatPoint[];
 }) {
   const router = useRouter();
   const holder = useRef<HTMLDivElement | null>(null);
@@ -155,12 +163,31 @@ export function LiveMapView({
       }
     }
 
+    const hot = colour("--tl-brand", "#ff9930");
+    const most = Math.max(1, ...heat.map((h) => h.orders));
+    for (const h of heat) {
+      points.push([h.lat, h.lng]);
+      leaflet
+        .circle([h.lat, h.lng], { radius: 250 + 650 * (h.orders / most), stroke: false, fillColor: hot, fillOpacity: 0.12 + 0.38 * (h.orders / most), interactive: false })
+        .addTo(group);
+    }
+
     for (const d of drivers) {
       points.push([d.at.lat, d.at.lng]);
-      leaflet
-        .circleMarker([d.at.lat, d.at.lng], { radius: 5, color: surface, weight: 2, fillColor: !d.fresh ? stale : d.busy ? busy : free, fillOpacity: 1 })
-        .bindTooltip(mapText(`${d.name} · ${d.label}`))
-        .addTo(group);
+      const dot = leaflet
+        .circleMarker([d.at.lat, d.at.lng], {
+          radius: d.selected ? 8 : 5,
+          color: d.selected ? ink : surface,
+          weight: d.selected ? 3 : 2,
+          fillColor: !d.fresh ? stale : d.busy ? busy : free,
+          fillOpacity: 1,
+        })
+        .bindTooltip(mapText(`${d.name} · ${d.label}`));
+      if (d.href) {
+        const href = d.href;
+        dot.on("click", () => router.push(href, { scroll: false }));
+      }
+      dot.addTo(group);
     }
 
     if (framed.current !== fitKey && points.length > 0) {
@@ -168,7 +195,7 @@ export function LiveMapView({
       if (points.length === 1) m.setView(points[0], 14);
       else m.fitBounds(leaflet.latLngBounds(points), { padding: [32, 32], maxZoom: 15 });
     }
-  }, [ready, orders, drivers, fitKey, router]);
+  }, [ready, orders, drivers, heat, fitKey, router]);
 
   return (
     <div

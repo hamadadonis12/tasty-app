@@ -3978,5 +3978,17 @@
   "cancel.partToWallet": "{amount} kwenye pochi",
   "cancel.submitPart": "Rejesha kwenye pochi",
   "cancel.partNeeded": "Andika kiasi cha kurejesha.",
-  "cancel.partDone": "Imerejeshwa kwenye pochi ya mteja."
+  "cancel.partDone": "Imerejeshwa kwenye pochi ya mteja.",
+  "nav.zonesSurge": "Kanda na msongamano",
+  "lmap.show_heat": "Joto",
+  "lmap.lateTag": "Imechelewa",
+  "lmap.seenAgo": "alionekana {duration} iliyopita",
+  "lmap.noPosition": "hakuna mahali",
+  "lmap.call": "Piga simu",
+  "lmap.reassign": "Mpe mwingine",
+  "lmap.closeCard": "Funga",
+  "lmap.offeredTo": "Imetolewa kwa {name}, jibu ndani ya {duration}",
+  "lmap.autoIn": "Kugawa kiotomatiki baada ya {duration}",
+  "lmap.autoSoon": "Kugawa kiotomatiki chini ya dak 1",
+  "lmap.autoStopped": "TastyLife imeacha kujaribu: chagua dereva"
 }
