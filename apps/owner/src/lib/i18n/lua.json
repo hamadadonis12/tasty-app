@@ -1477,5 +1477,6 @@
   "setup.stepShort.branch": "Tshitupa ne zone wa dituma",
   "setup.stepShort.hours": "Mêba a kubulula",
   "setup.stepShort.menu": "Menu",
-  "setup.stepShort.compliance": "Mikanda, contrat ne compte wa makuta"
+  "setup.stepShort.compliance": "Mikanda, contrat ne compte wa makuta",
+  "listing.ratingLine": "Mupima {average} ★ ku mapima {count}"
 }

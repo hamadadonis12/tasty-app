@@ -1477,5 +1477,6 @@
   "setup.stepShort.branch": "Branch and delivery zone",
   "setup.stepShort.hours": "Opening hours",
   "setup.stepShort.menu": "Menu",
-  "setup.stepShort.compliance": "Papers, contract and payout account"
+  "setup.stepShort.compliance": "Papers, contract and payout account",
+  "listing.ratingLine": "Rated {average} ★ from {count} ratings"
 }

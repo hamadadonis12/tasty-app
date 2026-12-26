@@ -1477,5 +1477,6 @@
   "setup.stepShort.branch": "Point de vente et zone de livraison",
   "setup.stepShort.hours": "Horaires d'ouverture",
   "setup.stepShort.menu": "Menu",
-  "setup.stepShort.compliance": "Documents, contrat et compte de paiement"
+  "setup.stepShort.compliance": "Documents, contrat et compte de paiement",
+  "listing.ratingLine": "Noté {average} ★ sur {count} avis"
 }

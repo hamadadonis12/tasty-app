@@ -1477,5 +1477,6 @@
   "setup.stepShort.branch": "Tawi na eneo la usafirishaji",
   "setup.stepShort.hours": "Saa za kufungua",
   "setup.stepShort.menu": "Menyu",
-  "setup.stepShort.compliance": "Nyaraka, mkataba na akaunti ya malipo"
+  "setup.stepShort.compliance": "Nyaraka, mkataba na akaunti ya malipo",
+  "listing.ratingLine": "Imekadiriwa {average} ★ kutoka kadirio {count}"
 }
