@@ -160,6 +160,19 @@ abstract class DriverRepository {
   /// The shifts the driver's fleet booked (`GET /driver/shifts`).
   Future<Result<DriverShiftSchedule>> shifts();
 
+  /// Ask the company to give a shift away ([shiftId]) or for a day off
+  /// ([day], YYYY-MM-DD) (`POST /driver/shift-requests`).
+  Future<Result<ShiftChangeRequest>> askShiftChange({required ShiftRequestKind kind, String? shiftId, String? day, String? note});
+
+  /// Take back a request the company has not answered yet.
+  Future<Result<void>> withdrawShiftRequest(String id);
+
+  /// The driver's inbox, newest first (`GET /driver/notifications`).
+  Future<Result<List<DriverNotice>>> notices();
+
+  /// Mark every line of the inbox read.
+  Future<Result<void>> markNoticesRead();
+
   /// One page of past deliveries, newest first; [historyPageSize] a page.
   Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1});
 

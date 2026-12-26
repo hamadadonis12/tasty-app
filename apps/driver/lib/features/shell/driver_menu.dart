@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/driver_ui.dart';
 import '../agreement/agreement_screen.dart';
 import '../earnings/earnings_screen.dart';
+import '../inbox/inbox_screen.dart';
 import '../payout/payout_account_screen.dart';
 import '../privacy/driver_privacy_screen.dart';
 import '../session/driver_session.dart';
@@ -31,6 +32,7 @@ class DriverMenu extends StatelessWidget {
     final session = context.watch<DriverSession>();
     final locale = context.watch<LocaleController>();
     final profile = session.profile;
+    final company = profile?.company;
     final name = profile?.name ?? '';
     final vehicle = profile?.vehicle;
     final rating = profile?.rating;
@@ -117,6 +119,26 @@ class DriverMenu extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
+                // Messages from the delivery company and TastyLife (logistics portal redesign).
+                _MenuTile(
+                  key: const Key('menu-inbox'),
+                  icon: Icons.mail_outline,
+                  title: l.inboxTitle,
+                  subtitle: session.unreadNotices > 0 ? l.inboxUnread(session.unreadNotices.toString()) : null,
+                  warning: session.unreadNotices > 0,
+                  onTap: () => open(const InboxScreen()),
+                ),
+                // The company the driver works for, with its number.
+                if (company != null)
+                  _MenuTile(
+                    key: const Key('menu-company'),
+                    icon: Icons.business_outlined,
+                    title: company.name,
+                    subtitle: company.paused ? l.companyPausedShort : (company.phone == null ? l.companyYourCompany : l.companyCall(company.phone ?? '')),
+                    warning: company.paused,
+                    chevron: company.phone != null,
+                    onTap: company.phone == null ? null : () => callNumber(context, company.phone ?? ''),
+                  ),
                 _MenuTile(
                   key: const Key('menu-earnings'),
                   icon: Icons.account_balance_wallet_outlined,

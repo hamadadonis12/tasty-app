@@ -101,6 +101,30 @@ class DriverLocationStatus {
   );
 }
 
+/// The delivery company a driver works for: its name and number, and
+/// whether it paused the driver (`company` on `GET /driver/profile`).
+class DriverCompany {
+  const DriverCompany({required this.name, this.phone, this.contactName, this.paused = false, this.pausedReason, this.shiftsRequired = false});
+
+  final String name;
+  final String? phone;
+  final String? contactName;
+
+  /// The company stopped sending this driver orders, for now.
+  final bool paused;
+  final String? pausedReason;
+  final bool shiftsRequired;
+
+  factory DriverCompany.fromJson(Map<String, dynamic> json) => DriverCompany(
+    name: json['name'] as String? ?? '',
+    phone: json['phone'] as String?,
+    contactName: json['contact_name'] as String?,
+    paused: json['paused'] == true,
+    pausedReason: json['paused_reason'] as String?,
+    shiftsRequired: json['shifts_required'] == true,
+  );
+}
+
 class DriverProfile {
   const DriverProfile({
     required this.id,
@@ -118,9 +142,14 @@ class DriverProfile {
     this.payoutAccount,
     this.rating,
     this.photoUrl,
+    this.company,
   });
 
   final String id;
+
+  /// The delivery company the driver works for, or null for a TastyLife
+  /// driver (logistics portal redesign).
+  final DriverCompany? company;
 
   /// What customers gave the driver, when the server sends it (`rating`:
   /// average and count, as the restaurant ratings are sent). Null when the
@@ -180,6 +209,7 @@ class DriverProfile {
     payoutAccount: payoutAccount,
     rating: rating,
     photoUrl: photoUrl,
+    company: company,
   );
 
   factory DriverProfile.fromJson(Map<String, dynamic> json) {
@@ -191,6 +221,7 @@ class DriverProfile {
     final agreement = json['agreement'] as Map<String, dynamic>? ?? const {};
 
     return DriverProfile(
+      company: json['company'] is Map ? DriverCompany.fromJson((json['company'] as Map).cast<String, dynamic>()) : null,
       mustAcceptAgreement: agreement['must_accept'] as bool? ?? false,
       payoutAccount: json['payout_account'] as String?,
       rating: json['rating'] is Map ? DriverRating.fromJson((json['rating'] as Map).cast<String, dynamic>()) : null,

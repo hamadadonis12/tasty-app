@@ -705,6 +705,7 @@ class DriverSession extends ChangeNotifier {
     // The cash held, for the "Hand in cash" banner (B2).
     unawaited(refreshCash());
     unawaited(refreshShifts());
+    unawaited(refreshNotices());
 
     if (profile.isOnline) {
       await _captureLocation();
@@ -1415,6 +1416,7 @@ class DriverSession extends ChangeNotifier {
     // The cash held changes with the same deliveries (enterprise gaps B2).
     unawaited(refreshCash());
     unawaited(refreshShifts());
+    unawaited(refreshNotices());
 
     final request = ++_earningsRequests;
     final result = await _repository.earnings(period: _earningsPeriod);
@@ -1477,6 +1479,49 @@ class DriverSession extends ChangeNotifier {
       _shifts = null;
     });
     notifyListeners();
+  }
+
+  /// Ask the company to give a shift away or for a day off. Null when it
+  /// worked; otherwise the server's sentence to show.
+  Future<String?> askShiftChange({required ShiftRequestKind kind, String? shiftId, String? day, String? note}) async {
+    final result = await _repository.askShiftChange(kind: kind, shiftId: shiftId, day: day, note: note);
+    if (_disposed) return null;
+    final error = result.fold<String?>((_) => null, (failure) => failure.message.isEmpty ? null : failure.message);
+    if (result.isSuccess) await refreshShifts();
+    return result.isSuccess ? null : (error ?? '');
+  }
+
+  /// Take back a request the company has not answered yet.
+  Future<void> withdrawShiftRequest(String id) async {
+    await _repository.withdrawShiftRequest(id);
+    if (_disposed) return;
+    await refreshShifts();
+  }
+
+  List<DriverNotice>? _notices;
+  int _noticeRequests = 0;
+
+  /// The inbox: the company's messages, answers to requests, cash recorded.
+  /// Null until loaded.
+  List<DriverNotice>? get notices => _notices;
+
+  /// Lines not read yet, for the dot on the bell.
+  int get unreadNotices => _notices?.where((n) => !n.read).length ?? 0;
+
+  Future<void> refreshNotices() async {
+    if (_authState != AuthState.signedIn) return;
+    final request = ++_noticeRequests;
+    final result = await _repository.notices();
+    if (request != _noticeRequests || _disposed) return;
+    result.fold<void>((list) => _notices = list, (_) {});
+    notifyListeners();
+  }
+
+  Future<void> markNoticesRead() async {
+    if (unreadNotices == 0) return;
+    await _repository.markNoticesRead();
+    if (_disposed) return;
+    await refreshNotices();
   }
 
   DemandMap? _demand;
@@ -1658,6 +1703,7 @@ class DriverSession extends ChangeNotifier {
     // areas too (B2).
     unawaited(refreshCash());
     unawaited(refreshShifts());
+    unawaited(refreshNotices());
     if (_showDemand) unawaited(refreshDemand());
 
     if (_authState == AuthState.signedIn && isOnline) {
@@ -1804,6 +1850,8 @@ class DriverSession extends ChangeNotifier {
     _earningsRequests++;
     _cash = null;
     _shifts = null;
+    _notices = null;
+    _noticeRequests++;
     _cashRequests++;
     _demand = null;
     _showDemand = false;
