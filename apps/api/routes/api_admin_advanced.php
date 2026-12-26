@@ -10,6 +10,7 @@ use App\Http\Api\V1\Admin\LiveExtrasController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
 use App\Http\Api\V1\Admin\OrderCancelController as AdminOrderCancelController;
+use App\Http\Api\V1\Admin\PlatformBoardController;
 use App\Http\Api\V1\Admin\PushHealthController as AdminPushHealthController;
 use App\Http\Api\V1\Admin\RefundsController;
 use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
@@ -46,6 +47,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('finance/overview', [AdminFinanceOverviewController::class, 'show'])->middleware('read-replica')->name('finance.overview');
         Route::get('finance/board', FinanceBoardController::class)->middleware('read-replica')->name('finance.board');
         Route::get('growth/board', GrowthBoardController::class)->middleware('read-replica')->name('growth.board');
+        Route::get('platform/board', PlatformBoardController::class)->name('platform.board');
         Route::get('finance/overview.csv', [AdminFinanceOverviewController::class, 'download'])->middleware(['read-replica', 'throttle:exports'])->name('finance.overview.download');
 
         // Live support chat: the queue, answering, ready answers.

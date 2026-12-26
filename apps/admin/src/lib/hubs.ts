@@ -133,6 +133,7 @@ export const HUBS: HubSection[] = [
         label: "hub.platform",
         icon: "settings",
         pages: [
+          { href: "/platform", label: "nav.platformBoard", needs: ["admin.city.manage", "admin.feature.manage", "admin.administrator.manage", "admin.audit.view"] },
           { href: "/cities", label: "ops.cities", needs: "admin.city.manage" },
           { href: "/zones", label: "nav.zones", needs: "admin.city.manage" },
           { href: "/team", label: "nav.team", needs: "admin.administrator.manage" },
