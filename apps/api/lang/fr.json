@@ -1238,5 +1238,6 @@
   "This order has no customer account to give money back to.": "Cette commande n’a pas de compte client à qui rendre l’argent.",
   "Part of order :reference given back: :note": "Partie de la commande :reference rendue : :note",
   "This customer has no account to write to.": "Ce client n’a pas de compte auquel écrire.",
-  "Change at least one rule.": "Modifiez au moins une règle."
+  "Change at least one rule.": "Modifiez au moins une règle.",
+  "This till has no webhook address yet.": "Cette caisse n'a pas encore d'adresse webhook."
 }

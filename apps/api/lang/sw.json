@@ -1238,5 +1238,6 @@
     "This order has no customer account to give money back to.": "Oda hii haina akaunti ya mteja ya kurejeshea pesa.",
     "Part of order :reference given back: :note": "Sehemu ya oda :reference imerejeshwa: :note",
     "This customer has no account to write to.": "Mteja huyu hana akaunti ya kumwandikia.",
-    "Change at least one rule.": "Badilisha angalau sheria moja."
+    "Change at least one rule.": "Badilisha angalau sheria moja.",
+    "This till has no webhook address yet.": "Mashine hii ya POS bado haina anwani ya webhook."
 }

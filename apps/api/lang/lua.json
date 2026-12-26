@@ -1238,5 +1238,6 @@
     "This order has no customer account to give money back to.": "Commande eu kayi ne compte wa muena kusumba bua kupingaja makuta.",
     "Part of order :reference given back: :note": "Tshitupa tshia commande :reference tshipingajibue: :note",
     "This customer has no account to write to.": "Muena kusumba eu kayi ne compte wa kumufundila.",
-    "Change at least one rule.": "Shintulula nansha mukenji umue."
+    "Change at least one rule.": "Shintulula nansha mukenji umue.",
+    "This till has no webhook address yet.": "Caisse eu kayi ne adresse wa webhook to."
 }

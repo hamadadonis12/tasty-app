@@ -536,6 +536,12 @@ export type AdminOrderDetail = {
   reference: string;
   status: string;
   status_label: string;
+  /** The same list fields as an order row (zone, stage, progress, driver, flag). */
+  zone?: string | null;
+  stage?: string | null;
+  progress?: number;
+  driver?: { name: string | null; company: string | null } | null;
+  flag?: { kind: "late" | "no_driver"; minutes: number } | { kind: "refund"; amount_minor: number; refunded: boolean } | null;
   restaurant: string | null;
   branch: string | null;
   customer_name: string | null;
