@@ -141,8 +141,10 @@ header_has "staging is marked" '^x-tastylife-environment: STAGING' "${apih[@]}" 
 header_has "staging is not indexed" '^x-robots-tag: noindex' "${apih[@]}" "$base/api/v1/health"
 header_has "portal content policy" "^content-security-policy: default-src 'self'; script-src 'self'" -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
 header_has "portal not framed" '^x-frame-options: DENY' -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
+header_has "the restaurant portal may use the microphone (calls)" '^permissions-policy: camera=\(\), microphone=\(self\)' -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
+header_has "everything else keeps the microphone off" '^permissions-policy: camera=\(\), microphone=\(\)' "${apih[@]}" "$base/api/v1/health"
 header_has "no path or query in a Referer" '^referrer-policy: strict-origin\s*$' -H 'Host: restaurant.test' "http://127.0.0.1:$port/set-password"
-for h in strict-transport-security x-content-type-options referrer-policy x-frame-options content-security-policy; do
+for h in strict-transport-security x-content-type-options referrer-policy x-frame-options content-security-policy permissions-policy; do
     header_once "$h once on a portal" "$h" -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
     header_once "$h once on the API" "$h" "${apih[@]}" "$base/api/v1/health"
 done
