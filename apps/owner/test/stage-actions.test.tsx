@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it, mock } from "node:test";
 
-import { act } from "react";
 
 import { click, render, settle, type, type Rendered } from "./support/dom.tsx";
 
@@ -34,13 +33,6 @@ afterEach(async () => {
   await view?.unmount();
   view = null;
 });
-
-async function choose(select: HTMLSelectElement, value: string): Promise<void> {
-  await act(async () => {
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-}
 
 describe("cancelling with another reason", () => {
   it("asks which reason in a few words before cancelling, and sends it", async () => {

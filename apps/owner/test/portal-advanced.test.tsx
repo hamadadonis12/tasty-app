@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it } from "node:test";
 
 import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated, type ApiCall } from "./support/next.ts";
-import { click, render, settle, type Rendered } from "./support/dom.tsx";
+import { render, settle, type Rendered } from "./support/dom.tsx";
 
 /**
  * The restaurant portal's advanced pages: offers, reviews, the menu table
