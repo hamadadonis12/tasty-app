@@ -44,13 +44,23 @@ export function ChatReplyBox({ chatId, language, canned }: { chatId: string; lan
           </select>
         </label>
       )}
-      <label className="flex flex-col text-xs">
-        <span className="text-black/65">{t("chat.yourAnswer")}</span>
-        <textarea ref={box} name="body" rows={3} maxLength={2000} required className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
-      </label>
-      <button type="submit" disabled={pending} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-60">
-        {pending ? t("common.saving") : t("chat.send")}
-      </button>
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">{t("chat.yourAnswer")}</span>
+          <textarea
+            ref={box}
+            name="body"
+            rows={1}
+            maxLength={2000}
+            required
+            placeholder={t("inbox.writeReply")}
+            className="block max-h-40 min-h-11 w-full resize-y rounded-[12px] border px-3 py-2.5 text-[13px]"
+          />
+        </label>
+        <button type="submit" disabled={pending} className="h-11 shrink-0 rounded-[12px] bg-[#ff9930] px-4 text-[13px] font-extrabold text-[#141414] disabled:opacity-60">
+          {pending ? t("common.saving") : t("chat.send")}
+        </button>
+      </div>
       {state && (
         <p role="status" className={state.ok ? "text-xs text-emerald-800" : "text-xs text-red-800"}>
           {state.message}

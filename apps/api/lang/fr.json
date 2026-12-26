@@ -1196,6 +1196,9 @@
   "This order can no longer be cancelled.": "Cette commande ne peut plus être annulée.",
   "No driver has this order. Choose the restaurant or TastyLife.": "Aucun livreur n'a cette commande. Choisissez le restaurant ou TastyLife.",
   "Order :reference cancelled: :note": "Commande :reference annulée : :note",
+  "A cancel and refund for this order is already waiting for approval.": "Une annulation avec remboursement attend déjà l’approbation pour cette commande.",
+  "The order could no longer be cancelled.": "La commande ne pouvait plus être annulée.",
+  "Someone else must approve a cancel you asked for.": "Une autre personne doit approuver l’annulation que vous avez demandée.",
   "Ready in 10 minutes": "Prête dans 10 minutes",
   "The order is ready": "La commande est prête",
   "Come to the counter, please": "Venez au comptoir, s'il vous plaît",
@@ -1229,5 +1232,6 @@
   "Your company resumed you. You can take orders again.": "Votre société vous a réactivé. Vous pouvez de nouveau prendre des commandes.",
   "You no longer work for :fleet.": "Vous ne travaillez plus pour :fleet.",
   "Your company recorded :amount :currency handed in.": "Votre société a enregistré :amount :currency remis.",
-  ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet vous a ajouté comme livreur sur TastyLife. Installez l'application TastyLife Livreur et inscrivez-vous avec ce numéro : :link"
+  ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet vous a ajouté comme livreur sur TastyLife. Installez l'application TastyLife Livreur et inscrivez-vous avec ce numéro : :link",
+  "Choose a period of at most three months, starting before it ends.": "Choisissez une période de trois mois au plus, qui commence avant de finir."
 }

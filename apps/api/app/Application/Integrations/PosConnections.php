@@ -372,6 +372,9 @@ final class PosConnections
         $failed = (int) ($counts['failed'] ?? 0);
         $dead = (int) ($counts['dead'] ?? 0);
         $finished = $succeeded + $dead;
+        $timing = $endpoint === null ? null : PartnerWebhookDelivery::query()
+            ->where('partner_webhook_endpoint_id', $endpoint->id)->where('created_at', '>=', now()->subDay())->where('status', 'succeeded')
+            ->selectRaw('avg(last_duration_ms) as ms, count(*) filter (where attempts > 1) as retried')->first();
 
         return [
             'succeeded' => $succeeded,
@@ -380,6 +383,9 @@ final class PosConnections
             'pending' => (int) ($counts['pending'] ?? 0),
             // Of the deliveries that finished, the share given up on.
             'failure_rate' => $finished === 0 ? 0.0 : round($dead / $finished, 4),
+            // How long the till took to answer, and deliveries a retry saved.
+            'average_ms' => $timing?->ms === null ? null : (int) round((float) $timing->ms),
+            'retried_ok' => (int) ($timing->retried ?? 0),
             'last_success_at' => $endpoint?->last_success_at?->toIso8601String(),
             'last_failure_at' => $endpoint?->last_failure_at?->toIso8601String(),
             'address_switched_off' => $endpoint !== null && (! $endpoint->active || $endpoint->disabled_at !== null),
@@ -403,7 +409,12 @@ final class PosConnections
             'auto_accept' => $connection->auto_accept,
             'external_location_id' => $connection->external_location_id,
             'provider' => $provider === null ? null : ['id' => $provider->public_id, 'name' => $provider->name, 'active' => $provider->active],
-            'branch' => $branch === null ? null : ['id' => $branch->public_id, 'name' => (string) $branch->name, 'restaurant' => (string) $branch->getRelationValue('restaurant')?->getAttribute('name')],
+            'branch' => $branch === null ? null : [
+                'id' => $branch->public_id,
+                'name' => (string) $branch->name,
+                'restaurant' => (string) $branch->getRelationValue('restaurant')?->getAttribute('name'),
+                'restaurant_id' => $branch->getRelationValue('restaurant')?->getAttribute('public_id'),
+            ],
             'store_status' => $connection->last_store_status,
             'enabled_at' => $connection->enabled_at?->toIso8601String(),
             'disabled_at' => $connection->disabled_at?->toIso8601String(),
@@ -441,6 +452,8 @@ final class PosConnections
             'id' => $d->public_id,
             'event_id' => $d->event_id,
             'event_type' => $d->event_type,
+            // The order it was about, for the log ("TL-8821").
+            'order_reference' => data_get($d->payload, 'data.reference') ?? data_get($d->payload, 'data.order.reference'),
             'status' => $d->status,
             'attempts' => $d->attempts,
             'response_code' => $d->last_status_code,

@@ -3,7 +3,7 @@
  * (tracker G-129). Kept free of Next.js imports for the tests.
  */
 export const EXPORT_FILTERS = {
-  orders: ["q", "status", "from", "to", "customer_id", "separator", "contacts"],
+  orders: ["q", "status", "from", "to", "customer_id", "view", "zone", "restaurant", "payment", "separator", "contacts"],
   deliveries: ["stage", "stuck", "needs_help", "from", "to", "separator"],
   drivers: ["kyc_status", "availability", "search", "separator"],
   restaurants: ["status", "search", "separator"],

@@ -2,77 +2,75 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import { useT } from "@/components/i18n-provider";
 import { Icon, type IconName } from "@/components/icons";
-import { activeHref } from "@/lib/active-nav";
+import { Popover } from "@/components/menus";
+import { placeOf } from "@/lib/hubs";
 
-export type ShellItem = { href: string; label: string; icon: IconName };
-export type ShellGroup = { label: string | null; icon?: IconName; items: ShellItem[] };
+export type ShellPage = { href: string; label: string };
+export type ShellHub = { key: string; label: string; icon: IconName; tone?: "count" | "quiet" | "alert"; pages: ShellPage[] };
+export type ShellSection = { label: string; hubs: ShellHub[] };
 
-/*
- * Wide or narrow menu, remembered on this computer. Nothing stored means
- * "decide by screen": narrow (icons only) on a kitchen tablet or small
- * laptop, wide from 1280 px.
- */
-const KEY = "tastylife.sidebar";
-const listeners = new Set<() => void>();
+type Crumb = { label: string; href?: string };
+const CrumbContext = createContext<(crumbs: Crumb[] | null) => void>(() => undefined);
 
-function readMode(): "auto" | "narrow" | "wide" {
-  try {
-    const value = window.localStorage.getItem(KEY);
-    return value === "narrow" || value === "wide" ? value : "auto";
-  } catch {
-    return "auto";
-  }
+/** A page names the last steps of its breadcrumb (an order's reference, a restaurant). */
+export function SetCrumbs({ crumbs }: { crumbs: Crumb[] }) {
+  const set = useContext(CrumbContext);
+  const key = JSON.stringify(crumbs);
+  useEffect(() => {
+    set(JSON.parse(key) as Crumb[]);
+    return () => set(null);
+  }, [key, set]);
+  return null;
 }
 
-function subscribeMode(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function writeMode(value: "narrow" | "wide") {
-  try {
-    window.localStorage.setItem(KEY, value);
-  } catch {
-    // Private browsing: the choice lasts until the page is reloaded.
-  }
-  listeners.forEach((listener) => listener());
-}
+/** The count beside a menu entry: orange for work waiting, grey for a queue, red for trouble. */
+const BADGE = {
+  count: "bg-[#ff9930] text-[#141414]",
+  quiet: "bg-[#2a2a2a] text-white",
+  alert: "bg-[#b3261e] text-white",
+} as const;
 
 /**
- * The frame round every page: a menu down the left, grouped by area, that
- * folds to icons; a bar across the top for the controls that apply to the
- * whole portal; and the page itself.
+ * The frame round every admin page, as the portal redesign draws it
+ * (Dec 2026): the dark menu of five sections with counts and the person
+ * signed in at the bottom; the glass top bar with the breadcrumb, the
+ * search, the platform status, the city and the alerts; the tabs of the
+ * menu entry's pages; then the page.
  *
- * On a phone the menu is a drawer opened from the top bar. On a tablet it
- * starts as icons, so the order board keeps the width it needs. Every target
- * is at least 44 px tall, for fingers in a kitchen.
+ * On a phone the menu is a drawer opened from the top bar.
  */
 export function AppShell({
   brandName,
   brandDetail,
-  groups,
-  topLeft,
+  sections,
+  badges = {},
+  person,
+  search,
   topRight,
   below,
   children,
 }: {
   brandName: string;
   brandDetail: string;
-  groups: ShellGroup[];
-  topLeft?: React.ReactNode;
+  sections: ShellSection[];
+  /** Counts by page address ("/refunds": refunds waiting). */
+  badges?: Record<string, number>;
+  person?: { name: string; detail?: string; menu: React.ReactNode };
+  search?: React.ReactNode;
   topRight?: React.ReactNode;
   below?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useT();
   const pathname = usePathname();
-  const mode = useSyncExternalStore(subscribeMode, readMode, () => "auto" as const);
   const [drawer, setDrawer] = useState(false);
-  const active = activeHref(pathname, groups.flatMap((g) => g.items.map((i) => i.href)));
+  const [crumbs, setCrumbsState] = useState<Crumb[] | null>(null);
+  const setCrumbs = useCallback((next: Crumb[] | null) => setCrumbsState(next), []);
+  const place = placeOf(pathname, sections);
 
   useEffect(() => {
     if (!drawer) return;
@@ -83,171 +81,186 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [drawer]);
 
-  const narrowNow = () =>
-    mode === "narrow" || (mode === "auto" && !window.matchMedia("(min-width: 1280px)").matches);
+  const page = place?.hub.pages.find((p) => p.href === place.href) ?? null;
+  const trail: Crumb[] = place
+    ? [
+        { label: place.section.label },
+        { label: place.hub.label, href: place.hub.pages[0]!.href },
+        ...(page && page.href !== place.hub.pages[0]!.href ? [{ label: page.label, href: page.href }] : []),
+        // A deeper page (an order, a restaurant) adds its own name.
+        ...(pathname !== place.href ? (crumbs ?? []) : []),
+      ]
+    : (crumbs ?? []);
+  // The last step is where you are: not a link.
+  const steps = trail.map((c, i) => (i === trail.length - 1 ? { label: c.label } : c));
 
-  const asideWidth = {
-    auto: "md:w-[var(--tl-sidebar-collapsed)] xl:w-[var(--tl-sidebar-width)]",
-    narrow: "md:w-[var(--tl-sidebar-collapsed)]",
-    wide: "md:w-[var(--tl-sidebar-width)]",
-  }[mode];
+  const menu = (
+    <SideMenu
+      brandName={brandName}
+      brandDetail={brandDetail}
+      sections={sections}
+      badges={badges}
+      activeHub={place?.hub.key ?? null}
+      person={person}
+      onFollow={() => setDrawer(false)}
+    />
+  );
 
   return (
-    <div className="min-h-screen md:flex">
-      <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col bg-[var(--tl-nav-bg)] text-[var(--tl-nav-text)] transition-[width] duration-150 md:flex print:hidden ${asideWidth}`}
-      >
-        <SidebarBody brandName={brandName} brandDetail={brandDetail} groups={groups} active={active} mode={mode} />
-        <div className="border-t border-[var(--tl-nav-line)] p-2">
-          <button
-            type="button"
-            onClick={() => writeMode(narrowNow() ? "wide" : "narrow")}
-            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-[var(--tl-nav-text)] hover:bg-[var(--tl-nav-hover)] hover:text-[var(--tl-nav-strong)]"
-          >
-            <Icon name={mode === "narrow" ? "chevronsRight" : "chevronsLeft"} className={mode === "auto" ? "max-xl:rotate-180" : ""} />
-            <span className={labelClass(mode)}>{t("shell.collapse")}</span>
-            <span className="sr-only">{t("shell.expand")}</span>
-          </button>
-        </div>
-      </aside>
+    <CrumbContext.Provider value={setCrumbs}>
+      <div className="min-h-dvh md:flex">
+        <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col gap-px overflow-y-auto bg-[#0f0f10] px-3 py-[18px] text-[#ede7e0] md:flex print:hidden">
+          {menu}
+        </aside>
 
-      {drawer && (
-        <div className="fixed inset-0 z-40 md:hidden print:hidden" role="dialog" aria-modal="true" aria-label={t("shell.mainNav")}>
-          <button
-            type="button"
-            aria-label={t("shell.closeMenu")}
-            onClick={() => setDrawer(false)}
-            className="absolute inset-0 bg-overlay"
-          />
-          <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-[var(--tl-nav-bg)] text-[var(--tl-nav-text)] shadow-lg" onClick={(e) => {
-            if ((e.target as HTMLElement).closest("a")) setDrawer(false);
-          }}>
-            <button
-              type="button"
-              onClick={() => setDrawer(false)}
-              aria-label={t("shell.closeMenu")}
-              className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--tl-nav-text)] hover:bg-[var(--tl-nav-hover)]"
-            >
-              <Icon name="close" />
-            </button>
-            <SidebarBody brandName={brandName} brandDetail={brandDetail} groups={groups} active={active} mode="wide" />
+        {drawer && (
+          <div className="fixed inset-0 z-40 md:hidden print:hidden" role="dialog" aria-modal="true" aria-label={t("shell.mainNav")}>
+            <button type="button" aria-label={t("shell.closeMenu")} onClick={() => setDrawer(false)} className="absolute inset-0 bg-overlay" />
+            <div className="relative flex h-full w-[264px] max-w-[85vw] flex-col gap-px overflow-y-auto bg-[#0f0f10] px-3 py-[18px] text-[#ede7e0] shadow-lg">
+              <button
+                type="button"
+                onClick={() => setDrawer(false)}
+                aria-label={t("shell.closeMenu")}
+                className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#bdb4aa] hover:bg-[#1a1a1b]"
+              >
+                <Icon name="close" />
+              </button>
+              {menu}
+            </div>
           </div>
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 print:hidden">
+            <div className="tl-topbar max-md:gap-2 max-md:px-3">
+              <button
+                type="button"
+                onClick={() => setDrawer(true)}
+                aria-label={t("shell.openMenu")}
+                aria-expanded={drawer}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-ink hover:bg-muted md:hidden"
+              >
+                <Icon name="burger" />
+              </button>
+              <nav aria-label={t("shell.breadcrumb")} className="tl-crumbs hidden max-w-[38%] shrink truncate lg:block">
+                {steps.map((c, i) => (
+                  <span key={`${c.label}-${i}`}>
+                    {i > 0 && <span aria-hidden="true"> / </span>}
+                    {c.href ? <Link href={c.href}>{c.label}</Link> : <span aria-current={i === steps.length - 1 ? "page" : undefined}>{c.label}</span>}
+                  </span>
+                ))}
+              </nav>
+              <div className="min-w-0 flex-[1_1_520px] md:max-w-[520px]">{search}</div>
+              <div className="ml-auto flex shrink-0 items-center gap-2">{topRight}</div>
+            </div>
+            {below}
+          </header>
+
+          <main className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-4 px-4 py-[22px] sm:px-7 print:max-w-none print:p-0">
+            {place && place.hub.pages.length > 1 && (
+              <nav aria-label={place.hub.label} className="tl-tabs -mt-1 overflow-x-auto print:hidden">
+                {place.hub.pages.map((p) => (
+                  <Link key={p.href} href={p.href} aria-current={p.href === place.href ? "page" : undefined}>
+                    {p.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <div className="space-y-6">{children}</div>
+          </main>
         </div>
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur print:hidden">
-          <div className="flex min-h-[var(--tl-topbar-height)] items-center gap-2 px-3 py-2 sm:px-6">
-            <button
-              type="button"
-              onClick={() => setDrawer(true)}
-              aria-label={t("shell.openMenu")}
-              aria-expanded={drawer}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-black/70 hover:bg-muted md:hidden"
-            >
-              <Icon name="burger" />
-            </button>
-            <div className="flex min-w-0 flex-1 items-center">{topLeft}</div>
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">{topRight}</div>
-          </div>
-          {below}
-        </header>
-
-        <main className="mx-auto w-full max-w-[90rem] flex-1 space-y-6 px-4 py-7 sm:px-6 lg:px-8 print:max-w-none print:p-0">
-          {children}
-        </main>
       </div>
-    </div>
+    </CrumbContext.Provider>
   );
 }
 
-function labelClass(mode: "auto" | "narrow" | "wide") {
-  return { auto: "truncate max-xl:sr-only", narrow: "sr-only", wide: "truncate" }[mode];
-}
-
-function SidebarBody({
+function SideMenu({
   brandName,
   brandDetail,
-  groups,
-  active,
-  mode,
+  sections,
+  badges,
+  activeHub,
+  person,
+  onFollow,
 }: {
   brandName: string;
   brandDetail: string;
-  groups: ShellGroup[];
-  active: string | null;
-  mode: "auto" | "narrow" | "wide";
+  sections: ShellSection[];
+  badges: Record<string, number>;
+  activeHub: string | null;
+  person?: { name: string; detail?: string; menu: React.ReactNode };
+  onFollow: () => void;
 }) {
   const t = useT();
-  const heading = { auto: "max-xl:hidden", narrow: "hidden", wide: "" }[mode];
-  const rule = { auto: "xl:hidden", narrow: "", wide: "hidden" }[mode];
-  // Sections fold (portal design 2027): the one holding this page starts open.
-  const holding = groups.findIndex((g) => g.items.some((i) => i.href === active));
-  // Folded or unfolded by hand; otherwise only the section holding this page is open.
-  const [chosen, setChosen] = useState<Map<number, boolean>>(() => new Map());
-  const isOpen = (index: number) => chosen.get(index) ?? index === holding;
-  const toggle = (index: number) => setChosen((now) => new Map(now).set(index, !isOpen(index)));
 
   return (
     <>
-      <div className="flex min-h-[4.5rem] items-center px-4">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+      <div className="flex items-center gap-2.5 px-2 pb-3.5 pt-0.5">
+        <Link href="/" aria-label={brandName} className="shrink-0" onClick={onFollow}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-light.png" alt="TastyLife" width={52} height={43} className="h-[43px] w-[52px] shrink-0" />
-          <span className={`min-w-0 leading-tight ${labelClass(mode)}`}>
-            <span className="block truncate text-sm font-semibold text-[var(--tl-nav-strong)]">{brandDetail}</span>
-            <span className="block truncate text-xs text-[var(--tl-nav-heading)]">{brandName}</span>
-          </span>
+          <img src="/brand/logo-light.png" alt="" width={46} height={38} className="h-[38px] w-auto" />
         </Link>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-extrabold text-snow">{brandName}</div>
+          <div className="truncate text-[11px] text-[#8c847b]">{brandDetail}</div>
+        </div>
       </div>
-      <nav aria-label={t("shell.mainNav")} className="flex-1 overflow-y-auto px-2 pb-3">
-        {groups.map((group, index) => {
-          const folded = group.label !== null && !isOpen(index);
-          const listId = `nav-group-${index}`;
-          return (
-            <div key={group.label ?? index} className={index > 0 ? "mt-1" : ""}>
-              {group.label && (
-                <button
-                  type="button"
-                  onClick={() => toggle(index)}
-                  aria-expanded={!folded}
-                  aria-controls={listId}
-                  className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px] font-semibold hover:bg-[var(--tl-nav-hover)] ${
-                    folded ? "text-[var(--tl-nav-text)]" : "text-[var(--tl-nav-strong)]"
-                  } ${heading}`}
+      <nav aria-label={t("shell.mainNav")} className="flex flex-col gap-px">
+        {sections.map((section, index) => (
+          <div key={section.label} className="flex flex-col gap-px">
+            <p className={`tl-rail-section m-0 ${index === 0 ? "!pt-2" : ""}`}>{section.label}</p>
+            {section.hubs.map((hub) => {
+              const count = hub.pages.reduce((sum, p) => sum + (badges[p.href] ?? 0), 0);
+              return (
+                <Link
+                  key={hub.key}
+                  href={hub.pages[0]!.href}
+                  aria-current={hub.key === activeHub ? "page" : undefined}
+                  className="tl-rail-link"
+                  onClick={onFollow}
                 >
-                  {group.icon && <Icon name={group.icon} className="shrink-0 opacity-80" />}
-                  <span className="flex-1 truncate">{group.label}</span>
-                  <Icon name="chevronDown" className={`h-3.5 w-3.5 shrink-0 text-[var(--tl-nav-heading)] transition-transform ${folded ? "-rotate-90" : ""}`} />
-                </button>
-              )}
-              {index > 0 && <hr className={`mx-3 my-2 border-[var(--tl-nav-line)] ${rule}`} />}
-              <ul id={listId} className={`space-y-0.5 pb-1 ${folded ? `${heading === "" ? "hidden" : "xl:hidden"}` : ""}`}>
-                {group.items.map((item) => {
-                  const current = item.href === active;
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={current ? "page" : undefined}
-                        title={item.label}
-                        className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13.5px] transition-colors ${
-                          current
-                            ? "bg-[#232325] font-semibold text-white shadow-[inset_3px_0_0_var(--tl-brand)]"
-                            : "text-[var(--tl-nav-text)] hover:bg-[var(--tl-nav-hover)] hover:text-[var(--tl-nav-strong)]"
-                        }`}
-                      >
-                        <Icon name={item.icon} className={`shrink-0 ${current ? "" : "opacity-70"}`} />
-                        <span className={labelClass(mode)}>{item.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
+                  <Icon name={hub.icon} size={17} className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{hub.label}</span>
+                  {count > 0 && (
+                    <span className={`rounded-full px-[7px] text-[11px] font-extrabold leading-[18px] tabular-nums ${BADGE[hub.tone ?? "count"]}`}>
+                      {count > 99 ? "99+" : count}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
+      <div className="min-h-4 flex-1" />
+      {person && (
+        <Popover
+          label={t("shell.userMenu")}
+          up
+          align="left"
+          width="w-[224px]"
+          boxClassName="relative"
+          buttonClassName="flex w-full items-center gap-2.5 rounded-[14px] bg-[#1a1a1b] p-2.5 text-left hover:bg-[#232325]"
+          button={
+            <>
+              <span aria-hidden="true" className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#ff9930] text-[13px] font-extrabold text-[#141414]">
+                {person.name
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase())
+                  .join("") || "·"}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-bold text-snow">{person.name}</span>
+                {person.detail && <span className="block truncate text-[11px] text-[#8c847b]">{person.detail}</span>}
+              </span>
+            </>
+          }
+        >
+          {person.menu}
+        </Popover>
+      )}
     </>
   );
 }

@@ -13,15 +13,20 @@ use App\Http\Api\V1\Admin\DriverAgreementController as AdminDriverAgreementContr
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
 use App\Http\Api\V1\Admin\DriverPayoutController as AdminDriverPayoutController;
+use App\Http\Api\V1\Admin\DriversBoardController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\IntegrationController as AdminIntegrationController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Api\V1\Admin\OrderOverviewController;
 use App\Http\Api\V1\Admin\PartnerController as AdminPartnerController;
 use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantApplicationController as AdminRestaurantApplicationController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
+use App\Http\Api\V1\Admin\RestaurantOverviewController;
+use App\Http\Api\V1\Admin\RestaurantsBoardController;
 use App\Http\Api\V1\Admin\RiskController as AdminRiskController;
+use App\Http\Api\V1\Admin\ShellController;
 use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Auth\PasswordController;
 use App\Http\Api\V1\Auth\TwoFactorController;
@@ -675,8 +680,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
         // The overview page's operations home (admin design close-out).
         Route::get('dashboard/summary', AdminDashboardSummaryController::class)->middleware('read-replica')->name('dashboard.summary');
+        // The console's frame: menu counts, status, cities, and the top bar's search.
+        Route::get('shell', [ShellController::class, 'show'])->name('shell');
+        Route::get('search', [ShellController::class, 'search'])->middleware('throttle:60,1')->name('search');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
+        // Restaurants as the portal redesign lists them.
+        Route::get('restaurants/board', RestaurantsBoardController::class)->middleware('read-replica')->name('restaurants.board');
+        Route::get('restaurants/{restaurant}/overview', RestaurantOverviewController::class)->whereUuid('restaurant')->middleware('read-replica')->name('restaurants.overview');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
             ->whereUuid('restaurant')->name('restaurants.show');
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
@@ -728,6 +739,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         });
 
         Route::get('drivers', [AdminDriverController::class, 'index'])->middleware('read-replica')->name('drivers.index');
+        // Drivers and delivery companies on one page (portal redesign).
+        Route::get('drivers/board', DriversBoardController::class)->middleware('read-replica')->name('drivers.board');
         // The driver agreement and payout accounts (tracker G-121). Before
         // drivers/{driver}.
         Route::get('drivers/agreements', [AdminDriverAgreementController::class, 'index'])->name('drivers.agreements.index');
@@ -777,6 +790,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->name('orders.awaiting-dispatch');
         // Any order, by reference, customer name or phone (audit NF-135).
         Route::get('orders', [AdminOrderController::class, 'index'])->middleware('read-replica')->name('orders.index');
+        Route::get('orders/views', [AdminOrderController::class, 'views'])->middleware('read-replica')->name('orders.views');
+        Route::get('orders/{order}/overview', OrderOverviewController::class)->whereUuid('order')->name('orders.overview');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])

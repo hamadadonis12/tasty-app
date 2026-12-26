@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Admin;
 
+use App\Application\Orders\AdminOrderSearch;
+use App\Application\Reporting\LiveOperationsBoard;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderStatus;
 use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\FleetPartner;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\User;
@@ -26,6 +33,38 @@ final class OrderSearchTest extends TestCase
         parent::setUp();
         $this->seedRoles();
         $this->admin = User::factory()->admin()->create(['name' => 'Grace Ops']);
+    }
+
+    #[Test]
+    public function the_list_shows_each_orders_driver_progress_and_problem_with_view_counts(): void
+    {
+        // Waiting 12 minutes for a driver.
+        $waiting = Order::factory()->ready()->create();
+        Delivery::factory()->forOrder($waiting)->create(['stage' => DeliveryStage::OfferPending, 'created_at' => now()->subMinutes(12)]);
+        // On the way, with a company driver, on time.
+        $moving = Order::factory()->status(OrderStatus::PickedUp)->create();
+        $company = FleetPartner::factory()->create(['name' => 'Kin Express']);
+        $driver = Driver::factory()->readyInGombe()->create(['fleet_partner_id' => $company->id, 'managed_by' => 'fleet']);
+        $driver->user->update(['name' => 'Jean Mukendi']);
+        Delivery::factory()->forOrder($moving)->carriedBy($driver, DeliveryStage::ToCustomer)->create(['dropoff_eta_at' => now()->addMinutes(10)]);
+        // Cancelled.
+        Order::factory()->status(OrderStatus::Cancelled)->create();
+
+        $rows = collect($this->actingAs($this->admin)->getJson('/api/v1/admin/orders')->assertOk()->json('data'))->keyBy('id');
+        $this->assertSame(['kind' => 'no_driver', 'minutes' => 12], $rows[$waiting->public_id]['flag']);
+        $this->assertSame(['name' => 'Jean M.', 'company' => 'Kin Express'], $rows[$moving->public_id]['driver']);
+        $this->assertSame(82, $rows[$moving->public_id]['progress']);
+        $this->assertNull($rows[$moving->public_id]['flag']);
+
+        $views = $this->actingAs($this->admin)->getJson('/api/v1/admin/orders/views')->assertOk()->json('data.counts');
+        $this->assertSame(['all' => 3, 'live' => 2, 'late' => 1, 'no_driver' => 1, 'cancelled' => 1, 'refunds' => 0], $views);
+
+        // "Late" uses the live map's thresholds.
+        $this->assertSame(LiveOperationsBoard::NO_DRIVER_AFTER_MINUTES, AdminOrderSearch::NO_DRIVER_AFTER_MINUTES);
+        $this->assertSame(Delivery::STUCK_AFTER_MINUTES, AdminOrderSearch::STUCK_AFTER_MINUTES);
+
+        $late = $this->actingAs($this->admin)->getJson('/api/v1/admin/orders?view=late')->assertOk()->json('data');
+        $this->assertSame([$waiting->public_id], array_column($late, 'id'));
     }
 
     #[Test]

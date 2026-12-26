@@ -3,6 +3,7 @@ export type PosDelivery = {
   id: string;
   event_id: string;
   event_type: string;
+  order_reference?: string | null;
   status: "pending" | "succeeded" | "failed" | "dead";
   attempts: number;
   response_code: number | null;
@@ -23,6 +24,8 @@ export type PosHealth = {
   last_failure_at: string | null;
   address_switched_off: boolean;
   disabled_reason: string | null;
+  average_ms?: number | null;
+  retried_ok?: number;
 };
 
 export type PosConnection = {
@@ -33,7 +36,9 @@ export type PosConnection = {
   auto_accept: boolean;
   external_location_id: string | null;
   provider: { id: string; name: string; active: boolean } | null;
-  branch: { id: string; name: string; restaurant: string } | null;
+  branch: { id: string; name: string; restaurant: string; restaurant_id?: string | null } | null;
+  siblings?: { id: string; branch: string }[];
+  max_attempts?: number;
   store_status: string | null;
   enabled_at: string | null;
   disabled_at: string | null;

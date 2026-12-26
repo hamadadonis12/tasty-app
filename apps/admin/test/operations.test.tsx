@@ -169,22 +169,32 @@ describe("finance (G-110, G-122)", () => {
     assert.ok(apiCalls[0].headers["Idempotency-Key"] ?? apiCalls[0].headers["idempotency-key"]);
   });
 
-  it("review F11: lists payments to give back, by filter", async () => {
-    apiAnswers(() => ({ body: { data: [{
-      id: "p-1", order_id: "o-1", order_reference: "TL-LATE01", provider: "simulated", status: "refunded", amount_minor: 1250000, currency: "CDF",
-      late_succeeded_at: "2026-12-02T10:00:00+00:00", refund_required_at: "2026-12-02T10:00:00+00:00", refund_requested_at: "2026-12-02T10:00:01+00:00",
-      refund_failure_reason: null, refunded_at: "2026-12-02T10:00:02+00:00",
-    }], meta: {} } }));
+  it("review F11 and the portal redesign: every refund in one list, with who pays and where the money goes", async () => {
+    const row = (over: Record<string, unknown>) => ({
+      kind: "payment", id: "p-1", order_id: "o-1", order_reference: "TL-LATE01", customer: "Marie Kabila", reason_code: "kitchen_closed", reason: null,
+      who_pays: "restaurant", payer_name: "Pizza Kin", amount_minor: 1250000, currency: "CDF", sent_to: "mpesa", status: "refunded",
+      failure_reason: null, refunded_at: "2026-12-02T10:00:02+00:00", age_minutes: 38, settle_by_hand: false, mine: false, ...over,
+    });
+    apiAnswers(() => ({ body: { data: {
+      summary: { waiting: { count: 1, yours: 1, oldest_minutes: 38 }, refunded_today: { count: 1, amount_minor: 1250000 }, restaurant_share_percent: 100, failed: 0,
+        pipeline: { asked: 2, approval: 1, provider: 0, failed: 0, refunded: 1 } },
+      counts: { all: 2, approval: 1, provider: 0, failed: 0, refunded: 1, refused: 0 },
+      rows: [row({}), row({ kind: "request", id: "44444444-4444-4444-8444-444444444444", order_reference: "TL-WAIT01", status: "approval", who_pays: "tastylife", payer_name: null, refunded_at: null })],
+    } } }));
 
-    view = await render(await PaymentsPage({ searchParams: Promise.resolve({ filter: "late_success" }) }));
+    view = await render(await PaymentsPage({ searchParams: Promise.resolve({ filter: "approval" }) }));
 
-    assert.equal(apiCalls[0].path, "/admin/payments?filter=late_success");
-    assert.match(view.text(), /TL-LATE01/);
-    assert.match(view.text(), /12 500 FC/);
-    assert.match(view.text(), /Refunded/);
-    // One refunds page (portal redesign): the other two lists are counted for the tabs.
-    assert.deepEqual(apiCalls.map((c) => c.path).sort(), ["/admin/payments?filter=late_success", "/admin/payments?filter=refund_due", "/admin/payments?filter=refund_failed"]);
-    assert.match(view.text(), /Refunds/);
+    // An old link (?filter=approval) lands in the right list.
+    assert.equal(apiCalls[0].path, "/admin/refunds?status=approval");
+    const text = view.text();
+    assert.match(text, /TL-LATE01/);
+    assert.match(text, /12 500 FC/);
+    assert.match(text, /Pizza Kin/);
+    assert.match(text, /M-Pesa/);
+    assert.match(text, /The restaurant had to close/);
+    assert.match(text, /Waiting your approval/);
+    assert.ok([...view.container.querySelectorAll("button")].some((b) => b.textContent === "Approve"));
+    assert.ok(view.get('a[href="/downloads/refunds?status=approval"]'));
   });
 
   it("portal redesign: the old payments-owed-back address goes to Refunds, keeping the list", async () => {
@@ -199,12 +209,22 @@ describe("finance (G-110, G-122)", () => {
       amount_minor: 800000, currency: "CDF", late_succeeded_at: null, refund_required_at: "2026-12-02T10:00:00+00:00",
       refund_requested_at: null, refund_failure_reason: "provider_error", refunded_at: null, ...over,
     });
-    apiAnswers(() => ({ body: { data: [row({}), row({ id: "44444444-4444-4444-4444-444444444444", order_reference: "TL-REF002", refund_failure_reason: "provider_error_retrying" })], meta: {} } }));
+    // The API says which can be settled by hand (never one still being tried).
+    const listed = (over: Record<string, unknown>) => ({
+      kind: "payment", id: row({}).id, order_id: "o-2", order_reference: "TL-REF001", customer: null, reason_code: null, reason: null, who_pays: "tastylife",
+      payer_name: null, amount_minor: 800000, currency: "CDF", sent_to: "mpesa", status: "failed", failure_reason: "provider_error", refunded_at: null,
+      age_minutes: 90, settle_by_hand: true, mine: false, ...over,
+    });
+    apiAnswers(() => ({ body: { data: {
+      summary: { waiting: { count: 0, yours: 0, oldest_minutes: null }, refunded_today: { count: 0, amount_minor: 0 }, restaurant_share_percent: null, failed: 1,
+        pipeline: { asked: 0, approval: 0, provider: 1, failed: 1, refunded: 0 } },
+      counts: { all: 2, approval: 0, provider: 1, failed: 1, refunded: 0, refused: 0 },
+      rows: [listed({}), listed({ id: "44444444-4444-4444-4444-444444444444", order_reference: "TL-REF002", status: "provider", settle_by_hand: false })],
+    } } }));
 
-    view = await render(await PaymentsPage({ searchParams: Promise.resolve({ filter: "refund_due" }) }));
+    view = await render(await PaymentsPage({ searchParams: Promise.resolve({ status: "failed" }) }));
 
-    assert.equal(view.container.querySelectorAll('input[name="payment"]').length, 1);
-    assert.ok(view.get('input[name="payment"][value="33333333-3333-3333-3333-333333333333"]'));
+    assert.equal([...view.container.querySelectorAll("button")].filter((b) => b.textContent === "Settle by hand").length, 1);
 
     resetNext();
     const empty = await actions.markRefundedByHand(null, form({ payment: row({}).id, reference: "" }));

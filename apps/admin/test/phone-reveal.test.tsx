@@ -157,4 +157,41 @@ describe("the order page", () => {
     assert.match(view.text(), /••••••••4567/);
     assert.doesNotMatch(view.text(), /Show number/);
   });
+
+  it("shows the steps, the people, the money split and the cancel button (portal redesign)", async () => {
+    const overview = {
+      steps: [
+        { key: "placed", at: "2026-12-26T18:02:00Z" }, { key: "accepted", at: "2026-12-26T18:03:00Z" }, { key: "ready", at: null },
+        { key: "picked_up", at: null }, { key: "delivered", at: null },
+      ],
+      cancelled_at: null,
+      late_minutes: 24,
+      people: {
+        customer: { id: "c-1", name: "Didier Mbuyi", phone: "••••••••4567", area: "Gombe" },
+        restaurant: { id: "r-1", name: "Burger Lab", branch: "Gombe", ready_by: "2026-12-26T18:20:00Z", ready_at: null },
+        driver: { id: "d-1", name: "Jean Mukendi", phone: "••••0003", company: "Kin Express", vehicle: "moto", rating: 4.8, live_orders: 2, delivery_id: "dl-1", can_reassign: true },
+      },
+      live: null,
+      cancel: { limit_minor: 2500000, needs_approval: true, waiting: null },
+      money: { currency: "CDF", customer_paid: 1100000, payment_method: "mpesa", restaurant_gets: 850000, commission_percent: 15, driver_gets: 150000, driver_company: "Kin Express", tastylife_keeps: 100000, tip: 0 },
+    };
+    apiAnswers((call: ApiCall) =>
+      call.path.startsWith("/auth/me")
+        ? { body: { data: { user: { name: "Grace", role: "tastylife_admin", permissions: ["admin.order.view", "admin.delivery.intervene", "admin.support.refund"] } } } }
+        : call.path.endsWith("/overview")
+          ? { body: { data: overview } }
+          : { body: { data: { ...order, status: "preparing", status_label: "Cooking" } } },
+    );
+    view = await render(await OrderPage({ params: Promise.resolve({ order: ORDER }) }));
+    const text = view.text();
+    assert.match(text, /Order TL-AB12CD/);
+    assert.match(text, /Late 24 min/);
+    assert.match(text, /Placed/);
+    assert.match(text, /Jean Mukendi · Kin Express/);
+    assert.match(text, /after 15%/);
+    assert.match(text, /8 500 FC/);
+    assert.match(text, /TastyLife keeps/);
+    assert.ok(view.get('a[href="/deliveries/dl-1#actions"]'), "reassign the driver");
+    assert.ok([...view.container.querySelectorAll("button")].some((b) => b.textContent === "Cancel and refund"));
+  });
 });

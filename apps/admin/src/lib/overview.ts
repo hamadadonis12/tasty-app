@@ -15,10 +15,14 @@ export type DaySummary = {
   average_delivery_minutes: number | null;
 };
 
+/** One hour of the day; sales, cancellations and delivery time absent from older APIs. */
+export type HourFigures = { hour: number; orders: number; gmv_minor?: number; cancelled?: number; delivery_minutes?: number | null };
+
 export type DashboardSummary = {
   generated_at: string;
   currency: string;
   timezone: string;
+  city_name?: string | null;
   today: DaySummary;
   same_day_last_week: DaySummary;
   live: {
@@ -32,7 +36,13 @@ export type DashboardSummary = {
   };
   /** The ones waiting longest, a few by name. */
   escalated?: { delivery_id: string; order_reference: string | null; restaurant: string | null; reason: string | null; escalated_at: string | null }[];
-  by_hour: { today: { hour: number; orders: number }[]; same_day_last_week: { hour: number; orders: number }[] };
+  /** Which day the figures are for (the overview's day picker); absent from older APIs. */
+  day?: "today" | "yesterday";
+  by_hour: { today: HourFigures[]; same_day_last_week: HourFigures[] };
+  zones?: { zone: string; live: number; delivery_minutes: number | null; on_time_percent: number | null }[];
+  top_restaurants?: { name: string; zone: string | null; orders: number; gmv_minor: number }[];
+  refunds_waiting?: { count: number; amount_minor: number; oldest_minutes: number | null };
+  restaurants_open?: number;
   support: { open_cases: number; waiting_chats: number };
   late_orders: { delivery_id: string; order_reference: string | null; restaurant: string | null; late_reason: string | null; minutes_late: number }[];
   queues: {
@@ -157,4 +167,40 @@ export function problems(
   return list
     .filter((p) => allowed(p.needs))
     .sort((a, b) => Number(b.count > 0) - Number(a.count > 0) || rank[a.tone] - rank[b.tone]);
+}
+
+/** The tag beside each item in "Needs you now", by what kind of problem it is. */
+export const PROBLEM_TAG: Record<string, { key: string; tone: "red" | "orange" | "blue" }> = {
+  escalated: { key: "needs.tagStuck", tone: "red" },
+  late: { key: "needs.tagLate", tone: "red" },
+  unassigned: { key: "needs.tagNoDriver", tone: "red" },
+  stuck: { key: "needs.tagStuck", tone: "red" },
+  pos: { key: "needs.tagTill", tone: "red" },
+  failed: { key: "needs.tagDelivery", tone: "orange" },
+  noCommission: { key: "needs.tagRestaurant", tone: "orange" },
+  cashLimit: { key: "needs.tagCash", tone: "orange" },
+  chats: { key: "needs.tagSupport", tone: "orange" },
+  held: { key: "needs.tagRisk", tone: "orange" },
+  flags: { key: "needs.tagRisk", tone: "orange" },
+  driverKyc: { key: "needs.tagDrivers", tone: "blue" },
+  driverPayouts: { key: "needs.tagDrivers", tone: "blue" },
+  documents: { key: "needs.tagDrivers", tone: "blue" },
+  restaurantPapers: { key: "needs.tagRestaurant", tone: "blue" },
+  restaurantPayouts: { key: "needs.tagRestaurant", tone: "blue" },
+  applications: { key: "needs.tagRestaurant", tone: "blue" },
+  readyToOpen: { key: "needs.tagRestaurant", tone: "blue" },
+  offers: { key: "needs.tagOffers", tone: "blue" },
+  reviews: { key: "needs.tagReviews", tone: "blue" },
+  network: { key: "needs.tagAccess", tone: "blue" },
+};
+
+/** Running totals through the day, for the small lines on the figure cards. */
+export function runningTotal(values: number[]): number[] {
+  let sum = 0;
+  return values.map((v) => (sum += v));
+}
+
+/** "Good morning" until noon, "good afternoon" until six, then "good evening", on the city's clock. */
+export function partOfDay(hour: number): "morning" | "afternoon" | "evening" {
+  return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 }

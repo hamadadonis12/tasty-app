@@ -14,16 +14,17 @@ import { getT } from "./i18n/server";
  */
 export type RevealResult = { ok: boolean; phone: string | null; message: string };
 
-export type RevealTarget = "order" | "customer" | "driver";
+export type RevealTarget = "order" | "customer" | "driver" | "restaurant_owner";
 
 const PATHS: Record<RevealTarget, (id: string) => string> = {
   order: (id) => `/admin/orders/${id}/customer-phone`,
   customer: (id) => `/admin/customers/${id}/phone`,
   driver: (id) => `/admin/drivers/${id}/phone`,
+  restaurant_owner: (id) => `/admin/restaurants/${id}/owner-phone`,
 };
 
 function isTarget(value: string): value is RevealTarget {
-  return value === "order" || value === "customer" || value === "driver";
+  return value === "order" || value === "customer" || value === "driver" || value === "restaurant_owner";
 }
 
 export async function revealPhone(_state: RevealResult | null, form: FormData): Promise<RevealResult> {

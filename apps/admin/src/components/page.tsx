@@ -1,3 +1,4 @@
+import { SetCrumbs } from "@/components/app-shell";
 import Link from "next/link";
 
 import { getT } from "@/lib/i18n/server";
@@ -26,8 +27,11 @@ export async function PageHeader({
   breadcrumbs,
   actions,
   badges,
+  leading,
 }: {
   title: React.ReactNode;
+  /** Before the title, e.g. a restaurant's initials. */
+  leading?: React.ReactNode;
   description?: React.ReactNode;
   /** The pages above this one; this page itself is added at the end. */
   breadcrumbs?: Crumb[];
@@ -35,40 +39,22 @@ export async function PageHeader({
   /** Status badges shown next to the title. */
   badges?: React.ReactNode;
 }) {
-  const t = await getT();
 
   return (
     <header className="space-y-2" data-page-header="">
-      {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav aria-label={t("page.breadcrumbs")}>
-          <ol className="flex flex-wrap items-center gap-1 text-xs text-black/60">
-            {breadcrumbs.map((crumb) => (
-              <li key={crumb.label} className="flex items-center gap-1">
-                {crumb.href ? (
-                  <Link href={crumb.href} className="rounded hover:text-ink hover:underline">
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  <span>{crumb.label}</span>
-                )}
-                <span aria-hidden="true" className="text-black/35">
-                  /
-                </span>
-              </li>
-            ))}
-            <li aria-current="page" className="max-w-[40ch] truncate font-medium text-black/75">
-              {title}
-            </li>
-          </ol>
-        </nav>
-      )}
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-[min(100%,22rem)] flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-ink">{title}</h1>
-            {badges}
+      {/* The pages above this one are in the top bar's breadcrumb (portal
+          redesign): a deeper page adds its own name there. */}
+      {breadcrumbs && breadcrumbs.length > 0 && typeof title === "string" && <SetCrumbs crumbs={[{ label: title }]} />}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-[min(100%,22rem)] flex-1 items-center gap-4">
+          {leading}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="m-0 text-[28px] font-extrabold leading-tight tracking-[-0.7px] text-ink">{title}</h1>
+              {badges}
+            </div>
+            {description && <div className="mt-[3px] max-w-3xl text-sm text-ink-muted">{description}</div>}
           </div>
-          {description && <div className="mt-1.5 max-w-3xl text-sm text-black/60">{description}</div>}
         </div>
         {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -217,11 +203,11 @@ export function ViewTabs({ items, label }: { items: { href: string; label: strin
  * download form of a list: its dates and options stay out of the way until
  * asked for. A plain <details>, so it works without JavaScript.
  */
-export function ActionPanel({ label, children, primary = false, title }: { label: string; children: React.ReactNode; primary?: boolean; title?: string }) {
+export function ActionPanel({ label, children, primary = false, title, kit = false }: { label: string; children: React.ReactNode; primary?: boolean; title?: string; /** The redesign's quiet button, beside other tl-btn-quiet actions. */ kit?: boolean }) {
   return (
     <details className="group relative">
       <summary
-        className={`inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden ${
+        className={kit ? "tl-btn-quiet !h-10 !rounded-xl inline-flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden" : `inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden ${
           primary ? "bg-primary font-semibold text-on-primary shadow-sm" : "border border-line-strong bg-surface font-medium text-ink hover:bg-muted"
         }`}
       >

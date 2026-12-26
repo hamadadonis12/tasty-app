@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Database\Factories\DriverShiftRequestFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -11,6 +13,9 @@ use Illuminate\Support\Str;
 /** A driver's ask to swap a shift or take a day off; the delivery company decides. */
 class DriverShiftRequest extends Model
 {
+    /** @use HasFactory<DriverShiftRequestFactory> */
+    use HasFactory;
+
     public const SWAP = 'swap';
 
     public const DAY_OFF = 'day_off';

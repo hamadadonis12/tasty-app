@@ -97,18 +97,43 @@ final class AdminCancelOrderTest extends TestCase
     }
 
     #[Test]
-    public function above_the_support_limit_only_finance_may_and_an_admin_without_refund_rights_may_not(): void
+    public function above_the_support_limit_a_second_admin_with_finance_rights_approves(): void
     {
         config(['support.chat.refund_limit_minor' => ['CDF' => 500000]]);
         $agent = User::factory()->adminWith(AdminRole::SupportAgent)->create();
-        $this->cancel($agent, ['reason_code' => 'operations', 'who_pays' => 'tastylife', 'note' => 'Long enough'])->assertStatus(422)
-            ->assertJsonFragment(['This payment is above your limit. Ask finance to give it back.']);
-        $this->assertSame(OrderStatus::Accepted, $this->order->fresh()->status);
+        $asked = $this->cancel($agent, ['reason_code' => 'operations', 'who_pays' => 'restaurant', 'note' => 'Kitchen closed early'])->assertStatus(202)
+            ->assertJsonPath('data.pending_approval', true);
+        $this->assertSame(OrderStatus::Accepted, $this->order->fresh()->status, 'nothing happens until it is approved');
+        $request = (string) $asked->json('data.request_id');
+
+        // Only one waiting request per order.
+        $this->cancel($agent, ['reason_code' => 'operations', 'who_pays' => 'restaurant', 'note' => 'Kitchen closed early'])->assertStatus(422);
 
         $marketing = User::factory()->adminWith(AdminRole::Marketing)->create();
         $this->cancel($marketing, ['reason_code' => 'operations', 'who_pays' => 'tastylife', 'note' => 'Long enough'])->assertForbidden();
 
+        // Finance sees it waiting and approves; the asker could not approve their own.
+        $finance = User::factory()->adminWith(AdminRole::Finance)->create();
+        $this->actingAs($finance)->getJson('/api/v1/admin/cancel-requests')->assertOk()
+            ->assertJsonPath('data.0.id', $request)->assertJsonPath('data.0.who_pays', 'restaurant');
+        $this->actingAs($finance)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/cancel-requests/{$request}/approve")->assertOk();
+        $this->assertSame(OrderStatus::Cancelled, $this->order->fresh()->status);
+        $this->assertSame('restaurant', SettlementAdjustment::sole()->getAttribute('party_type'));
+        $this->actingAs($finance)->getJson('/api/v1/admin/cancel-requests')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function finance_cancels_directly_and_may_reject_a_request_but_not_approve_its_own(): void
+    {
+        config(['support.chat.refund_limit_minor' => ['CDF' => 500000]]);
         $super = User::factory()->adminWith(AdminRole::SuperAdmin)->create();
+        $agent = User::factory()->adminWith(AdminRole::SupportAgent)->create();
+        $request = (string) $this->cancel($agent, ['reason_code' => 'operations', 'who_pays' => 'tastylife', 'note' => 'Long enough'])->json('data.request_id');
+
+        $this->actingAs($super)->postJson("/api/v1/admin/cancel-requests/{$request}/reject", ['note' => 'Customer was called'])->assertOk();
+        $this->assertSame(OrderStatus::Accepted, $this->order->fresh()->status);
+
         $this->cancel($super, ['reason_code' => 'operations', 'who_pays' => 'driver', 'note' => 'Driver went the wrong way'])->assertOk();
         $this->assertSame('driver', SettlementAdjustment::sole()->getAttribute('party_type'));
     }

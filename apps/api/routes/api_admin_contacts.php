@@ -18,4 +18,6 @@ Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor'
             ->whereUuid('customer')->name('customers.phone');
         Route::post('drivers/{driver}/phone', [AdminContactRevealController::class, 'driver'])
             ->whereUuid('driver')->name('drivers.phone');
+        Route::post('restaurants/{restaurant}/owner-phone', [AdminContactRevealController::class, 'restaurantOwner'])
+            ->whereUuid('restaurant')->name('restaurants.owner-phone');
     });

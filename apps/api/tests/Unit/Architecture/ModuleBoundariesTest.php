@@ -137,6 +137,18 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/CustomerGoodwillController.php' => 'Customers',
         'Api/V1/Admin/DashboardController.php' => 'Reporting',
         'Api/V1/Admin/DashboardSummaryController.php' => 'Reporting',
+        'Api/V1/Admin/ShellController.php' => 'Reporting',
+        'Api/V1/Admin/OrderOverviewController.php' => 'Reporting',
+        'Api/V1/Admin/RefundsController.php' => 'Reporting',
+        'Api/V1/Admin/SupportInboxController.php' => 'Reporting',
+        'Api/V1/Admin/LiveExtrasController.php' => 'Reporting',
+        'Api/V1/Admin/DriversBoardController.php' => 'Reporting',
+        'Api/V1/Admin/RestaurantsBoardController.php' => 'Reporting',
+        'Api/V1/Admin/RestaurantOverviewController.php' => 'Reporting',
+        'Api/V1/Admin/CustomersBoardController.php' => 'Reporting',
+        'Api/V1/Admin/FinanceBoardController.php' => 'Reporting',
+        'Api/V1/Admin/GrowthBoardController.php' => 'Reporting',
+        'Api/V1/Admin/PlatformBoardController.php' => 'Reporting',
         'Api/V1/Admin/DeliveryController.php' => 'Fulfilment',
         'Api/V1/Admin/DeliveryFailureController.php' => 'Fulfilment',
         'Api/V1/Admin/DemoController.php' => 'Fulfilment',
@@ -181,6 +193,8 @@ final class ModuleBoundariesTest extends TestCase
         // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
         'Api/V1/Admin/NetworkAccessController.php' => 'Identity',
         'Api/V1/Admin/IntegrationController.php' => 'Integrations',
+        // A cancel with its refund, and who pays it (restaurant, delivery company or TastyLife).
+        'Api/V1/Admin/OrderCancelController.php' => 'Payments',
         'Api/V1/Admin/OrderController.php' => 'Ordering',
         'Api/V1/Admin/PartnerController.php' => 'Partners',
         'Api/V1/Admin/PricingController.php' => 'Ordering',
@@ -366,7 +380,8 @@ final class ModuleBoundariesTest extends TestCase
         // Asked by placement, handover, cancellation, promotions and
         // payments; calls no module.
         'Risk' => [],
-        'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support', 'Risk'],
+        // Integrations: whether a restaurant's till is connected, on its admin page.
+        'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support', 'Risk', 'Integrations'],
         // Reads orders and menus for its partners, read-only (G-126).
         'Partners' => ['Identity', 'Catalogue', 'Ordering'],
         // A POS acts on its branch's orders, store and menu through those

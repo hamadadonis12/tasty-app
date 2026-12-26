@@ -97,7 +97,15 @@ final class IntegrationController extends Controller
     {
         $this->requirePermission($request, Permission::AdminPartnerManage);
 
-        return ApiResponse::data($this->connections->describe($this->find($connection), withLog: true));
+        $model = $this->find($connection);
+        // The restaurant's other tills, for the branch switch on the page.
+        $restaurantId = Branch::withTrashed()->whereKey($model->branch_id)->value('restaurant_id');
+        $siblings = PosConnection::query()->where('pos_connections.restaurant_id', $restaurantId)->whereNull('pos_connections.removed_at')
+            ->join('branches', 'branches.id', '=', 'pos_connections.branch_id')->orderBy('branches.name')->toBase()
+            ->get(['pos_connections.public_id as cid', 'branches.name as branch'])
+            ->map(fn ($c): array => ['id' => (string) $c->cid, 'branch' => (string) $c->branch])->values()->all();
+
+        return ApiResponse::data($this->connections->describe($model, withLog: true) + ['siblings' => $siblings, 'max_attempts' => max(1, (int) config('partners.webhooks.max_attempts', 10))]);
     }
 
     public function enable(Request $request, string $connection): JsonResponse

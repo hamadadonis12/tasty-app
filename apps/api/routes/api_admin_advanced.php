@@ -3,12 +3,18 @@
 declare(strict_types=1);
 
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\FinanceBoardController;
 use App\Http\Api\V1\Admin\FinanceOverviewController as AdminFinanceOverviewController;
+use App\Http\Api\V1\Admin\GrowthBoardController;
+use App\Http\Api\V1\Admin\LiveExtrasController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
 use App\Http\Api\V1\Admin\OrderCancelController as AdminOrderCancelController;
+use App\Http\Api\V1\Admin\PlatformBoardController;
 use App\Http\Api\V1\Admin\PushHealthController as AdminPushHealthController;
+use App\Http\Api\V1\Admin\RefundsController;
 use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
+use App\Http\Api\V1\Admin\SupportInboxController;
 use App\Http\Api\V1\Admin\SupportRefundController as AdminSupportRefundController;
 use App\Http\Api\V1\Admin\VoucherController as AdminVoucherController;
 use App\Http\Api\V1\Customer\SupportChatController as CustomerSupportChatController;
@@ -31,15 +37,22 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         // The live operations map: active orders, online drivers, late ones.
         Route::get('live-operations', AdminLiveOperationsController::class)->name('live-operations');
+        // Beside the live map: nearest drivers, delivery companies, pickup wait, busy fee (portal redesign).
+        Route::get('live-operations/extras', LiveExtrasController::class)->name('live-operations.extras');
         // Give an order to a driver operations chose; the driver still accepts.
         Route::post('deliveries/{delivery}/offer-to-driver', [AdminDeliveryController::class, 'offerToDriver'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.offer-to-driver');
 
         // Finance overview: money in and out, commission, payouts, driver cash.
         Route::get('finance/overview', [AdminFinanceOverviewController::class, 'show'])->middleware('read-replica')->name('finance.overview');
+        Route::get('finance/board', FinanceBoardController::class)->middleware('read-replica')->name('finance.board');
+        Route::get('growth/board', GrowthBoardController::class)->middleware('read-replica')->name('growth.board');
+        Route::get('platform/board', PlatformBoardController::class)->name('platform.board');
         Route::get('finance/overview.csv', [AdminFinanceOverviewController::class, 'download'])->middleware(['read-replica', 'throttle:exports'])->name('finance.overview.download');
 
         // Live support chat: the queue, answering, ready answers.
+        // One inbox for chats and cases (portal redesign).
+        Route::get('support/inbox', SupportInboxController::class)->name('support.inbox');
         Route::prefix('support/chats')->name('support.chats.')->group(function (): void {
             Route::get('/', [AdminSupportChatController::class, 'index'])->name('index');
             Route::get('{chat}', [AdminSupportChatController::class, 'show'])->whereUuid('chat')->name('show');
@@ -53,6 +66,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Cancel and refund from the order page, with who pays (portal redesign).
         Route::post('orders/{order}/cancel', [AdminOrderCancelController::class, 'store'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency:required'])->name('orders.cancel');
+        // Every refund in one list (the Refunds page of the portal redesign).
+        Route::get('refunds', RefundsController::class)->name('refunds.index');
+        Route::get('refunds.csv', RefundsController::class)->middleware('throttle:exports')->name('refunds.download');
+        // Cancels above the limit, waiting for a second administrator (the Refunds page).
+        Route::get('cancel-requests', [AdminOrderCancelController::class, 'requests'])->name('cancel-requests.index');
+        Route::post('cancel-requests/{cancelRequest}/approve', [AdminOrderCancelController::class, 'approve'])
+            ->whereUuid('cancelRequest')->middleware(['throttle:account-actions', 'idempotency:required'])->name('cancel-requests.approve');
+        Route::post('cancel-requests/{cancelRequest}/reject', [AdminOrderCancelController::class, 'reject'])
+            ->whereUuid('cancelRequest')->middleware(['throttle:account-actions'])->name('cancel-requests.reject');
         // Give an order's payment back from a chat, within the support limit.
         Route::post('orders/{order}/support-refund', [AdminSupportRefundController::class, 'store'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency:required'])->name('orders.support-refund');

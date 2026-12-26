@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Support;
 
+use App\Application\Support\SupportCases;
 use App\Domain\Accounts\Role;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Providers\PushGateway;
@@ -70,6 +71,29 @@ final class SupportChatTest extends TestCase
         return (string) $this->actingAs($this->customerUser)
             ->postJson('/api/v1/customer/support/chat/messages', ['body' => $body] + $extra)
             ->assertCreated()->json('data.id');
+    }
+
+    #[Test]
+    public function one_inbox_holds_customer_chats_and_driver_cases(): void
+    {
+        $order = Order::factory()->create(['customer_id' => $this->customer->id]);
+        $chat = $this->write('Where is my food?', ['order_id' => $order->public_id, 'topic' => 'order_late']);
+        $driver = User::factory()->create(['name' => 'David Kasongo']);
+        $case = app(SupportCases::class)->open('driver', 'customer_not_answering', 'high', $driver, 'Customer not answering at the door', 'operations', ['order' => $order]);
+
+        $data = $this->actingAs($this->agent)->getJson('/api/v1/admin/support/inbox')->assertOk()->json('data');
+
+        $this->assertSame(2, $data['counts']['open']);
+        $this->assertSame(2, $data['counts']['waiting']);
+        $byKind = collect($data['items'])->keyBy('kind');
+        $this->assertSame($chat, $byKind['chat']['id']);
+        $this->assertSame('Amani Kabeya', $byKind['chat']['name']);
+        $this->assertSame($order->reference, $byKind['chat']['order']['reference']);
+        $this->assertSame($case->public_id, $byKind['case']['id']);
+        $this->assertSame('driver', $byKind['case']['party']);
+        $this->assertSame('David Kasongo', $byKind['case']['name']);
+
+        $this->actingAs($this->agent)->getJson('/api/v1/admin/support/inbox?view=mine')->assertOk()->assertJsonCount(0, 'data.items');
     }
 
     #[Test]

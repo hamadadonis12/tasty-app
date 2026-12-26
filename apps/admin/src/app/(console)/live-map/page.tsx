@@ -2,10 +2,11 @@ import Link from "next/link";
 
 import type { Locale } from "@/lib/format";
 import { ActionForm, Field } from "@/components/action-form";
+import { Popover } from "@/components/menus";
 import { LiveMapView } from "@/components/live-map-view";
 import { LoadFailure } from "@/components/load-failure";
 import { FilterBar, FilterField, PageHeader, filterControl } from "@/components/page";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { offerToDriver } from "@/lib/advanced-actions";
 import type { LiveDriver, LiveOperations, LiveOrder } from "@/lib/advanced-types";
 import { ApiError, ago, api, shortTime } from "@/lib/api";
@@ -33,7 +34,7 @@ const VEHICLES = ["", "moto", "bicycle", "car"] as const;
 export default async function LiveMapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ city?: string; stage?: string; late?: string; vehicle?: string; order?: string }>;
+  searchParams: Promise<{ city?: string; stage?: string; late?: string; vehicle?: string; order?: string; show?: string }>;
 }) {
   const t = await getT();
   const locale = await getLocale();
@@ -67,210 +68,316 @@ export default async function LiveMapPage({
   const freeDrivers = drivers.filter((d) => d.live_deliveries === 0 && d.location?.is_fresh);
   const keep = (extra: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries({ city: filters.city, stage: filters.stage, late: filters.late, vehicle: filters.vehicle, ...extra })) {
+    for (const [k, v] of Object.entries({ city: filters.city, stage: filters.stage, late: filters.late, vehicle: filters.vehicle, show: filters.show, ...extra })) {
       if (v) params.set(k, v);
     }
     return `/live-map?${params}`;
   };
 
+  // Beside the map (portal redesign): nearest drivers, companies, pickup wait, busy fee.
+  type Extras = {
+    nearest: Record<string, { driver_id: string; name: string; km: number }[]>;
+    companies: { name: string | null; online: number; drivers: number; needed: number; short: number }[];
+    pickup_wait_minutes: number | null;
+    orders_per_driver: number | null;
+    busy_fee: { name: string; type: string; value: number; currency: string } | null;
+  };
+  const extras = await api<Extras>(`/admin/live-operations/extras${filters.city ? `?city=${encodeURIComponent(filters.city)}` : ""}`)
+    .then((e) => (e && Array.isArray(e.companies) && e.nearest ? e : null), () => null);
+  const show = filters.show === "drivers" || filters.show === "orders" ? filters.show : "all";
+  const waitingOrders = board.orders.filter((o) => o.stage_group === "waiting");
+  const counts = {
+    free: drivers.filter((d) => d.live_deliveries === 0).length,
+    delivering: board.orders.filter((o) => o.stage_group === "to_customer").length,
+    restaurant: board.orders.filter((o) => o.stage_group === "to_restaurant").length,
+    problem: board.counts.late,
+  };
+  const PANEL = "rounded-2xl border bg-surface";
+
   return (
     <>
-      <PageHeader title={t("lmap.title")} description={t("lmap.description")} />
+      <PageHeader title={t("hub.liveMap")} description={t("lmap.designDesc")} />
 
-      <section aria-label={t("lmap.mapTitle")} className="relative">
-        {board.orders.length === 0 && drivers.length === 0 ? (
-          <Card>
-            <Empty title={t("lmap.nothingToDraw")} />
-          </Card>
-        ) : (
-          <figure className="[&_[data-testid=live-map]]:h-[calc(100vh-12rem)] [&_[data-testid=live-map]]:min-h-[36rem] [&_[data-testid=live-map]]:rounded-2xl">
-            <LiveMapView
-              tileUrl={tiles.tileUrl}
-              attribution={tiles.attribution}
-              centre={centreOf(board.orders, drivers)}
-              fitKey={filters.city ?? "all"}
-              label={t("lmap.mapTitle")}
-              orders={board.orders.map((o) => ({
-                id: o.delivery_id,
-                reference: o.order_reference ?? "",
-                restaurant: o.restaurant ?? "",
-                area: o.dropoff.area ?? "",
-                from: branchPoint(o),
-                to: dropoffPoint(o),
-                late: o.late,
-                waiting: o.stage_group === "waiting",
-                selected: o.delivery_id === selected?.delivery_id,
-                href: keep({ order: o.delivery_id }),
-              }))}
-              drivers={drivers.flatMap((d) =>
-                d.location
-                  ? [
-                      {
-                        id: d.driver_id,
-                        name: d.name ?? "",
-                        at: { lat: d.location.lat, lng: d.location.lng },
-                        busy: d.live_deliveries > 0,
-                        fresh: d.location.is_fresh,
-                        label: !d.location.is_fresh ? t("lmap.legendStale") : d.live_deliveries > 0 ? t("lmap.busy") : t("lmap.free"),
-                      },
-                    ]
-                  : [],
-              )}
-            />
-            <div className="mt-3">
-              <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-black/65">
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-ink ring-2 ring-surface" />
-                  {t("lmap.legendRestaurant")}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-3 w-3 rounded-full border-[3px] border-ink bg-surface" />
-                  {t("lmap.legendDropoff")}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-success" />
-                  {t("lmap.legendFree")}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-info" />
-                  {t("lmap.legendBusy")}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-chart-compare" />
-                  {t("lmap.legendStale")}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-0.5 w-4 bg-danger" />
-                  {t("lmap.legendLate")}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-0 w-4 border-t-2 border-dashed border-black/50" />
-                  {t("lmap.legendWaiting")}
-                </span>
-              </figcaption>
-              <p className="mt-1 text-xs text-black/60">{t("lmap.roundedDropoff")}</p>
-              {board.driver_positions_hidden && <p className="mt-1 text-xs text-amber-800">{t("lmap.positionsHidden")}</p>}
-            </div>
-          </figure>
-        )}
+      <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <section aria-label={t("lmap.mapTitle")} className={`${PANEL} relative overflow-hidden`}>
+          {board.orders.length === 0 && drivers.length === 0 ? (
+            <p className="m-0 flex h-[calc(100vh-14rem)] min-h-[30rem] items-center justify-center text-[13px] text-ink-muted">{t("lmap.nothingToDraw")}</p>
+          ) : (
+            <figure className="m-0 [&_[data-testid=live-map]]:h-[calc(100vh-14rem)] [&_[data-testid=live-map]]:min-h-[30rem]">
+              <LiveMapView
+                tileUrl={tiles.tileUrl}
+                attribution={tiles.attribution}
+                centre={centreOf(board.orders, drivers)}
+                fitKey={`${filters.city ?? "all"}-${show}`}
+                label={t("lmap.mapTitle")}
+                orders={
+                  show === "drivers"
+                    ? []
+                    : board.orders.map((o) => ({
+                        id: o.delivery_id,
+                        reference: o.order_reference ?? "",
+                        restaurant: o.restaurant ?? "",
+                        area: o.dropoff.area ?? "",
+                        from: branchPoint(o),
+                        to: dropoffPoint(o),
+                        late: o.late,
+                        waiting: o.stage_group === "waiting",
+                        selected: o.delivery_id === selected?.delivery_id,
+                        href: keep({ order: o.delivery_id }),
+                      }))
+                }
+                drivers={
+                  show === "orders"
+                    ? []
+                    : drivers.flatMap((d) =>
+                        d.location
+                          ? [
+                              {
+                                id: d.driver_id,
+                                name: d.name ?? "",
+                                at: { lat: d.location.lat, lng: d.location.lng },
+                                busy: d.live_deliveries > 0,
+                                fresh: d.location.is_fresh,
+                                label: !d.location.is_fresh ? t("lmap.legendStale") : d.live_deliveries > 0 ? t("lmap.busy") : t("lmap.free"),
+                              },
+                            ]
+                          : [],
+                      )
+                }
+              />
+            </figure>
+          )}
 
-        {/* The side panel over the map: the counts, then the filters. */}
-        <div className="z-10 mt-4 w-full rounded-2xl border border-line bg-surface p-4 shadow-lg lg:absolute lg:right-4 lg:top-4 lg:mt-0 lg:w-[21rem]">
-          <dl className="grid grid-cols-2 gap-2">
-            <Link href={keep({ late: undefined, stage: undefined })} className="rounded-xl bg-muted p-3 hover:ring-1 hover:ring-line-strong">
-              <dt className="text-xs text-ink-muted">{t("lmap.active")}</dt>
-              <dd className="tl-num text-xl font-semibold text-ink">{board.counts.active}</dd>
-            </Link>
-            <Link href={keep({ late: "1" })} className={`rounded-xl p-3 hover:ring-1 hover:ring-line-strong ${board.counts.late > 0 ? "bg-danger-soft" : "bg-muted"}`}>
-              <dt className="text-xs text-ink-muted">{t("lmap.late")}</dt>
-              <dd className={`tl-num text-xl font-semibold ${board.counts.late > 0 ? "text-danger" : "text-ink"}`}>{board.counts.late}</dd>
-            </Link>
-            <Link href={keep({ stage: "waiting" })} className="rounded-xl bg-muted p-3 hover:ring-1 hover:ring-line-strong">
-              <dt className="text-xs text-ink-muted">{t("lmap.waiting")}</dt>
-              <dd className="tl-num text-xl font-semibold text-ink">{board.counts.waiting_for_driver}</dd>
-            </Link>
-            <div className="rounded-xl bg-muted p-3">
-              <dt className="text-xs text-ink-muted">{t("lmap.onlineDrivers")}</dt>
-              <dd className="tl-num text-xl font-semibold text-ink">
-                {board.counts.online_drivers}
-                <span className="ml-1.5 text-xs font-medium text-success">{t("lmap.freeDrivers", { count: board.counts.free_drivers })}</span>
-              </dd>
-            </div>
+          {/* What the dots are, with how many of each. */}
+          <ul className="absolute left-[58px] top-3.5 z-[500] m-0 flex list-none flex-wrap gap-3 rounded-xl bg-[var(--kit-field)] px-3 py-2 text-xs font-bold shadow-md">
+            {(
+              [
+                ["lmap.legendFreeN", counts.free, "bg-[#2da44e]"],
+                ["lmap.legendDeliveringN", counts.delivering, "bg-[#ff9930]"],
+                ["lmap.legendRestaurantN", counts.restaurant, "bg-[#2f6fc4]"],
+                ["lmap.legendProblemN", counts.problem, "bg-[#b3261e]"],
+              ] as const
+            ).map(([key, n, dot]) => (
+              <li key={key} className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
+                {t(key, { count: n })}
+              </li>
+            ))}
+          </ul>
+          <nav className="tl-seg absolute right-3.5 top-3.5 z-[500] !bg-[var(--kit-field)] shadow-md [&>a]:!px-3 [&>a]:!py-1.5 [&>a]:!text-[13px]" aria-label={t("lmap.whatToShow")}>
+            {(["all", "drivers", "orders"] as const).map((v) => (
+              <Link key={v} href={keep({ show: v === "all" ? undefined : v })} aria-current={show === v ? "page" : undefined}>
+                {t(`lmap.show_${v}`)}
+              </Link>
+            ))}
+          </nav>
+
+          {/* The figures along the bottom of the map. */}
+          <dl className="absolute bottom-3.5 left-3.5 z-[500] m-0 flex flex-wrap gap-2">
+            {(
+              [
+                ["lmap.liveOrders", String(board.counts.active)],
+                ["lmap.pickupWait", extras?.pickup_wait_minutes != null ? t("home.minutes", { minutes: extras.pickup_wait_minutes }) : "—"],
+                ["lmap.ordersPerDriver", extras?.orders_per_driver != null ? extras.orders_per_driver.toLocaleString(locale === "en" ? "en-GB" : "fr-FR") : "—"],
+                ["lmap.busyFee", extras?.busy_fee ? extras.busy_fee.name : t("lmap.noBusyFee")],
+              ] as const
+            ).map(([key, value]) => (
+              <div key={key} className="flex flex-col rounded-xl bg-[var(--kit-field)] px-3.5 py-2 shadow-md">
+                <dt className="order-1 text-[11px] font-semibold text-ink-muted">{t(key)}</dt>
+                <dd className="order-2 m-0 text-lg font-extrabold tabular-nums">{value}</dd>
+              </div>
+            ))}
           </dl>
-          <p className="mt-2 text-xs text-ink-subtle">{t("lmap.lateHint", { minutes: board.no_driver_after_minutes })}</p>
-          <details className="mt-3 border-t border-line pt-3" open={Boolean(filters.city || filters.stage || filters.late || filters.vehicle)}>
-            <summary className="cursor-pointer text-sm font-semibold text-ink">{t("lmap.filters")}</summary>
+
+          {selected && (
+            <div className="absolute bottom-24 left-1/2 z-[500] w-[min(360px,calc(100%-2rem))] -translate-x-1/2">
+              <SelectedOrder order={selected} freeDrivers={freeDrivers} locale={locale} />
+            </div>
+          )}
+          {board.driver_positions_hidden && <p className="absolute bottom-1 right-3 z-[500] m-0 text-[11px] text-amber-800">{t("lmap.positionsHidden")}</p>}
+        </section>
+
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <section className={`${PANEL} p-[18px]`} aria-labelledby="lmap-waiting">
+            <div className="mb-2 flex items-center">
+              <h2 id="lmap-waiting" className="m-0 flex-1 text-base font-extrabold">
+                {t("lmap.waitingTitle")}
+              </h2>
+              {waitingOrders.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fce8e6] px-2.5 py-[3px] text-xs font-bold text-[#b3261e]">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+                  {waitingOrders.length}
+                </span>
+              )}
+            </div>
+            {waitingOrders.length === 0 ? (
+              <p className="m-0 text-[13px] text-ink-muted">{t("lmap.nobodyWaiting")}</p>
+            ) : (
+              <ul className="m-0 list-none space-y-2.5 p-0">
+                {waitingOrders.slice(0, 6).map((o) => {
+                  const minutes = o.placed_at ? Math.max(0, Math.round((Date.parse(board.generated_at) - Date.parse(o.placed_at)) / 60000)) : null;
+                  return (
+                    <li key={o.delivery_id} className="rounded-[14px] border border-[var(--kit-field-line)] bg-[var(--kit-field)] p-3.5">
+                      <div className="flex items-center gap-2">
+                        <Link href={keep({ order: o.delivery_id })} className="flex-1 text-[15px] font-extrabold hover:underline">
+                          {o.order_reference}
+                        </Link>
+                        {minutes !== null && (
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${o.late ? "bg-[#fce8e6] text-[#b3261e]" : "bg-[#fff0dd] text-[#9a4d00]"}`}>
+                            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+                            {t("lmap.waitingFor", { duration: waitLength(minutes, locale) })}
+                          </span>
+                        )}
+                      </div>
+                      <p className="m-0 mt-1 text-xs text-ink-muted">
+                        {o.restaurant} → {o.dropoff.area}
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {(extras?.nearest[o.delivery_id] ?? []).map((d) => (
+                          <Popover
+                            key={d.driver_id}
+                            label={t("lmap.offerTo", { name: d.name })}
+                            width="w-72"
+                            buttonClassName="tl-btn-quiet !h-8 !rounded-[10px] !text-xs"
+                            button={`${d.name} · ${t("lmap.km", { km: d.km.toLocaleString(locale === "en" ? "en-GB" : "fr-FR") })}`}
+                          >
+                            <ActionForm action={offerToDriver} submitLabel={t("lmap.offer")} className="grid gap-2 p-1 text-sm">
+                              <input type="hidden" name="delivery" value={o.delivery_id} />
+                              <input type="hidden" name="driver_id" value={d.driver_id} />
+                              <p className="m-0 text-xs text-ink-muted">{t("lmap.offerExplain")}</p>
+                              <Field label={t("lmap.reason")} name="reason" required />
+                            </ActionForm>
+                          </Popover>
+                        ))}
+                        {(extras?.nearest[o.delivery_id] ?? []).length === 0 && <span className="text-xs text-ink-muted">{t("lmap.noFreeDriverNear")}</span>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section className={`${PANEL} p-[18px]`} aria-labelledby="lmap-companies">
+            <div className="mb-1 flex items-center">
+              <h2 id="lmap-companies" className="m-0 flex-1 text-base font-extrabold">
+                {t("lmap.companiesTitle")}
+              </h2>
+              <Link href="/fleets" className="text-xs font-bold hover:underline">
+                {t("lmap.allCompanies")}
+              </Link>
+            </div>
+            <ul className="m-0 list-none p-0 text-[13px]">
+              {(extras?.companies ?? []).map((c) => (
+                <li key={c.name ?? "own"} className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2.5 first:border-t-0">
+                  <span className="min-w-0 flex-1 truncate font-bold">{c.name ?? t("lmap.tastylifeOwn")}</span>
+                  <span className="text-ink-muted tabular-nums">{t("lmap.onlineOf", { online: c.online, total: c.drivers })}</span>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${c.short > 0 ? "bg-[#fce8e6] text-[#b3261e]" : "bg-[#e4f3e8] text-[#1b6b34]"}`}>
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+                    {c.short > 0 ? t("lmap.short", { count: c.short }) : t("lmap.ok")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <details className={`${PANEL} p-[18px]`} open={Boolean(filters.city || filters.stage || filters.late || filters.vehicle)}>
+            <summary className="cursor-pointer text-[13px] font-extrabold">{t("lmap.filters")}</summary>
             <div className="mt-2 [&_form]:flex-col [&_form]:items-stretch">
-            <FilterBar action="/live-map" active={Boolean(filters.city || filters.stage || filters.late || filters.vehicle)} submitLabel={t("lmap.apply")}>
-              <FilterField label={t("lmap.city")}>
-                <select name="city" defaultValue={filters.city ?? ""} className={filterControl}>
-                  <option value="">{t("lmap.allCities")}</option>
-                  {cities.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </FilterField>
-              <FilterField label={t("lmap.stage")}>
-                <select name="stage" defaultValue={filters.stage ?? ""} className={filterControl}>
-                  {STAGES.map((s) => (
-                    <option key={s} value={s}>
-                      {s === "" ? t("lmap.allStages") : t(`lmap.stage_${s}`)}
-                    </option>
-                  ))}
-                </select>
-              </FilterField>
-              <FilterField label={t("lmap.vehicle")}>
-                <select name="vehicle" defaultValue={filters.vehicle ?? ""} className={filterControl}>
-                  {VEHICLES.map((v) => (
-                    <option key={v} value={v}>
-                      {v === "" ? t("lmap.allVehicles") : codeLabel(t, "vehicle", v)}
-                    </option>
-                  ))}
-                </select>
-              </FilterField>
-              <label className="flex min-h-9 items-center gap-2 self-end text-sm">
-                <input type="checkbox" name="late" value="1" defaultChecked={filters.late === "1"} /> {t("lmap.lateOnly")}
-              </label>
-            </FilterBar>
+              <FilterBar action="/live-map" active={Boolean(filters.city || filters.stage || filters.late || filters.vehicle)} submitLabel={t("lmap.apply")}>
+                <FilterField label={t("lmap.city")}>
+                  <select name="city" defaultValue={filters.city ?? ""} className={filterControl}>
+                    <option value="">{t("lmap.allCities")}</option>
+                    {cities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </FilterField>
+                <FilterField label={t("lmap.stage")}>
+                  <select name="stage" defaultValue={filters.stage ?? ""} className={filterControl}>
+                    {STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        {st === "" ? t("lmap.allStages") : t(`lmap.stage_${st}`)}
+                      </option>
+                    ))}
+                  </select>
+                </FilterField>
+                <FilterField label={t("lmap.vehicle")}>
+                  <select name="vehicle" defaultValue={filters.vehicle ?? ""} className={filterControl}>
+                    {VEHICLES.map((v) => (
+                      <option key={v} value={v}>
+                        {v === "" ? t("lmap.allVehicles") : codeLabel(t, "vehicle", v)}
+                      </option>
+                    ))}
+                  </select>
+                </FilterField>
+                <label className="flex min-h-9 items-center gap-2 text-sm">
+                  <input type="checkbox" name="late" value="1" defaultChecked={filters.late === "1"} /> {t("lmap.lateOnly")}
+                </label>
+              </FilterBar>
             </div>
           </details>
         </div>
-      </section>
+      </div>
 
-      {selected && <SelectedOrder order={selected} freeDrivers={freeDrivers} locale={locale} />}
-
-      <Card title={t("lmap.ordersTitle")}>
+      <section className={`${PANEL} overflow-hidden`} aria-labelledby="lmap-orders">
+        <h2 id="lmap-orders" className="m-0 px-[18px] pt-4 text-base font-extrabold">
+          {t("lmap.ordersTitle")}
+        </h2>
         {board.orders.length === 0 ? (
-          <Empty title={t("lmap.noOrders")} />
+          <p className="m-0 px-[18px] py-6 text-[13px] text-ink-muted">{t("lmap.noOrders")}</p>
         ) : (
-          <Table
-            head={
-              <tr>
-                <th className="py-2 pr-3">{t("lmap.order")}</th>
-                <th className="py-2 pr-3">{t("lmap.stage")}</th>
-                <th className="py-2 pr-3">{t("lmap.driver")}</th>
-                <th className="py-2 pr-3">{t("lmap.arrival")}</th>
-                <th className="py-2 pr-3" />
-              </tr>
-            }
-          >
-            {board.orders.map((o) => (
-              <tr key={o.delivery_id} className={o.late ? "bg-red-50 align-top" : "align-top"}>
-                <td className="py-2 pr-3">
-                  <span className="font-medium">{o.order_reference}</span>
-                  <span className="block text-xs text-black/60">
-                    {o.restaurant} → {o.dropoff.area}
-                  </span>
-                </td>
-                <td className="py-2 pr-3">
-                  {t(`lmap.stage_${o.stage_group === "other" ? "waiting" : o.stage_group}`)}
-                  {o.late && (
-                    <span className="block">
-                      <Pill tone="bad">{t(`lmap.late_${o.late_reason ?? "stuck"}`, { duration: waitLength(o.minutes_late, locale) })}</Pill>
-                    </span>
-                  )}
-                </td>
-                <td className="py-2 pr-3">{o.driver?.name ?? <span className="text-black/60">{t("lmap.noDriver")}</span>}</td>
-                <td className="py-2 pr-3 text-black/60">
-                  {o.dropoff_eta_at ? shortTime(o.dropoff_eta_at, locale) : "—"}
-                  {o.placed_at && <span className="block text-xs">{t("lmap.placed", { ago: ago(o.placed_at, locale) })}</span>}
-                </td>
-                <td className="py-2 pr-3 text-xs">
-                  <Link href={keep({ order: o.delivery_id })} className="underline">
-                    {t("lmap.select")}
-                  </Link>
-                  <Link href={`/deliveries/${o.delivery_id}`} className="ml-3 underline">
-                    {t("lmap.reassignOrCancel")}
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </Table>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-[13px]">
+              <thead>
+                <tr className="text-left text-xs font-semibold text-ink-muted">
+                  <th className="px-[18px] py-3 font-semibold">{t("lmap.order")}</th>
+                  <th className="px-3 py-3 font-semibold">{t("lmap.stage")}</th>
+                  <th className="px-3 py-3 font-semibold">{t("lmap.driver")}</th>
+                  <th className="px-3 py-3 font-semibold">{t("lmap.arrival")}</th>
+                  <th className="px-[18px] py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {board.orders.map((o) => (
+                  <tr key={o.delivery_id} className="border-t border-[var(--kit-row)] align-top">
+                    <td className="px-[18px] py-2.5">
+                      <span className="font-extrabold">{o.order_reference}</span>
+                      <span className="block text-xs text-ink-muted">
+                        {o.restaurant} → {o.dropoff.area}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {t(`lmap.stage_${o.stage_group === "other" ? "waiting" : o.stage_group}`)}
+                      {o.late && (
+                        <span className="mt-1 block w-fit rounded-full bg-[#fce8e6] px-2 py-[2px] text-xs font-bold text-[#b3261e]">
+                          {t(`lmap.late_${o.late_reason ?? "stuck"}`, { duration: waitLength(o.minutes_late, locale) })}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5">{o.driver?.name ?? <span className="text-ink-muted">{t("lmap.noDriver")}</span>}</td>
+                    <td className="px-3 py-2.5 text-ink-muted">
+                      {o.dropoff_eta_at ? shortTime(o.dropoff_eta_at, locale) : "—"}
+                      {o.placed_at && <span className="block text-xs">{t("lmap.placed", { ago: ago(o.placed_at, locale) })}</span>}
+                    </td>
+                    <td className="px-[18px] py-2.5 text-right text-xs font-bold">
+                      <Link href={keep({ order: o.delivery_id })} className="hover:underline">
+                        {t("lmap.select")}
+                      </Link>
+                      <Link href={`/deliveries/${o.delivery_id}`} className="ml-3 hover:underline">
+                        {t("lmap.reassignOrCancel")}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-        {board.truncated && <p className="mt-2 text-xs text-amber-800">{t("lmap.truncated")}</p>}
-      </Card>
+        {board.truncated && <p className="m-0 px-[18px] pb-3 text-xs text-amber-800">{t("lmap.truncated")}</p>}
+      </section>
     </>
   );
 }

@@ -1196,6 +1196,9 @@
     "This order can no longer be cancelled.": "Agizo hili haliwezi kughairiwa tena.",
     "No driver has this order. Choose the restaurant or TastyLife.": "Hakuna dereva aliye na agizo hili. Chagua mgahawa au TastyLife.",
     "Order :reference cancelled: :note": "Agizo :reference limeghairiwa: :note",
+    "A cancel and refund for this order is already waiting for approval.": "Ughairi na rejesho la oda hii tayari linasubiri idhini.",
+    "The order could no longer be cancelled.": "Oda haikuweza kughairiwa tena.",
+    "Someone else must approve a cancel you asked for.": "Mtu mwingine lazima aidhinishe ughairi uliouomba.",
     "Ready in 10 minutes": "Tayari baada ya dakika 10",
     "The order is ready": "Oda iko tayari",
     "Come to the counter, please": "Njoo kaunta, tafadhali",
@@ -1229,5 +1232,6 @@
     "Your company resumed you. You can take orders again.": "Kampuni yako imekurudisha. Unaweza kupokea oda tena.",
     "You no longer work for :fleet.": "Haufanyi kazi tena kwa :fleet.",
     "Your company recorded :amount :currency handed in.": "Kampuni yako imerekodi :amount :currency ulizokabidhi.",
-    ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet amekuongeza kama dereva kwenye TastyLife. Sakinisha programu ya TastyLife Driver na ujisajili kwa namba hii: :link"
+    ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet amekuongeza kama dereva kwenye TastyLife. Sakinisha programu ya TastyLife Driver na ujisajili kwa namba hii: :link",
+    "Choose a period of at most three months, starting before it ends.": "Chagua kipindi cha miezi mitatu au chini, kinachoanza kabla ya kuisha."
 }
