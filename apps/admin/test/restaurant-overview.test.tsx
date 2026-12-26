@@ -40,7 +40,7 @@ const overview = {
   menu: { dishes: 38, with_photos: 31, sold_out: [{ item: "Garlic bread", branch: "Gombe" }], last_change_at: "2026-12-26T15:20:00Z" },
   people: { owner: "Didier Kabasele", owner_email: "owner@pizzakin.cd", managers: [], staff: 3 },
   watch: [{ kind: "document_expiring", type: "health_permit", date: "2027-01-31" }],
-  pos: { status: "active", environment: "production", store_status: "open" },
+  pos: { id: "c-1", status: "active", environment: "production", store_status: "open" },
 };
 
 describe("one restaurant's page", () => {

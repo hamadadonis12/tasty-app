@@ -521,6 +521,11 @@ final class PosIntegrationTest extends TestCase
         $health = $this->actingAs($this->admin)->getJson("/api/v1/admin/integrations/connections/{$connection->public_id}")->assertOk()->json('data');
         $this->assertSame(1, $health['health']['pending']);
         $this->assertCount(1, $health['deliveries']);
+        // For the admin page: the restaurant, its tills to switch between, timing.
+        $this->assertSame($this->branch->restaurant->public_id, $health['branch']['restaurant_id']);
+        $this->assertSame([['id' => $connection->public_id, 'branch' => (string) $this->branch->name]], $health['siblings']);
+        $this->assertArrayHasKey('average_ms', $health['health']);
+        $this->assertSame(0, $health['health']['retried_ok']);
         $this->actingAs($this->admin)->getJson('/api/v1/admin/integrations')->assertOk()
             ->assertJsonPath('data.providers.0.name', 'Kitchen POS')->assertJsonPath('data.providers.0.connections', 1);
     }

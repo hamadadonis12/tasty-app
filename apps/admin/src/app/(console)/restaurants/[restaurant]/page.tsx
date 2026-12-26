@@ -4,14 +4,13 @@ import { codeLabel } from "@/lib/labels";
 
 import { ActionForm } from "@/components/action-form";
 import { FigureCard } from "@/components/figure-card";
-import { Popover } from "@/components/menus";
+import { Dot, NOW_PILL, RestaurantHead, isOverview, type Overview } from "@/components/restaurant-head";
 import { OwnerInvite } from "@/components/owner-invite";
 import { PageHeader } from "@/components/page";
 import { RestaurantPictures } from "@/components/restaurant-pictures";
 import { RestaurantStatusForm } from "@/components/restaurant-status";
-import { RevealPhone } from "@/components/reveal-phone";
 import { Tabs } from "@/components/tabs";
-import { Card, Empty, Pill, Table, Who, initials } from "@/components/ui";
+import { Card, Empty, Pill, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { mayRevealPhone } from "@/lib/contact";
@@ -27,66 +26,7 @@ import { setBranchAutoAccept } from "@/lib/review-actions";
 
 export const dynamic = "force-dynamic";
 
-type Day = { date: string; orders: number; sales_minor: number; cancelled: number; ready_on_time_percent: number | null };
-type Overview = {
-  now: string;
-  health: number | null;
-  rating: number | null;
-  cuisine: string | null;
-  zones: string[];
-  owner_phone_masked: string | null;
-  currency: string;
-  since: string | null;
-  week: {
-    sales_minor: number;
-    sales_before_minor: number;
-    orders: number;
-    orders_before: number;
-    accept_seconds: number | null;
-    ready_on_time_percent: number | null;
-    ready_on_time_before_percent: number | null;
-    cancelled_percent: number | null;
-    cancelled_before_percent: number | null;
-    by_day: Day[];
-  };
-  business: {
-    rccm: string | null;
-    nif: string | null;
-    contract: { version: number; accepted_at: string } | null;
-    commission: { percent: number; fixed_minor: number } | null;
-    payout_account: { label: string | null; method: string | null } | null;
-  };
-  branches: { id: string; name: string; address: string | null; now: string; busy_minutes: number | null; hours_today: string | null; zone: string | null; orders_today: number }[];
-  menu: { dishes: number; with_photos: number; sold_out: { item: string; branch: string }[]; last_change_at: string | null };
-  people: { owner: string | null; owner_email: string | null; managers: string[]; staff: number };
-  watch: { kind: string; type?: string; date?: string }[];
-  pos: { status: string; environment: string; store_status: string | null } | null;
-};
-
-/** The overview's shape, checked: anything else is treated as not loaded. */
-function isOverview(x: unknown): x is Overview {
-  const o = x as Overview | null;
-  return !!o && typeof o === "object" && !!o.week && Array.isArray(o.week.by_day) && Array.isArray(o.branches) && !!o.menu && !!o.people && Array.isArray(o.watch);
-}
-
-const NOW_PILL: Record<string, string> = {
-  open: "bg-[#e4f3e8] text-[#1b6b34]",
-  busy: "bg-[#fff0dd] text-[#9a4d00]",
-  paused: "bg-[#fce8e6] text-[#b3261e]",
-  closed: "bg-[#efebe6] text-[#4a4540]",
-  pending: "bg-[#fff0dd] text-[#9a4d00]",
-  suspended: "bg-[#fce8e6] text-[#b3261e]",
-};
 const PANEL = "rounded-2xl border bg-surface p-[18px]";
-
-function Dot({ className, children }: { className: string; children: React.ReactNode }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-bold ${className}`}>
-      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-      {children}
-    </span>
-  );
-}
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -143,22 +83,6 @@ export default async function RestaurantPage({
   const date = (iso: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { ...opts, timeZone: BUSINESS_TIME_ZONE }).format(new Date(iso));
   const docName = (type?: string) => (type ? t(`rkyc.type.${type}` as MessageKey) : "");
   const cur = overview?.currency ?? "CDF";
-  const active = restaurant.status === "active";
-  const now = overview?.now ?? restaurant.status;
-  const nowLabel =
-    now === "open" || now === "paused" || now === "closed"
-      ? t(`rsd.now_${now}` as MessageKey)
-      : now === "busy"
-        ? t("rst.now_busy")
-        : codeLabel(t, "restaurantStatusName", now);
-  const zones = overview?.zones ?? [];
-  const zoneText = zones.length <= 1 ? (zones[0] ?? null) : t("rsd.and", { a: zones.slice(0, -1).join(", "), b: zones[zones.length - 1]! });
-  const subtitle = [
-    overview?.cuisine ?? null,
-    zoneText,
-    overview?.since ? t("rsd.since", { date: date(overview.since, { month: "long", year: "numeric" }) }) : null,
-    overview?.people.owner ? t("rsd.owner", { name: overview.people.owner }) + (overview.owner_phone_masked ? `, ${overview.owner_phone_masked}` : "") : null,
-  ].filter(Boolean);
 
   const w = overview?.week;
   const points = (a: number | null, b: number | null, higherIsBetter: boolean) => {
@@ -180,69 +104,13 @@ export default async function RestaurantPage({
 
   return (
     <>
-      <PageHeader
-        title={restaurant.name}
-        breadcrumbs={[{ label: t("src_layout.restaurants"), href: "/restaurants" }]}
-        leading={
-          <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#ffe6cc] text-[22px] font-extrabold text-[#9a4d00]">
-            {initials(restaurant.name)}
-          </span>
-        }
-        badges={
-          <>
-            <Dot className={NOW_PILL[now] ?? NOW_PILL.closed!}>{nowLabel}</Dot>
-            {overview?.health != null && (
-              <Dot className={overview.health >= 90 ? "bg-[#e6effc] text-[#1d4f8c]" : overview.health >= 80 ? "bg-[#fff0dd] text-[#9a4d00]" : "bg-[#fce8e6] text-[#b3261e]"}>
-                {t("rst.health")} {overview.health}
-              </Dot>
-            )}
-          </>
-        }
-        description={subtitle.length > 0 ? subtitle.join(" · ") : undefined}
-        actions={
-          <>
-            <Popover label={t("rsd.callOwner")} width="w-72" buttonClassName="tl-btn-quiet !h-10 !rounded-xl" button={t("rsd.callOwner")}>
-              <div className="space-y-2 p-2 text-[13px]">
-                {overview?.people.owner ? (
-                  <>
-                    <p className="m-0 font-bold">{overview.people.owner}</p>
-                    <RevealPhone masked={overview.owner_phone_masked} target="restaurant_owner" id={restaurant.id} allowed={reveal} />
-                    <p className="m-0 text-xs text-ink-muted">{t("rsd.callOwnerText")}</p>
-                  </>
-                ) : (
-                  <p className="m-0 text-ink-muted">{t("rsd.noOwner")}</p>
-                )}
-              </div>
-            </Popover>
-            <a
-              href="#status"
-              className={active ? "inline-flex h-10 items-center rounded-xl bg-[#b3261e] px-4 text-[13px] font-bold text-white hover:bg-[#9c2019]" : "tl-btn-quiet !h-10 !rounded-xl inline-flex items-center"}
-            >
-              {active ? t("rsd.pause") : t("rsd.changeStatus")}
-            </a>
-          </>
-        }
-      />
-
-      {/* The second step after an approved application (staging report, finding 9). */}
-      {restaurant.status === "pending" && (
-        <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <p className="font-medium">{t("restaurant.pendingTitle")}</p>
-          <p className="mt-1">
-            {restaurant.setup?.submitted_at
-              ? t("restaurant.pendingAsked")
-              : restaurant.branches.length === 0
-                ? t("restaurant.pendingNoBranch")
-                : t("restaurant.pendingSetup")}
-          </p>
-        </div>
-      )}
-      {restaurant.status_reason && <p className="m-0 text-sm text-ink-muted">{restaurant.status_reason}</p>}
+      <RestaurantHead restaurant={restaurant} overview={overview} reveal={reveal} t={t} locale={locale} />
 
       <Tabs
         label={t("page.tabs")}
         links={[
           { href: `/orders?restaurant=${restaurant.id}`, label: t("rsd.tabOrders") },
+          ...(overview?.pos ? [{ href: `/integrations/${overview.pos.id}`, label: t("rsd.integrations") }] : []),
           { href: `/restaurant-kyc/${restaurant.id}`, label: t("rsd.tabDocuments") },
         ]}
         items={[

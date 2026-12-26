@@ -86,6 +86,47 @@ describe("POS integrations", () => {
     assert.match(view.text(), /Switched off after 20 failed tries/);
   });
 
+  it("shows the till under the restaurant's head: branches, address, key, figures and the failed log", async () => {
+    const restaurant = { id: "r-1", name: "Burger Lab", status: "active", status_reason: null, is_orderable: true, branches: [], members: [], setup: null };
+    apiAnswers((call) => {
+      if (call.path.startsWith("/auth/me")) return { body: { data: { user: { name: "Grace", role: "tastylife_admin", permissions: ["admin.partner.manage"] } } } };
+      if (call.path === "/admin/restaurants/r-1") return { body: { data: restaurant } };
+      if (call.path.endsWith("/overview")) return { status: 500, body: { error: { message: "no" } } };
+      return { body: { data: {
+        ...connection,
+        environment: "production",
+        branch: { ...connection.branch, restaurant_id: "r-1" },
+        siblings: [{ id: "c-1", branch: "Gombe" }, { id: "c-2", branch: "Limete" }],
+        keys: [{ id: "k-1", name: "Till", prefix: "tl_live_", last_four: "9c1e", active: true, last_used_at: null }],
+        health: { ...health, succeeded: 98, dead: 2, address_switched_off: false, last_success_at: "2026-12-26T10:00:00Z", average_ms: 214, retried_ok: 1 },
+        deliveries: [
+          { ...connection.deliveries[0], order_reference: "TL-8790", duration_ms: 1200 },
+          { id: "d-2", event_id: "e-2", event_type: "order.updated", order_reference: "TL-8812", status: "succeeded", attempts: 1, response_code: 200, error: null, duration_ms: 190, next_attempt_at: null, delivered_at: "2026-12-26T16:33:00Z", created_at: "2026-12-26T16:33:00Z" },
+        ],
+        max_attempts: 10,
+        event_types: ["order.created", "order.updated"],
+      } } };
+    });
+
+    view = await render(await ConnectionPage({ params: Promise.resolve({ connection: "c-1" }), searchParams: Promise.resolve({}) } as never));
+    const text = view.text();
+
+    assert.match(text, /Burger Lab/);
+    assert.match(text, /Till \(POS\) connection, Gombe branch/);
+    assert.ok(view.get('a[href="/integrations/c-2"]'), "the other branch's till");
+    assert.match(text, /Reachable/);
+    assert.match(text, /tl_live_••••••••9c1e/);
+    assert.match(text, /98%/);
+    assert.match(text, /1 retry worked/);
+    assert.match(text, /214 ms/);
+    assert.match(text, /TL-8790/);
+    assert.match(text, /1\.2 s/);
+    assert.match(text, /Failed 1/);
+    assert.match(text, /tried again up to 10 times/);
+    assert.ok(view.get('a[href="/restaurants/r-1"]'), "back to the restaurant");
+    assert.ok(view.get('input[type="checkbox"][form="webhook-form"][value="order.created"]'));
+  });
+
   it("connects a branch, and asks for a provider and a branch first", async () => {
     apiAnswers(() => ({ status: 201, body: { data: {} } }));
 

@@ -124,7 +124,7 @@ final class RestaurantOverviewController extends Controller
             $watch[] = ['kind' => 'no_contract'];
         }
 
-        $pos = DB::table('pos_connections')->where('restaurant_id', $model->id)->whereNull('removed_at')->orderByDesc('id')->first(['status', 'environment', 'last_store_status']);
+        $pos = DB::table('pos_connections')->where('restaurant_id', $model->id)->whereNull('removed_at')->orderByDesc('id')->first(['public_id', 'status', 'environment', 'last_store_status']);
 
         $rating = (int) $model->rating_count > 0 ? (int) $model->rating_total / (int) $model->rating_count : null;
         $health = RestaurantsBoardController::health(
@@ -183,7 +183,7 @@ final class RestaurantOverviewController extends Controller
                 'staff' => $model->members->whereNotIn('role', ['owner', 'manager'])->count(),
             ],
             'watch' => $watch,
-            'pos' => $pos === null ? null : ['status' => (string) $pos->status, 'environment' => (string) $pos->environment, 'store_status' => $pos->last_store_status],
+            'pos' => $pos === null ? null : ['id' => (string) $pos->public_id, 'status' => (string) $pos->status, 'environment' => (string) $pos->environment, 'store_status' => $pos->last_store_status],
         ]);
     }
 }

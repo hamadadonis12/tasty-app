@@ -24,6 +24,9 @@ export function DecisionForm({
   confirm = false,
   danger = false,
   className = "space-y-2",
+  id,
+  buttonClassName,
+  noButton = false,
 }: {
   action: (state: OpsResult | null, form: FormData) => Promise<OpsResult>;
   label: string;
@@ -31,6 +34,12 @@ export function DecisionForm({
   confirm?: boolean;
   danger?: boolean;
   className?: string;
+  /** So fields elsewhere on the page can belong to it (form="…"). */
+  id?: string;
+  /** The button's look, when the page's design asks for another. */
+  buttonClassName?: string;
+  /** The button is elsewhere on the page (a submit button with form="…"). */
+  noButton?: boolean;
 }) {
   const t = useT();
   /*
@@ -57,15 +66,15 @@ export function DecisionForm({
   useEffect(() => {
     if (state?.ok) formRef.current?.reset();
   }, [state]);
-  const buttonClass = `rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-60 ${
+  const buttonClass = buttonClassName ?? `rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-60 ${
     danger ? "bg-red-700 text-white" : "bg-primary text-on-primary"
   }`;
 
   return (
-    <form ref={formRef} onSubmit={(event) => keepValuesOnError(send)(event)} className={className}>
+    <form id={id} ref={formRef} onSubmit={(event) => keepValuesOnError(send)(event)} className={className}>
       {children}
 
-      {confirm ? (
+      {noButton ? null : confirm ? (
         <ConfirmSubmit label={label} pendingLabel={t("ops.working")} pending={pending} className={buttonClass} />
       ) : (
         <button type="submit" disabled={pending} className={buttonClass}>
