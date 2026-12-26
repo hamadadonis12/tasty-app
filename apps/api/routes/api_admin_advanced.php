@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\FinanceOverviewController as AdminFinanceOverviewController;
+use App\Http\Api\V1\Admin\LiveExtrasController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
 use App\Http\Api\V1\Admin\OrderCancelController as AdminOrderCancelController;
@@ -33,6 +34,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         // The live operations map: active orders, online drivers, late ones.
         Route::get('live-operations', AdminLiveOperationsController::class)->name('live-operations');
+        // Beside the live map: nearest drivers, delivery companies, pickup wait, busy fee (portal redesign).
+        Route::get('live-operations/extras', LiveExtrasController::class)->name('live-operations.extras');
         // Give an order to a driver operations chose; the driver still accepts.
         Route::post('deliveries/{delivery}/offer-to-driver', [AdminDeliveryController::class, 'offerToDriver'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.offer-to-driver');

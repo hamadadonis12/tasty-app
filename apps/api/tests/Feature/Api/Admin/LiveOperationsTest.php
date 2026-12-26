@@ -12,11 +12,13 @@ use App\Models\BranchHour;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
+use App\Models\FleetPartner;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -58,6 +60,28 @@ final class LiveOperationsTest extends TestCase
         $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
 
         return app(DispatchService::class)->dispatch($order);
+    }
+
+    #[Test]
+    public function beside_the_map_the_nearest_free_drivers_and_the_companies_short_of_drivers(): void
+    {
+        $this->branch->update(['lat' => -4.3167, 'lng' => 15.3000]);
+        $waiting = $this->delivery();
+        $near = Driver::factory()->readyInGombe()->create();
+        $near->user->update(['name' => 'David Kabongo']);
+        $company = FleetPartner::factory()->create(['name' => 'Kin Express', 'city_id' => $this->branch->city_id]);
+        DB::table('fleet_shift_targets')->insert([
+            'fleet_partner_id' => $company->id, 'weekday' => (int) now('Africa/Kinshasa')->dayOfWeekIso, 'hour' => (int) now('Africa/Kinshasa')->hour,
+            'drivers_needed' => 3, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $data = $this->actingAs($this->admin)->getJson('/api/v1/admin/live-operations/extras')->assertOk()->json('data');
+
+        $this->assertSame([['driver_id' => $near->public_id, 'name' => 'David K.', 'km' => 0]], $data['nearest'][$waiting->public_id]);
+        $kin = collect($data['companies'])->firstWhere('name', 'Kin Express');
+        $this->assertSame(['name' => 'Kin Express', 'online' => 0, 'drivers' => 0, 'needed' => 3, 'short' => 3], $kin);
+        $this->assertNull(end($data['companies'])['name'], 'TastyLife\'s own drivers come last');
+        $this->assertNull($data['busy_fee']);
     }
 
     #[Test]
