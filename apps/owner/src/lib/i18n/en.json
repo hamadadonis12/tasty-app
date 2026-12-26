@@ -1437,5 +1437,17 @@
   "reviews.side.reported": "Reported to TastyLife",
   "reviews.starsOnly": "Stars only, no words",
   "reviews.replyPlaceholder": "Write a reply the customer and everyone will see",
-  "reviews.showScore": "{score} stars: {count}"
+  "reviews.showScore": "{score} stars: {count}",
+  "money.paidTo": "Paid to {account}",
+  "money.noPayoutAccount": "No payout account yet",
+  "money.everyMonday": "statement every Monday",
+  "money.downloadAll": "Download all (CSV)",
+  "money.thisWeekPaid": "This week so far · paid {date}",
+  "money.deliveredCount": "{count} delivered order|{count} delivered orders",
+  "money.deliveredSales": "delivered sales",
+  "money.afterFee": "after the TastyLife fee",
+  "money.noFeeDetail": "TastyLife has not set one yet.",
+  "money.perOrderSince": "per delivered order, since {since}",
+  "money.paidOnRef": "Paid {date} · ref {reference}",
+  "money.noPaymentYet": "No payment yet"
 }

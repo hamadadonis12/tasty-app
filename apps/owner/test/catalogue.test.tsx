@@ -328,7 +328,8 @@ describe("payments (G-110, G-123)", () => {
     assert.match(view.text(), /SR-20261124-ABC123/);
     assert.match(view.text(), /23 500 FC to pay/);
     assert.match(view.text(), /BANK-77/);
-    assert.match(view.text(), /15% of the food total plus 500 FC per order/);
+    assert.match(view.text(), /15% \+ 500 FC/);
+    assert.match(view.text(), /per delivered order/);
     assert.ok(view.get('a[href="/statements/s-1/pdf"]'));
   });
 

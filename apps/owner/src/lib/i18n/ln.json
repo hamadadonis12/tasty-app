@@ -1437,5 +1437,17 @@
   "reviews.side.reported": "Eyebisami na TastyLife",
   "reviews.starsOnly": "Minzoto kaka, maloba te",
   "reviews.replyPlaceholder": "Koma eyano oyo mosombi mpe bato nyonso bakomona",
-  "reviews.showScore": "Minzoto {score}: {count}"
+  "reviews.showScore": "Minzoto {score}: {count}",
+  "money.paidTo": "Efutami na {account}",
+  "money.noPayoutAccount": "Naino compte ya kozwa mbongo te",
+  "money.everyMonday": "relevé mokolo ya yambo nyonso",
+  "money.downloadAll": "Kitisa nyonso (CSV)",
+  "money.thisWeekPaid": "Poso oyo · ekofutama {date}",
+  "money.deliveredCount": "commande {count} ekomi|ba commande {count} ekomi",
+  "money.deliveredSales": "biteki ekomi",
+  "money.afterFee": "sima ya commission ya TastyLife",
+  "money.noFeeDetail": "TastyLife naino abongisi yango te.",
+  "money.perOrderSince": "na commande moko ekomi, banda {since}",
+  "money.paidOnRef": "Efutami {date} · réf {reference}",
+  "money.noPaymentYet": "Naino mbongo efutami te"
 }

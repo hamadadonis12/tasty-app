@@ -1437,5 +1437,17 @@
   "reviews.side.reported": "Yaliyoripotiwa kwa TastyLife",
   "reviews.starsOnly": "Nyota tu, bila maneno",
   "reviews.replyPlaceholder": "Andika jibu ambalo mteja na kila mtu ataona",
-  "reviews.showScore": "Nyota {score}: {count}"
+  "reviews.showScore": "Nyota {score}: {count}",
+  "money.paidTo": "Hulipwa kwa {account}",
+  "money.noPayoutAccount": "Bado hakuna akaunti ya malipo",
+  "money.everyMonday": "taarifa kila Jumatatu",
+  "money.downloadAll": "Pakua zote (CSV)",
+  "money.thisWeekPaid": "Wiki hii hadi sasa · italipwa {date}",
+  "money.deliveredCount": "oda {count} imefikishwa|oda {count} zimefikishwa",
+  "money.deliveredSales": "mauzo yaliyofikishwa",
+  "money.afterFee": "baada ya ada ya TastyLife",
+  "money.noFeeDetail": "TastyLife bado haijaweka.",
+  "money.perOrderSince": "kwa kila oda iliyofikishwa, tangu {since}",
+  "money.paidOnRef": "Imelipwa {date} · kumb. {reference}",
+  "money.noPaymentYet": "Bado hakuna malipo"
 }
