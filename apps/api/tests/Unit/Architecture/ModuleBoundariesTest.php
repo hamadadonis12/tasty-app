@@ -206,6 +206,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Calls/CallController.php' => 'Fulfilment',
         // Chat between an order's customer and its driver.
         'Api/V1/Chat/ChatController.php' => 'Fulfilment',
+        // The restaurant's messages with the driver and the customer.
+        'Api/V1/Chat/RestaurantChatController.php' => 'Fulfilment',
         'Api/V1/Concerns/RequiresPermission.php' => 'Identity',
         // Keeping an administrator to their cities, for every module's endpoints (B1).
         'Api/V1/Concerns/LimitsToAdminCities.php' => 'Platform',

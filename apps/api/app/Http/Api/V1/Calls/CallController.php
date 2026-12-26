@@ -6,14 +6,20 @@ namespace App\Http\Api\V1\Calls;
 
 use App\Application\Deliveries\CallIceServers;
 use App\Application\Deliveries\DeliveryCalls;
+use App\Application\Restaurants\RestaurantAccess;
+use App\Domain\Orders\OrderContacts;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\CallSession;
 use App\Models\CallSignal;
 use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -60,11 +66,37 @@ final class CallController extends Controller
      * The call ringing for me, or the one I am in. `data` is null when there
      * is none. An app opened from a call notification asks here.
      */
+    /** Someone at the branch calls the order's driver or customer. */
+    public function startFromRestaurant(Request $request, string $order, string $who): JsonResponse
+    {
+        $user = self::user($request);
+        $model = app(OrderContacts::class)->byPublicId($order);
+        $branch = $model === null ? null : Branch::query()->find($model->branchId);
+
+        if ($model === null || $branch === null || ! app(RestaurantAccess::class)->canAccessBranch($user, $branch)) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+        Gate::forUser($user)->authorize('viewOrders', $branch);
+
+        $call = $this->calls->startAsRestaurant($user, $model, $who);
+
+        return ApiResponse::data($this->present($call, 'restaurant', $user, true), status: 201);
+    }
+
+    /** The driver calls the restaurant: the branch rings. */
+    public function callRestaurant(Request $request, string $delivery): JsonResponse
+    {
+        $driver = $request->attributes->get('driver');
+        $call = $this->calls->startDriverToRestaurant($driver, $delivery);
+
+        return ApiResponse::data($this->present($call, 'driver', self::user($request), true), status: 201);
+    }
+
     public function current(Request $request): JsonResponse
     {
         $user = self::user($request);
-        $call = $this->calls->current($user);
-        $role = $call?->roleOf((int) $user->getKey());
+        $call = $this->calls->current($user, $this->branchIds($user));
+        $role = $call === null ? null : ($call->roleOf((int) $user->getKey()) ?? ($call->ringsAtBranch() ? 'restaurant' : null));
 
         return ApiResponse::data($call === null || $role === null ? null : $this->present($call, $role, $user, true));
     }
@@ -72,7 +104,7 @@ final class CallController extends Controller
     public function show(Request $request, string $call): JsonResponse
     {
         $user = self::user($request);
-        [$model, $role] = $this->calls->find($user, $call);
+        [$model, $role] = $this->calls->find($user, $call, $this->branchIds($user));
 
         return ApiResponse::data($this->present($model, $role, $user, $model->isLive()));
     }
@@ -80,7 +112,7 @@ final class CallController extends Controller
     public function accept(Request $request, string $call): JsonResponse
     {
         $user = self::user($request);
-        [$model, $role] = $this->calls->find($user, $call);
+        [$model, $role] = $this->calls->find($user, $call, $this->branchIds($user));
 
         return ApiResponse::data($this->present($this->calls->accept($model, $role, $user), $role, $user, true));
     }
@@ -88,7 +120,7 @@ final class CallController extends Controller
     public function decline(Request $request, string $call): JsonResponse
     {
         $user = self::user($request);
-        [$model, $role] = $this->calls->find($user, $call);
+        [$model, $role] = $this->calls->find($user, $call, $this->branchIds($user));
 
         return ApiResponse::data($this->present($this->calls->decline($model, $role, $user), $role, $user, false));
     }
@@ -98,7 +130,7 @@ final class CallController extends Controller
     {
         $validated = $request->validate(['reason' => ['nullable', Rule::in(DeliveryCalls::END_REASONS)]]);
         $user = self::user($request);
-        [$model, $role] = $this->calls->find($user, $call);
+        [$model, $role] = $this->calls->find($user, $call, $this->branchIds($user));
 
         $ended = $this->calls->end($model, $role, $user, (string) ($validated['reason'] ?? 'hangup'));
 
@@ -117,7 +149,7 @@ final class CallController extends Controller
             'signals.*.payload' => ['required', 'string', 'max:'.(int) config('calls.signal_max_chars', 12000)],
         ]);
         $user = self::user($request);
-        [$model, $role] = $this->calls->find($user, $call);
+        [$model, $role] = $this->calls->find($user, $call, $this->branchIds($user));
 
         /** @var list<array{kind: string, payload: string}> $signals */
         $signals = array_values(array_map(fn (array $s): array => ['kind' => (string) $s['kind'], 'payload' => (string) $s['payload']], $validated['signals']));
@@ -134,7 +166,7 @@ final class CallController extends Controller
     {
         $validated = $request->validate(['after' => ['nullable', 'integer', 'min:0']]);
         $user = self::user($request);
-        [$model, $role] = $this->calls->find($user, $call);
+        [$model, $role] = $this->calls->find($user, $call, $this->branchIds($user));
         $after = (int) ($validated['after'] ?? 0);
 
         $received = $this->calls->received($model, $role, $after);
@@ -157,12 +189,15 @@ final class CallController extends Controller
      */
     private function present(CallSession $call, string $role, User $user, bool $withIce): array
     {
-        $delivery = $call->delivery()->with(['order.customer', 'driver.user'])->first();
-        $order = $delivery?->getRelationValue('order');
-        $other = CallSession::otherRole($role);
-        $otherName = $other === 'customer'
-            ? (string) ($order?->getRelationValue('customer')?->getAttribute('name') ?? '')
-            : (string) ($delivery?->getRelationValue('driver')?->getRelationValue('user')?->getAttribute('name') ?? '');
+        $order = app(OrderContacts::class)->byId((int) $call->getAttribute('order_id'));
+        $delivery = $call->delivery()->with('driver.user')->first();
+        $other = $call->otherSide($role);
+        $otherName = match ($other) {
+            'customer' => DeliveryCalls::firstName($order?->customerName ?? ''),
+            'driver' => DeliveryCalls::firstName((string) ($delivery?->getRelationValue('driver')?->getRelationValue('user')?->getAttribute('name') ?? '')),
+            // The restaurant is its branch's name.
+            default => $order?->branchName ?? '',
+        };
 
         $presented = [
             'id' => (string) $call->public_id,
@@ -172,11 +207,11 @@ final class CallController extends Controller
             'me' => $role,
             'other' => [
                 'role' => $other,
-                'first_name' => DeliveryCalls::firstName($otherName),
+                'first_name' => $otherName,
             ],
             'delivery_id' => $role === 'driver' ? (string) $delivery?->getAttribute('public_id') : null,
-            'order_id' => $role === 'customer' ? (string) $order?->getAttribute('public_id') : null,
-            'order_reference' => (string) ($order?->getAttribute('reference') ?? ''),
+            'order_id' => $role !== 'driver' ? $order?->publicId : null,
+            'order_reference' => $order?->reference ?? '',
             'ringing_until' => $call->ringing_until->toIso8601String(),
             'answered_at' => $call->answered_at?->toIso8601String(),
             'ended_at' => $call->ended_at?->toIso8601String(),
@@ -190,6 +225,12 @@ final class CallController extends Controller
         }
 
         return $presented;
+    }
+
+    /** @return list<int> the branches this person works at (none for customers and drivers) */
+    private function branchIds(User $user): array
+    {
+        return array_map('intval', app(RestaurantAccess::class)->branchIdsFor($user));
     }
 
     private static function user(Request $request): User

@@ -1195,5 +1195,20 @@
   "This driver already joined, or was already taken off the list.": "Ce livreur a déjà rejoint, ou a déjà été retiré de la liste.",
   "This order can no longer be cancelled.": "Cette commande ne peut plus être annulée.",
   "No driver has this order. Choose the restaurant or TastyLife.": "Aucun livreur n'a cette commande. Choisissez le restaurant ou TastyLife.",
-  "Order :reference cancelled: :note": "Commande :reference annulée : :note"
+  "Order :reference cancelled: :note": "Commande :reference annulée : :note",
+  "Ready in 10 minutes": "Prête dans 10 minutes",
+  "The order is ready": "La commande est prête",
+  "Come to the counter, please": "Venez au comptoir, s'il vous plaît",
+  "Something ran out, can we swap it?": "Un produit manque, on peut le remplacer ?",
+  "Your driver is on the way": "Votre livreur est en route",
+  "On my way to you": "J'arrive chez vous",
+  "I'm at the restaurant": "Je suis au restaurant",
+  "I can't find the restaurant": "Je ne trouve pas le restaurant",
+  "Thank you": "Merci",
+  "OK, swap it": "D'accord, remplacez-le",
+  "Please call me": "Appelez-moi, s'il vous plaît",
+  "Messages are possible until 30 minutes after the order ends.": "Les messages sont possibles jusqu'à 30 minutes après la fin de la commande.",
+  "This order has not started yet.": "Cette commande n'a pas encore commencé.",
+  "The restaurant writes first. You can answer its message here.": "Le restaurant écrit en premier. Vous pouvez répondre à son message ici.",
+  "There is nobody to call on this order.": "Il n'y a personne à appeler pour cette commande."
 }
