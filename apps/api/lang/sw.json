@@ -1210,5 +1210,6 @@
     "Messages are possible until 30 minutes after the order ends.": "Ujumbe unawezekana hadi dakika 30 baada ya oda kuisha.",
     "This order has not started yet.": "Oda hii bado haijaanza.",
     "The restaurant writes first. You can answer its message here.": "Mgahawa huandika kwanza. Unaweza kujibu ujumbe wake hapa.",
-    "There is nobody to call on this order.": "Hakuna mtu wa kupiga kwa oda hii."
+    "There is nobody to call on this order.": "Hakuna mtu wa kupiga kwa oda hii.",
+    "Order :reference cancelled by the restaurant: refund to the customer": "Agizo :reference limeghairiwa na mgahawa: marejesho kwa mteja"
 }

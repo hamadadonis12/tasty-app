@@ -21,6 +21,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
+use App\Models\SettlementAdjustment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -519,6 +520,26 @@ final class OwnerEndpointTest extends TestCase
 
         $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")
             ->assertOk()->assertJsonPath('data.available_stages', []);
+    }
+
+    #[Test]
+    public function the_restaurant_pays_the_refund_when_it_cancels_a_paid_order(): void
+    {
+        // Owner decision, Dec 2026: the restaurant always pays, whatever the reason.
+        $paid = Order::factory()->create(['branch_id' => $this->gombe->id, 'total_centimes' => 3525000, 'paid_at' => now()]);
+        $cash = Order::factory()->create(['branch_id' => $this->gombe->id, 'total_centimes' => 1200000, 'paid_at' => null]);
+
+        $this->asOwner()->withHeader('Idempotency-Key', 'rc-1')->postJson("/api/v1/owner/orders/{$paid->public_id}/stage", ['to_status' => 'cancelled', 'reason_code' => 'customer_asked'])->assertOk();
+        $this->asOwner()->withHeader('Idempotency-Key', 'rc-2')->postJson("/api/v1/owner/orders/{$cash->public_id}/stage", ['to_status' => 'cancelled', 'reason_code' => 'too_busy'])->assertOk();
+
+        $charge = SettlementAdjustment::query()->where('order_id', $paid->id)->sole();
+        $this->assertSame('restaurant', $charge->getAttribute('party_type'));
+        $this->assertSame($this->burgerLab->id, (int) $charge->getAttribute('restaurant_id'));
+        $this->assertSame(-3525000, (int) $charge->getAttribute('amount_minor'));
+        $this->assertSame('restaurant_cancellation', $charge->getAttribute('reason_code'));
+
+        // Nothing was paid yet on the cash order: nothing to give back.
+        $this->assertFalse(SettlementAdjustment::query()->where('order_id', $cash->id)->exists());
     }
 
     #[Test]

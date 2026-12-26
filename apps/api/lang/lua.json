@@ -1210,5 +1210,6 @@
     "Messages are possible until 30 minutes after the order ends.": "Mikenji idi mua kutumibua too ne miniti 30 panyima pa dilomba.",
     "This order has not started yet.": "Dilomba edi kadiyi dibanga.",
     "The restaurant writes first. You can answer its message here.": "Restaurant udi ufunda kumpala. Udi mua kuandamuna apa.",
-    "There is nobody to call on this order.": "Kakuena muntu wa kubikila ku dilomba edi."
+    "There is nobody to call on this order.": "Kakuena muntu wa kubikila ku dilomba edi.",
+    "Order :reference cancelled by the restaurant: refund to the customer": "Dilomba :reference diimanyibua kudi restaurant: makuta apingajibua kudi muntu"
 }

@@ -1210,5 +1210,6 @@
     "Messages are possible until 30 minutes after the order ends.": "Bakoki kotinda mesaje tii miniti 30 sima ya commande.",
     "This order has not started yet.": "Commande oyo ebandi naino te.",
     "The restaurant writes first. You can answer its message here.": "Restaurant ekomaka liboso. Okoki kozongisa eyano awa.",
-    "There is nobody to call on this order.": "Moto ya kobenga azali te na commande oyo."
+    "There is nobody to call on this order.": "Moto ya kobenga azali te na commande oyo.",
+    "Order :reference cancelled by the restaurant: refund to the customer": "Komandi :reference elongolami na restaurant: mbongo ezongeli mosombi"
 }
