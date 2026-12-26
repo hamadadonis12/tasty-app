@@ -26,7 +26,9 @@ export function replyProblem(text: string, max: number): MessageKey | null {
 /** Answering one review in public, changing or removing the answer, and reporting the review. */
 export function ReviewActions({ branchId, review, maxLength }: { branchId: string; review: Review; maxLength: number }) {
   const t = useT();
-  const [mode, setMode] = useState<"idle" | "reply" | "report">("idle");
+  // A review with words and no answer yet opens with the reply box (agreed design).
+  const waiting = Boolean(review.comment) && !review.reply;
+  const [mode, setMode] = useState<"idle" | "reply" | "report">(waiting ? "reply" : "idle");
   const [text, setText] = useState(review.reply ?? "");
   const [reason, setReason] = useState<ReportReason>("abusive");
   const [note, setNote] = useState("");
@@ -63,7 +65,7 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
             </button>
           )}
           {!review.reported && (
-            <button type="button" onClick={() => setMode("report")} className="min-h-10 rounded-xl px-3 text-sm text-red-700 underline">
+            <button type="button" onClick={() => setMode("report")} className="min-h-10 rounded-control px-3 text-sm font-semibold text-ink-muted hover:text-danger">
               {t("reviews.report")}
             </button>
           )}
@@ -78,7 +80,7 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
           }}
           className="space-y-2"
         >
-          <label htmlFor={`reply-${review.id}`} className="block text-sm font-medium">
+          <label htmlFor={`reply-${review.id}`} className="sr-only">
             {t("reviews.replyLabel")}
           </label>
           <textarea
@@ -86,22 +88,31 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
             value={text}
             maxLength={maxLength + 50}
             rows={3}
+            placeholder={t("reviews.replyPlaceholder")}
             onChange={(event) => setText(event.target.value)}
-            className="w-full rounded-control border border-line-strong bg-surface p-3 text-sm"
+            className="w-full rounded-xl border border-line bg-surface p-3 text-[0.9375rem]"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-black/65">
-            <span>{t("reviews.replyHint")}</span>
-            <span className={text.trim().length > maxLength ? "text-red-800" : ""}>
-              {text.trim().length} / {maxLength}
+          {problem && text.trim().length > 0 && <p className="text-sm text-danger">{t(problem, { max: maxLength })}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-auto text-xs text-ink-muted">
+              {t("reviews.replyHint")}
+              <span className={`ml-2 tabular-nums ${text.trim().length > maxLength ? "text-danger" : ""}`}>
+                {text.trim().length} / {maxLength}
+              </span>
             </span>
-          </div>
-          {problem && text.trim().length > 0 && <p className="text-sm text-red-800">{t(problem, { max: maxLength })}</p>}
-          <div className="flex gap-2">
-            <button type="submit" disabled={pending || problem !== null} className="min-h-10 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60">
+            {review.reply ? (
+              <button type="button" onClick={() => setMode("idle")} className="min-h-10 rounded-control border border-line-strong bg-surface px-4 text-sm font-bold">
+                {t("reviews.cancel")}
+              </button>
+            ) : (
+              !review.reported && (
+                <button type="button" onClick={() => setMode("report")} className="min-h-10 rounded-control border border-line-strong bg-surface px-4 text-sm font-bold">
+                  {t("reviews.report")}
+                </button>
+              )
+            )}
+            <button type="submit" disabled={pending || problem !== null} className="min-h-10 rounded-control bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-60">
               {pending ? t("common.saving") : t("reviews.publish")}
-            </button>
-            <button type="button" onClick={() => setMode("idle")} className="min-h-10 rounded-xl border border-black/15 px-4 text-sm">
-              {t("reviews.cancel")}
             </button>
           </div>
         </form>
@@ -134,12 +145,12 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
             {t("reviews.reportNote")}
           </label>
           <input id={`note-${review.id}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-sm" />
-          <p className="text-xs text-black/65">{t("reviews.reportHint")}</p>
+          <p className="text-xs text-ink-muted">{t("reviews.reportHint")}</p>
           <div className="flex gap-2">
             <button type="submit" disabled={pending} className="min-h-10 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60">
               {pending ? t("common.saving") : t("reviews.reportSend")}
             </button>
-            <button type="button" onClick={() => setMode("idle")} className="min-h-10 rounded-xl border border-black/15 px-4 text-sm">
+            <button type="button" onClick={() => setMode("idle")} className="min-h-10 rounded-xl border border-line-strong px-4 text-sm">
               {t("reviews.cancel")}
             </button>
           </div>

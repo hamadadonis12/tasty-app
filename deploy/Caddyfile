@@ -209,6 +209,9 @@
 {$RESTAURANT_HOST} {
 	# The new-branch map loads map pictures from a tile server (S13).
 	import portal {$OWNER_MAP_TILE_ORIGINS:https://tile.openstreetmap.org}
+	# In-app calls with drivers and customers: the microphone, for this site
+	# only (the other portals keep it off). Replaces the shared policy.
+	header >Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=()"
 
 	reverse_proxy owner:3000 {
 		import proxy_retry

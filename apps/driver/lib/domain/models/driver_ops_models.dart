@@ -41,6 +41,9 @@ class CashStatus {
     this.handInNote,
     this.handInHow,
     this.supportPhone,
+    this.handInToCompany = false,
+    this.companyName,
+    this.recentHandIns = const [],
   });
 
   final CashLevel level;
@@ -67,6 +70,14 @@ class CashStatus {
   final String? handInHow;
   final String? supportPhone;
 
+  /// A delivery company's driver hands cash to the company, not to a
+  /// TastyLife agent (logistics portal redesign).
+  final bool handInToCompany;
+  final String? companyName;
+
+  /// The latest hand-ins, newest first, so the driver sees each was recorded.
+  final List<HandInRecord> recentHandIns;
+
   /// Worth a banner on the home screen.
   bool get needsHandIn => level == CashLevel.warning || level == CashLevel.over;
 
@@ -88,6 +99,33 @@ class CashStatus {
       handInNote: note == null || note.trim().isEmpty ? null : note.trim(),
       handInHow: handIn['how'] as String?,
       supportPhone: handIn['support_phone'] as String?,
+      handInToCompany: handIn['to'] == 'company',
+      companyName: handIn['company'] is Map ? (handIn['company'] as Map)['name'] as String? : null,
+      recentHandIns: [
+        for (final raw in (json['recent_hand_ins'] as List<dynamic>? ?? const []))
+          if (raw is Map) HandInRecord.fromJson(raw.cast<String, dynamic>()),
+      ].whereType<HandInRecord>().toList(),
+    );
+  }
+}
+
+/// One hand-in the driver made, to TastyLife or to their company.
+class HandInRecord {
+  const HandInRecord({required this.toCompany, required this.amountCentimes, required this.currency, this.at});
+
+  final bool toCompany;
+  final int amountCentimes;
+  final String currency;
+  final DateTime? at;
+
+  static HandInRecord? fromJson(Map<String, dynamic> json) {
+    final amount = (json['amount_minor'] as num?)?.toInt();
+    if (amount == null) return null;
+    return HandInRecord(
+      toCompany: json['to'] == 'company',
+      amountCentimes: amount,
+      currency: json['currency'] as String? ?? 'CDF',
+      at: DateTime.tryParse(json['at'] as String? ?? ''),
     );
   }
 }
@@ -210,17 +248,85 @@ class WaitingStatement {
 
 /// One shift a fleet partner booked for the driver.
 class DriverShiftSlot {
-  const DriverShiftSlot({required this.startsAt, required this.endsAt});
+  const DriverShiftSlot({required this.startsAt, required this.endsAt, this.id});
 
+  /// The server's id, to ask the company to swap this shift.
+  final String? id;
   final DateTime startsAt;
   final DateTime endsAt;
+}
+
+/// What a driver asked their company: give a shift away, or a day off.
+enum ShiftRequestKind {
+  swap,
+  dayOff;
+
+  String get wire => this == ShiftRequestKind.swap ? 'swap' : 'day_off';
+}
+
+/// Where a request to the company stands.
+enum ShiftRequestStatus {
+  pending,
+  approved,
+  declined,
+  withdrawn;
+
+  static ShiftRequestStatus fromWire(String? value) => switch (value) {
+    'approved' => ShiftRequestStatus.approved,
+    'declined' => ShiftRequestStatus.declined,
+    'withdrawn' => ShiftRequestStatus.withdrawn,
+    _ => ShiftRequestStatus.pending,
+  };
+}
+
+/// A request to swap a shift or take a day off, and the company's answer.
+class ShiftChangeRequest {
+  const ShiftChangeRequest({
+    required this.id,
+    required this.kind,
+    required this.status,
+    this.shiftStartsAt,
+    this.shiftEndsAt,
+    this.day,
+    this.note,
+    this.decisionNote,
+  });
+
+  final String id;
+  final ShiftRequestKind kind;
+  final ShiftRequestStatus status;
+  final DateTime? shiftStartsAt;
+  final DateTime? shiftEndsAt;
+
+  /// The day off asked for, as YYYY-MM-DD.
+  final String? day;
+  final String? note;
+
+  /// The company's words when it answered, if any.
+  final String? decisionNote;
+
+  static ShiftChangeRequest? fromJson(Map<String, dynamic> json) {
+    final id = json['id'] as String?;
+    if (id == null) return null;
+    final shift = json['shift'] is Map ? (json['shift'] as Map).cast<String, dynamic>() : null;
+    return ShiftChangeRequest(
+      id: id,
+      kind: json['kind'] == 'swap' ? ShiftRequestKind.swap : ShiftRequestKind.dayOff,
+      status: ShiftRequestStatus.fromWire(json['status'] as String?),
+      shiftStartsAt: DateTime.tryParse(shift?['starts_at'] as String? ?? ''),
+      shiftEndsAt: DateTime.tryParse(shift?['ends_at'] as String? ?? ''),
+      day: json['day'] as String?,
+      note: json['note'] as String?,
+      decisionNote: json['decision_note'] as String?,
+    );
+  }
 }
 
 /// `GET /driver/shifts`: the shifts the driver's fleet booked, the one going
 /// on now and the next seven days. [fleet] is null for a TastyLife driver,
 /// who has no shifts.
 class DriverShiftSchedule {
-  const DriverShiftSchedule({this.fleet, this.required = false, this.onShift = false, this.shifts = const []});
+  const DriverShiftSchedule({this.fleet, this.required = false, this.onShift = false, this.shifts = const [], this.requests = const []});
 
   static const empty = DriverShiftSchedule();
 
@@ -231,6 +337,12 @@ class DriverShiftSchedule {
   final bool onShift;
   final List<DriverShiftSlot> shifts;
 
+  /// The driver's requests to the company, newest first.
+  final List<ShiftChangeRequest> requests;
+
+  /// Requests the company has not answered yet.
+  List<ShiftChangeRequest> get pendingRequests => requests.where((r) => r.status == ShiftRequestStatus.pending).toList();
+
   factory DriverShiftSchedule.fromJson(Map<String, dynamic> json) {
     final slots = <DriverShiftSlot>[];
     for (final raw in (json['shifts'] as List<dynamic>? ?? const [])) {
@@ -238,13 +350,47 @@ class DriverShiftSchedule {
       final start = DateTime.tryParse(raw['starts_at'] as String? ?? '');
       final end = DateTime.tryParse(raw['ends_at'] as String? ?? '');
       if (start == null || end == null) continue;
-      slots.add(DriverShiftSlot(startsAt: start, endsAt: end));
+      slots.add(DriverShiftSlot(startsAt: start, endsAt: end, id: raw['id'] as String?));
+    }
+    final requests = <ShiftChangeRequest>[];
+    for (final raw in (json['requests'] as List<dynamic>? ?? const [])) {
+      if (raw is! Map) continue;
+      final request = ShiftChangeRequest.fromJson(raw.cast<String, dynamic>());
+      if (request != null) requests.add(request);
     }
     return DriverShiftSchedule(
       fleet: json['fleet'] as String?,
       required: json['required'] == true,
       onShift: json['on_shift'] == true,
       shifts: slots,
+      requests: requests,
+    );
+  }
+}
+
+/// One line of the driver's inbox (`GET /driver/notifications`): messages
+/// from their delivery company, answers to shift requests, cash recorded,
+/// pauses. Title and text come worded by the server in the app's language.
+class DriverNotice {
+  const DriverNotice({required this.id, required this.title, required this.body, required this.type, this.read = false, this.createdAt});
+
+  final String id;
+  final String title;
+  final String body;
+  final String type;
+  final bool read;
+  final DateTime? createdAt;
+
+  static DriverNotice? fromJson(Map<String, dynamic> json) {
+    final id = json['id'] as String?;
+    if (id == null) return null;
+    return DriverNotice(
+      id: id,
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
+      type: json['type'] as String? ?? '',
+      read: json['read'] == true,
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
   }
 }

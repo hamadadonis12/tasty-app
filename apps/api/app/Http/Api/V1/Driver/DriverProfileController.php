@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Driver;
 
 use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverAgreements;
+use App\Application\Drivers\FleetShiftPlanner;
 use App\Application\Drivers\OnlineSessions;
 use App\Application\Realtime\EventBus;
 use App\Domain\Providers\H3Index;
@@ -86,6 +87,11 @@ final class DriverProfileController extends Controller
             app(OnlineSessions::class)->open((int) $driver->getKey());
         } else {
             app(OnlineSessions::class)->close((int) $driver->getKey(), OnlineSessions::WENT_OFFLINE);
+        }
+
+        // Going online during a booked shift checks the driver in (portal redesign).
+        if ($validated['online']) {
+            app(FleetShiftPlanner::class)->checkIn($driver);
         }
 
         return ApiResponse::data(DriverResource::make($driver->fresh()->load('currentLocation')));

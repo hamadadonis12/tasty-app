@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Fleet;
 
 use App\Application\Reporting\FleetBoard;
+use App\Application\Reporting\FleetPortalFigures;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -24,7 +25,11 @@ final class FleetLiveController extends Controller
         $member = $request->attributes->get('fleet_member');
         $tz = (string) ($member->fleet?->city?->getAttribute('timezone') ?? config('app.timezone'));
 
-        return ApiResponse::data($this->board->snapshot((int) $request->attributes->get('fleet_id'), $tz));
+        $snapshot = $this->board->snapshot((int) $request->attributes->get('fleet_id'), $tz);
+        // The redesigned board's cards: planned drivers, cash, and today hour by hour.
+        $snapshot['extra'] = $member->fleet === null ? null : app(FleetPortalFigures::class)->live($member->fleet, $snapshot);
+
+        return ApiResponse::data($snapshot);
     }
 
     public function delivery(Request $request, string $delivery): JsonResponse

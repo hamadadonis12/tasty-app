@@ -116,6 +116,14 @@ class HandInCashBanner extends StatelessWidget {
               const SizedBox(height: 6),
               Text(status.handInHow!, style: TextStyle(color: foreground, fontSize: 13, height: 1.35)),
             ],
+            if (status.recentHandIns.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                l.cashLastHandIn(formatMoney(status.recentHandIns.first.amountCentimes, status.recentHandIns.first.currency)),
+                key: const Key('cash-last-hand-in'),
+                style: TextStyle(color: foreground, fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ],
             if (status.supportPhone != null) ...[
               const SizedBox(height: 6),
               Text(

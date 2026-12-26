@@ -67,11 +67,11 @@ export function Card({
   flush?: boolean;
 }) {
   return (
-    <section className="rounded-panel border border-line bg-surface">
+    <section className="rounded-panel border bg-surface">
       {(title || action) && (
         <header className={`flex flex-wrap items-start justify-between gap-3 ${flush ? "border-b border-line px-4 py-3 sm:px-5" : "px-4 pt-4 sm:px-5"}`}>
           <div className="min-w-0">
-            {title && <h2 className="text-[1.0625rem] font-semibold leading-snug text-ink">{title}</h2>}
+            {title && <h2 className="text-base font-extrabold leading-snug text-ink">{title}</h2>}
             {detail && <p className="mt-0.5 text-sm text-ink-muted">{detail}</p>}
           </div>
           {action}
@@ -86,20 +86,78 @@ export function Card({
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-sm text-ink-muted">{label}</p>
-      <p className="tl-display mt-0.5 text-2xl font-semibold text-ink">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-ink-subtle">{hint}</p>}
+      <p className="text-[13px] font-semibold text-ink-muted">{label}</p>
+      <p className="tl-display mt-0.5 text-[26px] font-extrabold tracking-[-0.6px] text-ink">{value}</p>
+      {hint && <p className="mt-0.5 text-xs font-bold text-ink-subtle">{hint}</p>}
     </div>
   );
 }
 
+/**
+ * A figure card of the approved design (portal redesign, Dec 2026): the
+ * label, the figure, a line under it with an arrow when it went up or down,
+ * and a small line of the series on the right. `dark` for the one that
+ * matters most on the page.
+ */
+export function Kpi({
+  label,
+  value,
+  note,
+  trend,
+  dark = false,
+  series,
+}: {
+  label: string;
+  value: string;
+  note?: string | null;
+  trend?: "up" | "down" | null;
+  dark?: boolean;
+  series?: (number | null)[];
+}) {
+  const colour = trend === "down" ? (dark ? "text-[#ff8a80]" : "text-danger") : dark ? "text-[#7fe3a0]" : "text-success";
+  return (
+    <section className={`rounded-panel border bg-surface tl-kpi ${dark ? "is-dark" : ""}`}>
+      <div className="tl-kpi-label">{label}</div>
+      <div className="flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <div className="tl-kpi-value">{value}</div>
+          {note && (
+            <div className={`mt-1 text-xs font-bold ${trend ? colour : dark ? "text-[#bdb4aa]" : "text-ink-muted"}`}>
+              {trend === "up" ? "▲ " : trend === "down" ? "▼ " : ""}
+              {note}
+            </div>
+          )}
+        </div>
+        {series && <Sparkline values={series} colour={trend === "down" ? "#C4262E" : "#FF9930"} />}
+      </div>
+    </section>
+  );
+}
+
+/** A small line of a series, filled underneath; nothing under two points. */
+export function Sparkline({ values, colour = "#FF9930", width = 84, height = 38 }: { values: (number | null)[]; colour?: string; width?: number; height?: number }) {
+  const points = values.filter((v): v is number => v !== null);
+  if (points.length < 2) return null;
+  const max = Math.max(...points);
+  const min = Math.min(...points);
+  const span = max - min || 1;
+  const step = width / (points.length - 1);
+  const coords = points.map((v, i) => `${(i * step).toFixed(1)},${(height - 3 - ((v - min) / span) * (height - 6)).toFixed(1)}`).join(" ");
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" className="shrink-0">
+      <polygon points={`0,${height} ${coords} ${width},${height}`} fill={colour} opacity="0.12" />
+      <polyline points={coords} fill="none" stroke={colour} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 const TONES = {
-  neutral: "bg-muted text-ink-muted border-line",
-  good: "bg-success-soft text-success border-success/25",
-  warn: "bg-warning-soft text-warning border-warning/25",
-  bad: "bg-danger-soft text-danger border-danger/25",
-  info: "bg-info-soft text-info border-info/25",
-  brand: "bg-brand-soft text-brand-text border-brand/40",
+  neutral: "bg-muted text-ink-muted",
+  good: "bg-success-soft text-success",
+  warn: "bg-warning-soft text-warning",
+  bad: "bg-danger-soft text-danger",
+  info: "bg-info-soft text-info",
+  brand: "bg-brand-soft text-brand-text",
 } as const;
 
 export type Tone = keyof typeof TONES;
@@ -107,12 +165,16 @@ export type Tone = keyof typeof TONES;
 export function Pill({
   children,
   tone = "neutral",
+  dot = true,
 }: {
   children: React.ReactNode;
   tone?: Tone;
+  /** The small round mark before the words, as the design draws its pills. */
+  dot?: boolean;
 }) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-control border px-2 py-0.5 text-[0.8125rem] font-medium leading-5 ${TONES[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold leading-[18px] ${TONES[tone]}`}>
+      {dot && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
       {children}
     </span>
   );

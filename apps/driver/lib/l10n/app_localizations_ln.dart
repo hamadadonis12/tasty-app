@@ -1488,4 +1488,125 @@ class AppLocalizationsLn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Code ya kozwa';
+
+  @override
+  String get pickupCodeHint => 'Lakisa yango na comptoir';
+
+  @override
+  String get chatTheRestaurant => 'Restaurant';
+
+  @override
+  String get chatWithRestaurant => 'Komela restaurant';
+
+  @override
+  String get callRestaurantInApp => 'Benga restaurant na app';
+  String get shiftRequestOpen => 'Bongola shift to senga mokolo ya kopema';
+
+  @override
+  String shiftRequestsWaiting(String count) {
+    return 'Bosengi $count ezali kozela kompanyi na yo';
+  }
+
+  @override
+  String get shiftRequestTitle => 'Bongola shift to senga mokolo ya kopema';
+
+  @override
+  String shiftRequestIntro(String fleet) {
+    return '$fleet akozongisa na ba nsango ya application.';
+  }
+
+  @override
+  String get shiftRequestSwap => 'Pesa shift';
+
+  @override
+  String get shiftRequestDayOff => 'Mokolo ya kopema';
+
+  @override
+  String get shiftRequestNoShifts => 'Shift moko te ya kopesa.';
+
+  @override
+  String get shiftRequestAlreadyAsked => 'Osilaki kosenga';
+
+  @override
+  String get shiftRequestPickDay => 'Pona mokolo';
+
+  @override
+  String get shiftRequestNote => 'Mpo na nini (soki olingi)';
+
+  @override
+  String get shiftRequestSend => 'Tindela kompanyi na ngai';
+
+  @override
+  String get shiftRequestSending => 'Ezali kotindama…';
+
+  @override
+  String get shiftRequestSent => 'Etindami. Kompanyi na yo ekozongisa na ba nsango na yo.';
+
+  @override
+  String get shiftRequestYours => 'Masengi na yo';
+
+  @override
+  String shiftRequestSwapLine(String date, String time) {
+    return 'Kopesa $date na $time';
+  }
+
+  @override
+  String shiftRequestDayOffLine(String day) {
+    return 'Kopema $day';
+  }
+
+  @override
+  String get shiftRequestPending => 'Ezali kozela kompanyi na yo';
+
+  @override
+  String get shiftRequestApproved => 'Endimami';
+
+  @override
+  String get shiftRequestDeclined => 'Eboyami';
+
+  @override
+  String get shiftRequestWithdrawn => 'Ozongisi yango';
+
+  @override
+  String get shiftRequestTakeBack => 'Zongisa';
+
+  @override
+  String get inboxTitle => 'Ba nsango';
+
+  @override
+  String get inboxEmpty => 'Nsango moko te naino. Ba nsango ya kompanyi na yo mpe biyano na masengi na yo ekomonana awa.';
+
+  @override
+  String inboxUnread(String count) {
+    return '$count ya sika';
+  }
+
+  @override
+  String get companyYourCompany => 'Kompanyi na yo ya bopesi';
+
+  @override
+  String companyCall(String phone) {
+    return 'Benga $phone';
+  }
+
+  @override
+  String get companyPausedShort => 'Etelemisi yo mwa ntango';
+
+  @override
+  String companyPaused(String company) {
+    return '$company etelemisi yo. Okozwa commande te tii bakozongisa yo.';
+  }
+
+  @override
+  String companyPausedBecause(String company, String reason) {
+    return '$company etelemisi yo: $reason. Okozwa commande te tii bakozongisa yo.';
+  }
+
+  @override
+  String cashLastHandIn(String amount) {
+    return 'Kozongisa ya suka ekomami: $amount';
+  }
 }

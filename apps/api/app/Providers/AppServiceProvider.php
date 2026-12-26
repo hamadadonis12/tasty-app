@@ -26,6 +26,7 @@ use App\Application\Notifications\CampaignAttribution;
 use App\Application\Notifications\CampaignAudience;
 use App\Application\Notifications\NotificationsPersonalData;
 use App\Application\Orders\CustomerDeliveredOrders;
+use App\Application\Orders\OrderContactDirectory;
 use App\Application\Orders\OrderDropoffs;
 use App\Application\Orders\OrderedDishes;
 use App\Application\Partners\DedicatedEndpoints;
@@ -66,6 +67,7 @@ use App\Domain\Menus\PopularDishes;
 use App\Domain\Notifications\OrderUpdatePreferences;
 use App\Domain\Orders\DeliveryEstimates;
 use App\Domain\Orders\DriverCallWindow;
+use App\Domain\Orders\OrderContacts;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\CardGateway;
 use App\Domain\Payments\PaymentGateway;
@@ -312,6 +314,8 @@ class AppServiceProvider extends ServiceProvider
         // order and tracking: Ordering asks, Fulfilment answers with the rule
         // its call endpoint applies (docs/ops/in-app-calls.md).
         $this->app->bind(DriverCallWindow::class, DeliveryCalls::class);
+        // Fulfilment asks Ordering for an order's people (restaurant chat and calls).
+        $this->app->bind(OrderContacts::class, OrderContactDirectory::class);
         // When the driver is next paid (enterprise gaps B2): the same join.
         $this->app->bind(DriverPayouts::class, DriverPayoutCalendar::class);
         // Who is bringing an order, as the customer may see it: Notifications

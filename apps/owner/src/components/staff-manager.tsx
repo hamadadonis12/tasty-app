@@ -43,7 +43,7 @@ function BranchPicker({
           {branch.name}
         </label>
       ))}
-      <span className="self-center text-black/65">{chosen.length === 0 ? t("staff.everyBranch") : ""}</span>
+      <span className="self-center text-ink-muted">{chosen.length === 0 ? t("staff.everyBranch") : ""}</span>
     </fieldset>
   );
 }
@@ -66,19 +66,52 @@ function MemberRow({ restaurantId, branches, member }: { restaurantId: string; b
     });
   }
 
+  const [editing, setEditing] = useState(false);
+  const initials = member.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+  const where = isOwner || member.branches.length === 0 ? t("staff.allBranches") : member.branches.map((b) => b.name).join(", ");
+
   return (
-    <li className="space-y-2 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">{member.name}</span>
-        <span className="text-sm text-black/65">{member.email}</span>
-        <Pill tone={isOwner ? "info" : "neutral"}>{isOwner ? t("staff.owner") : t("staff.staff")}</Pill>
+    <li className="py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span
+          aria-hidden="true"
+          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${isOwner ? "bg-brand-soft text-brand-text" : "bg-success-soft text-success"}`}
+        >
+          {initials || "?"}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-extrabold text-ink">{member.name}</span>
+          <span className="block truncate text-xs text-ink-muted">{member.email}</span>
+        </span>
         {member.suspended && <Pill tone="bad">{t("staff.suspended")}</Pill>}
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${isOwner ? "bg-[#141414] text-snow" : "bg-muted text-ink"}`}
+        >
+          {isOwner ? t("staff.owner") : t("staff.staff")}
+        </span>
+        <span className="hidden w-32 truncate text-right text-sm text-ink-muted sm:block">{where}</span>
+        {isOwner ? (
+          <span aria-hidden="true" className="w-[4.75rem]" />
+        ) : (
+          <button
+            type="button"
+            aria-expanded={editing}
+            onClick={() => setEditing((v) => !v)}
+            className="min-h-9 w-[4.75rem] rounded-control border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-muted"
+          >
+            {editing ? t("common.cancel") : t("staff.change")}
+          </button>
+        )}
       </div>
 
-      {isOwner ? (
-        <p className="text-sm text-black/65">{t("staff.ownerNote")}</p>
-      ) : (
-        <>
+      {isOwner ? null : (
+        editing && (
+        <div className="mt-3 space-y-3 rounded-xl bg-muted/60 p-3 pl-[3.25rem]">
           <BranchPicker branches={branches} chosen={chosen} onChange={setChosen} idPrefix={`m-${member.id}`} />
           <div className="flex flex-wrap gap-2">
             <button
@@ -95,7 +128,7 @@ function MemberRow({ restaurantId, branches, member }: { restaurantId: string; b
                   type="button"
                   disabled={pending}
                   onClick={() => run(() => removeStaff(restaurantId, member.id))}
-                  className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-40"
+                  className="min-h-11 rounded-xl bg-danger px-4 text-sm font-semibold text-snow disabled:opacity-40"
                 >
                   {t("staff.removeConfirm", { name: member.name })}
                 </button>
@@ -104,12 +137,13 @@ function MemberRow({ restaurantId, branches, member }: { restaurantId: string; b
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => setConfirmRemove(true)} className="min-h-11 px-3 text-sm underline">
+              <button type="button" onClick={() => setConfirmRemove(true)} className="min-h-11 px-3 text-sm font-semibold text-danger">
                 {t("staff.remove")}
               </button>
             )}
           </div>
-        </>
+        </div>
+        )
       )}
 
       {error && <ErrorPanel title={t("staff.saveFailed")} detail={error} />}
@@ -126,21 +160,34 @@ export function StaffManager({ restaurantId, branches, members }: { restaurantId
   const [email, setEmail] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const ready = name.trim() !== "" && /\S+@\S+\.\S+/.test(email.trim());
+  const [inviting, setInviting] = useState(false);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-bold text-ink-muted">{t("staff.peopleCount", { count: members.length })}</p>
+        <button
+          type="button"
+          aria-expanded={inviting}
+          onClick={() => setInviting((v) => !v)}
+          className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
+        >
+          {t("staff.inviteButton")}
+        </button>
+      </div>
       {members.length === 0 ? (
-        <p className="text-sm text-black/65">{t("staff.none")}</p>
+        <p className="text-sm text-ink-muted">{t("staff.none")}</p>
       ) : (
-        <ul className="divide-y divide-black/10">
+        <ul className="divide-y divide-line">
           {members.map((member) => (
             <MemberRow key={member.id} restaurantId={restaurantId} branches={branches} member={member} />
           ))}
         </ul>
       )}
 
+      {(inviting || notice) && (
       <form
-        className="space-y-2 rounded-xl bg-black/[0.03] p-3"
+        className="space-y-2 rounded-xl border border-line bg-muted/60 p-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (!ready) return;
@@ -182,7 +229,7 @@ export function StaffManager({ restaurantId, branches, members }: { restaurantId
         <BranchPicker branches={branches} chosen={chosen} onChange={setChosen} idPrefix={`new-${restaurantId}`} />
         {error && <ErrorPanel title={t("staff.saveFailed")} detail={error} />}
         {notice && (
-          <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-sm text-success">
             {notice}
           </p>
         )}
@@ -190,6 +237,7 @@ export function StaffManager({ restaurantId, branches, members }: { restaurantId
           {pending ? t("common.saving") : t("staff.addButton")}
         </button>
       </form>
+      )}
     </div>
   );
 }

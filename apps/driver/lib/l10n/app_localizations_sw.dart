@@ -1488,4 +1488,125 @@ class AppLocalizationsSw extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Nambari ya kuchukua';
+
+  @override
+  String get pickupCodeHint => 'Ionyeshe kaunta';
+
+  @override
+  String get chatTheRestaurant => 'Mgahawa';
+
+  @override
+  String get chatWithRestaurant => 'Andikia mgahawa';
+
+  @override
+  String get callRestaurantInApp => 'Piga mgahawa ndani ya programu';
+  String get shiftRequestOpen => 'Badilisha zamu au omba siku ya mapumziko';
+
+  @override
+  String shiftRequestsWaiting(String count) {
+    return 'Ombi $count linasubiri kampuni yako';
+  }
+
+  @override
+  String get shiftRequestTitle => 'Badilisha zamu au omba siku ya mapumziko';
+
+  @override
+  String shiftRequestIntro(String fleet) {
+    return '$fleet itajibu kwenye ujumbe wa programu.';
+  }
+
+  @override
+  String get shiftRequestSwap => 'Achia zamu';
+
+  @override
+  String get shiftRequestDayOff => 'Siku ya mapumziko';
+
+  @override
+  String get shiftRequestNoShifts => 'Hakuna zamu ya kuachia.';
+
+  @override
+  String get shiftRequestAlreadyAsked => 'Tayari umeomba';
+
+  @override
+  String get shiftRequestPickDay => 'Chagua siku';
+
+  @override
+  String get shiftRequestNote => 'Kwa nini (si lazima)';
+
+  @override
+  String get shiftRequestSend => 'Tuma kwa kampuni yangu';
+
+  @override
+  String get shiftRequestSending => 'Inatuma…';
+
+  @override
+  String get shiftRequestSent => 'Imetumwa. Kampuni yako itajibu kwenye ujumbe wako.';
+
+  @override
+  String get shiftRequestYours => 'Maombi yako';
+
+  @override
+  String shiftRequestSwapLine(String date, String time) {
+    return 'Kuachia $date saa $time';
+  }
+
+  @override
+  String shiftRequestDayOffLine(String day) {
+    return 'Mapumziko $day';
+  }
+
+  @override
+  String get shiftRequestPending => 'Inasubiri kampuni yako';
+
+  @override
+  String get shiftRequestApproved => 'Imekubaliwa';
+
+  @override
+  String get shiftRequestDeclined => 'Imekataliwa';
+
+  @override
+  String get shiftRequestWithdrawn => 'Umeiondoa';
+
+  @override
+  String get shiftRequestTakeBack => 'Ondoa';
+
+  @override
+  String get inboxTitle => 'Ujumbe';
+
+  @override
+  String get inboxEmpty => 'Bado hakuna ujumbe. Ujumbe wa kampuni yako na majibu ya maombi yako huonekana hapa.';
+
+  @override
+  String inboxUnread(String count) {
+    return '$count mpya';
+  }
+
+  @override
+  String get companyYourCompany => 'Kampuni yako ya usafirishaji';
+
+  @override
+  String companyCall(String phone) {
+    return 'Piga $phone';
+  }
+
+  @override
+  String get companyPausedShort => 'Imekusimamisha kwa sasa';
+
+  @override
+  String companyPaused(String company) {
+    return '$company imekusimamisha. Hupati oda hadi wakurudishe.';
+  }
+
+  @override
+  String companyPausedBecause(String company, String reason) {
+    return '$company imekusimamisha: $reason. Hupati oda hadi wakurudishe.';
+  }
+
+  @override
+  String cashLastHandIn(String amount) {
+    return 'Makabidhiano ya mwisho yamerekodiwa: $amount';
+  }
 }

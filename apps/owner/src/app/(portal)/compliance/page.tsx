@@ -81,7 +81,7 @@ export default async function CompliancePage() {
               </p>
             )}
 
-            <section aria-labelledby={`docs-${c.restaurant.id}`} className="overflow-hidden rounded-[1.25rem] border border-line bg-surface">
+            <section aria-labelledby={`docs-${c.restaurant.id}`} className="overflow-hidden rounded-panel border bg-surface">
               <div className="px-5 pb-3 pt-5">
                 <h2 id={`docs-${c.restaurant.id}`} className="text-[1.0625rem] font-semibold text-ink">
                   {t("compliance.documents")}

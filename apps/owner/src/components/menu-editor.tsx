@@ -115,7 +115,18 @@ export function RemoveCategoryButton({ branchId, categoryId, categoryName }: { b
   );
 }
 
-export function AddItemForm({ branchId, categoryId, categoryName }: { branchId: string; categoryId: string; categoryName?: string }) {
+export function AddItemForm({
+  branchId,
+  categoryId,
+  categoryName,
+  primary = false,
+}: {
+  branchId: string;
+  categoryId: string;
+  categoryName?: string;
+  /** The page's main action (the dark "+ Add dish" button). */
+  primary?: boolean;
+}) {
   const t = useT();
   const { pending, error, fields, run } = useRun();
   const [open, setOpen] = useState(false);
@@ -140,10 +151,14 @@ export function AddItemForm({ branchId, categoryId, categoryName }: { branchId: 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-control px-2 text-sm font-semibold text-brand-text hover:bg-brand-soft"
+        className={
+          primary
+            ? "inline-flex min-h-11 items-center gap-1.5 rounded-control bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
+            : "inline-flex min-h-10 items-center gap-1.5 rounded-control px-2 text-sm font-semibold text-brand-text hover:bg-brand-soft"
+        }
       >
         <span aria-hidden="true" className="text-base leading-none">+</span>
-        {t("menu.addItem")}
+        {primary ? t("menu.addDish") : t("menu.addItem")}
       </button>
       <SideSheet open={open} title={t("menu.newDish")} detail={categoryName} onClose={() => setOpen(false)}>
         <form

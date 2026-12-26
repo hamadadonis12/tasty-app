@@ -550,6 +550,50 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<ShiftChangeRequest>> askShiftChange({required ShiftRequestKind kind, String? shiftId, String? day, String? note}) async {
+    final result = await _client.post('/driver/shift-requests', body: {
+      'kind': kind.wire,
+      if (shiftId != null) 'shift_id': shiftId,
+      if (day != null) 'day': day,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+
+    return result.fold((json) {
+      final request = ShiftChangeRequest.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {});
+      return request == null ? const Failure(ApiFailure(code: ApiErrorCode.unknown, message: '')) : Success(request);
+    }, (failure) => Failure(failure));
+  }
+
+  @override
+  Future<Result<void>> withdrawShiftRequest(String id) async {
+    final result = await _client.post('/driver/shift-requests/${Uri.encodeComponent(id)}/withdraw');
+
+    return result.fold((_) => const Success<void>(null), (failure) => Failure(failure));
+  }
+
+  @override
+  Future<Result<List<DriverNotice>>> notices() async {
+    final result = await _client.get('/driver/notifications');
+
+    return result.fold((json) {
+      final notices = <DriverNotice>[];
+      for (final raw in (json['data'] as List<dynamic>? ?? const [])) {
+        if (raw is! Map) continue;
+        final notice = DriverNotice.fromJson(raw.cast<String, dynamic>());
+        if (notice != null) notices.add(notice);
+      }
+      return Success(notices);
+    }, (failure) => Failure(failure));
+  }
+
+  @override
+  Future<Result<void>> markNoticesRead() async {
+    final result = await _client.post('/driver/notifications/read-all');
+
+    return result.fold((_) => const Success<void>(null), (failure) => Failure(failure));
+  }
+
+  @override
   Future<Result<DemandMap>> demandMap() async {
     final result = await _client.get('/driver/demand');
 

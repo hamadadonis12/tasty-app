@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../features/session/customer_session.dart';
+import '../features/chat/order_chat.dart';
 import '../features/support/support_chat.dart';
 import 'live_order_card.dart';
 import 'live_socket.dart';
@@ -144,14 +145,16 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
   /// The driver moved or a chat message came (package "After ordering"): the
   /// order on screen is checked again at once - the map moves, the chat
   /// button's count changes - without reading every order again.
-  static const _onlyTheScreen = {'driver.location', 'chat.message'};
+  static const _onlyTheScreen = {'driver.location', 'chat.message', 'order_chat.message'};
 
   void _onEvent(String type, Map<String, dynamic> data) {
     if (type.startsWith('call.')) {
       onCallEvent?.call(type, data);
       return;
     }
-    if (type.startsWith('chat.')) onChatEvent?.call(type, data);
+    if (type.startsWith('chat.') || type.startsWith('order_chat.')) onChatEvent?.call(type, data);
+    // The restaurant wrote: its messages card shows up or counts up.
+    if (type == 'order_chat.message') RestaurantMessagesCard.changed?.call(data);
     // Support answered in the live chat (close-out): an open chat reads itself again.
     if (type == 'support_chat.changed') {
       SupportChatScreen.onChanged?.call();

@@ -6,7 +6,8 @@ import { removeSpecialDay, saveSpecialDay } from "@/lib/ops-actions";
 import type { Channel, SpecialDay } from "@/lib/ops-types";
 import { useIntentKey } from "@/lib/intent-key";
 import { ErrorPanel } from "@/components/ui";
-import { useT } from "@/components/i18n-provider";
+import { useLocale, useT } from "@/components/i18n-provider";
+import { intlTag } from "@/lib/format";
 
 type Slot = { opens_at: string; closes_at: string };
 
@@ -22,6 +23,8 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
   const [date, setDate] = useState(today);
   const [channel, setChannel] = useState<Channel>("all");
   const [closed, setClosed] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const locale = useLocale();
   const [slots, setSlots] = useState<Slot[]>([{ opens_at: "", closes_at: "" }]);
   const [note, setNote] = useState("");
   const intent = useIntentKey();
@@ -36,6 +39,7 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
       if (result.ok) {
         intent.done();
         setNote("");
+        setAdding(false);
       } else setError(result.message);
     });
   }
@@ -48,34 +52,50 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
     });
   }
 
-  const input = "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm";
+  const input = "min-h-11 rounded-xl border border-line-strong bg-surface px-3 text-sm";
+  const dayLabel = (date: string) =>
+    new Date(`${date}T12:00:00Z`).toLocaleDateString(intlTag(locale), { day: "numeric", month: "short", weekday: "short", timeZone: "UTC" });
 
   return (
     <div className="space-y-4">
       {days.length === 0 ? (
-        <p className="text-sm text-black/65">{t("specialDays.none")}</p>
+        <p className="text-sm text-ink-muted">{t("specialDays.none")}</p>
       ) : (
-        <ul className="divide-y divide-black/10 text-sm">
+        <ul className="divide-y divide-line text-sm">
           {days.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center gap-3 py-2">
-              <span className="font-medium tabular-nums">{d.date}</span>
-              <span className="text-black/65">{t(`channelHours.${d.channel}`)}</span>
-              <span>{d.closed ? t("specialDays.closedAllDay") : `${d.opens_at} – ${d.closes_at}`}</span>
-              {d.note && <span className="text-black/60">{d.note}</span>}
+            <li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5">
+              <span className="min-w-0 flex-1">
+                <span className="font-extrabold tabular-nums text-ink">{dayLabel(d.date)}</span>
+                {d.note && <span className="text-ink"> · {d.note}</span>}
+                {d.channel !== "all" && <span className="block text-xs text-ink-muted">{t(`channelHours.${d.channel}`)}</span>}
+              </span>
+              <span className={d.closed ? "font-bold text-danger" : "tabular-nums text-ink"}>
+                {d.closed ? t("specialDays.closed") : `${d.opens_at} – ${d.closes_at}`}
+              </span>
               <button
                 type="button"
                 disabled={pending}
                 onClick={() => remove(d)}
-                className="ml-auto min-h-11 rounded-xl border border-black/15 px-3"
+                aria-label={t("specialDays.removeDay", { date: dayLabel(d.date) })}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-control text-ink-muted hover:bg-muted hover:text-danger"
               >
-                {t("specialDays.remove")}
+                <span aria-hidden="true">×</span>
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      <fieldset className="space-y-3 rounded-xl border border-black/10 p-3">
+      {!adding ? (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="inline-flex min-h-10 items-center rounded-control border border-dashed border-line-strong px-4 text-sm font-bold text-ink-muted hover:bg-muted hover:text-ink"
+        >
+          {t("specialDays.addButton")}
+        </button>
+      ) : (
+      <fieldset className="space-y-3 rounded-xl border border-line p-3">
         <legend className="px-1 text-sm font-medium">{t("specialDays.add")}</legend>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">
@@ -107,7 +127,7 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
                   onChange={(e) => setSlots(slots.map((s, j) => (j === i ? { ...s, opens_at: e.target.value } : s)))}
                   className={input}
                 />
-                <span className="text-black/60">{t("hours.to")}</span>
+                <span className="text-ink-muted">{t("hours.to")}</span>
                 <input
                   type="time"
                   aria-label={t("specialDays.closes")}
@@ -116,7 +136,7 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
                   className={input}
                 />
                 {slots.length > 1 && (
-                  <button type="button" onClick={() => setSlots(slots.filter((_, j) => j !== i))} className="min-h-11 rounded-xl border border-black/15 px-3 text-sm">
+                  <button type="button" onClick={() => setSlots(slots.filter((_, j) => j !== i))} className="min-h-11 rounded-xl border border-line-strong px-3 text-sm">
                     {t("hours.removeShift")}
                   </button>
                 )}
@@ -125,7 +145,7 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
             <button
               type="button"
               onClick={() => setSlots([...slots, { opens_at: "", closes_at: "" }])}
-              className="min-h-11 rounded-xl border border-dashed border-black/25 px-3 text-sm"
+              className="min-h-11 rounded-xl border border-dashed border-line-strong px-3 text-sm"
             >
               {t("hours.addShift")}
             </button>
@@ -141,11 +161,12 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
           type="button"
           disabled={!ready || pending}
           onClick={save}
-          className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
+          className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40"
         >
           {pending ? t("common.saving") : t("specialDays.save")}
         </button>
       </fieldset>
+      )}
 
       {error && <ErrorPanel title={t("specialDays.failed")} detail={error} />}
     </div>

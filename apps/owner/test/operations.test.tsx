@@ -194,7 +194,7 @@ describe("restaurant setup (G-120)", () => {
       <setup.SetupForms setup={{ ...pending, steps: pending.steps.map((s) => (s.key === "menu" ? { ...s, done: true, count: 7 } : s)) }} />,
     );
 
-    assert.match(view.text(), /Add at least one dish to the menu · 7 dishes/);
+    assert.match(view.text(), /Menu7 dishes/);
   });
 
   it("saves the profile and adds a branch from its position", async () => {
@@ -204,7 +204,9 @@ describe("restaurant setup (G-120)", () => {
     await click(button("Save"));
     await settle();
 
-    const inputs = Array.from(view.container.querySelectorAll("section:nth-of-type(2) input")) as HTMLInputElement[];
+    // A further branch is folded away once the first exists (agreed design).
+    await click(button("Add a branch"));
+    const inputs = Array.from(view.container.querySelectorAll("#add-branch input")) as HTMLInputElement[];
     const [name, address, , , lat, lng] = inputs;
     await type(name!, "Gombe");
     await type(address!, "12 Avenue du Commerce");
@@ -221,7 +223,9 @@ describe("restaurant setup (G-120)", () => {
 
   it("explains what is wrong with a new branch instead of greying the button out (S13)", async () => {
     view = await render(<setup.SetupForms setup={pending} />);
-    const inputs = Array.from(view.container.querySelectorAll("section:nth-of-type(2) input")) as HTMLInputElement[];
+    // A further branch is folded away once the first exists (agreed design).
+    await click(button("Add a branch"));
+    const inputs = Array.from(view.container.querySelectorAll("#add-branch input")) as HTMLInputElement[];
     const [name, address, , , lat, lng, prep] = inputs;
 
     // Nothing typed: Add branch says what is missing.
@@ -250,6 +254,7 @@ describe("restaurant setup (G-120)", () => {
 
   it("shows a map to pick the spot", async () => {
     view = await render(<setup.SetupForms setup={pending} />);
+    await click(button("Add a branch"));
 
     assert.ok(view.get('[role="application"][aria-label="Map: click where the branch is"]'));
   });

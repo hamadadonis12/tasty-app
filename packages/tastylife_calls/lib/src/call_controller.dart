@@ -115,6 +115,9 @@ class CallController extends ChangeNotifier {
   /// The driver calls the customer of [deliveryId].
   Future<void> callCustomerOfDelivery(String deliveryId) => _start(() => _api.callCustomerOfDelivery(deliveryId));
 
+  /// The driver calls the restaurant of their delivery.
+  Future<void> callRestaurantOfDelivery(String deliveryId) => _start(() => _api.callRestaurantOfDelivery(deliveryId));
+
   Future<void> _start(Future<CallInfo> Function() start) async {
     if (busy) return;
     _reset();

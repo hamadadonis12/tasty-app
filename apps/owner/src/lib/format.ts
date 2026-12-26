@@ -58,6 +58,13 @@ export function cityTime(date: Date, locale: Locale = "fr", timeZone: string = B
   return `${time} ${zoneLabel(timeZone)}`;
 }
 
+/** The clock time alone, in the city's zone, for screens that already say where (an order's own page). */
+export function clock(iso: string | null | undefined, locale: Locale = "fr"): string {
+  if (!iso) return "—";
+
+  return new Date(iso).toLocaleTimeString(INTL[locale], { hour: "2-digit", minute: "2-digit", timeZone: BUSINESS_TIME_ZONE });
+}
+
 export function shortTime(iso: string | null | undefined, locale: Locale = "fr"): string {
   if (!iso) return "—";
 

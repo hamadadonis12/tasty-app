@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it } from "node:test";
 
 import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated, type ApiCall } from "./support/next.ts";
-import { click, render, settle, type Rendered } from "./support/dom.tsx";
+import { render, settle, type Rendered } from "./support/dom.tsx";
 
 /**
  * The restaurant portal's advanced pages: offers, reviews, the menu table
@@ -133,7 +133,7 @@ describe("the offers page", () => {
 
     view = await render(await OffersPage());
     const text = view.text();
-    assert.match(text, /Offers at Gombe/);
+    assert.match(text, /^Offers/);
     assert.match(text, /15% off Burgers/);
     assert.match(text, /Used 7 of 100 times/);
     assert.match(text, /Every branch/);
@@ -141,7 +141,8 @@ describe("the offers page", () => {
     assert.match(text, /Why: Too generous/);
     assert.match(text, /TastyLife checks new offers/);
     assert.ok(view.byText("Pause", "button"));
-    assert.ok(view.byText("Create offer", "button"));
+    // TastyLife checks offers here, so the button says where it goes (agreed design).
+    assert.ok(view.byText("Send to TastyLife", "button"));
   });
 
   it("is refused to staff who do not manage the menu", async () => {
@@ -179,25 +180,26 @@ describe("reviews", () => {
     answer({ [`/owner/branches/${BRANCH}/reviews`]: list });
     view = await render(await ReviewsPage({ searchParams: Promise.resolve({ filter: "unanswered" }) }));
     const text = view.text();
-    assert.match(text, /3\.0 ★/);
+    assert.match(text, /3\.0\s?★/);
     assert.match(text, /Cold food/);
     assert.match(text, /Your public reply/);
     assert.match(text, /Thank you!/);
     assert.match(text, /Reported to TastyLife/);
     assert.ok(apiCalls.some((c) => c.path.includes("filter=unanswered")));
-    assert.ok(view.byText("Reply in public", "button"));
+    // A review waiting for an answer opens with its reply box (agreed design).
+    assert.ok(view.get("textarea"));
+    assert.ok(view.byText("Post reply", "button"));
   });
 
   it("keeps Publish off while the reply has a phone number", async () => {
     view = await render(<reviews.ReviewActions branchId={BRANCH} review={list.data[0] as never} maxLength={600} />);
-    await click(view.byText("Reply in public", "button"));
     const area = view.get("textarea") as HTMLTextAreaElement;
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
     setter.call(area, "Call 0812345678");
     area.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
     assert.match(view.text(), /cannot contain a phone number/);
-    assert.equal((view.byText("Publish reply", "button") as HTMLButtonElement).disabled, true);
+    assert.equal((view.byText("Post reply", "button") as HTMLButtonElement).disabled, true);
   });
 
   it("reports a review with its reason and note", async () => {
@@ -240,7 +242,7 @@ describe("the menu table", () => {
   it("renders every dish in one table, and staff see prices they cannot change", async () => {
     answer({ [`/owner/branches/${BRANCH}/menu`]: { data: menu } }, ["owner.inventory.manage"]);
     view = await render(await MenuTablePage());
-    assert.match(view.text(), /Edit many at once/);
+    assert.match(view.text(), /Quick edit table/);
     assert.match(view.text(), /You can change availability here/);
     const price = view.get(`input[aria-label="Price of Lab Classic"]`) as HTMLInputElement;
     assert.equal(price.value, "8500");
@@ -303,7 +305,7 @@ describe("the sales report", () => {
     view = await render(await ReportsPage({ searchParams: Promise.resolve({ from: "2026-12-01", to: "2026-12-07" }) }));
     const text = view.text();
     assert.match(text, /compared with 24\/11\/2026/);
-    assert.match(text, /\+100 %/);
+    assert.match(text, /▲ 100 %/);
     assert.match(text, /Lab Classic/);
     // The dishes table: name, then how many sold.
     assert.match(text, /Lab Classic12/);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { money, shortTime } from "@/lib/format";
+import { clock, money } from "@/lib/format";
 import { BOARD_COLUMNS, groupForBoard, type BoardColumn } from "@/lib/order-board";
 import type { Locale } from "@/lib/i18n/translate";
 import { getT } from "@/lib/i18n/server";
@@ -162,6 +162,10 @@ function Ticket({
   t: Awaited<ReturnType<typeof getT>>;
 }) {
   const pickup = order.fulfilment === "pickup";
+  const here = order.driver?.stage === "atRestaurant" && column !== "out";
+  const etaMinutes = order.driver?.pickup_eta_at
+    ? Math.round((new Date(order.driver.pickup_eta_at).getTime() / 1000 - renderedAt) / 60)
+    : null;
 
   return (
     <article
@@ -177,8 +181,8 @@ function Ticket({
           >
             {order.reference}
           </Link>
-          <p className="mt-0.5 truncate text-sm text-ink-muted" title={shortTime(order.placed_at, locale)}>
-            {order.customer_name ?? t("pass.noName")}
+          <p className="mt-0.5 text-sm leading-snug text-ink-muted" title={clock(order.placed_at, locale)}>
+            {shortName(order.customer_name) ?? t("pass.noName")} · {pickup ? t("pass.pickup") : t("order.delivery")}
           </p>
         </div>
         <TicketTimer since={clockStart(column, order)} lane={column} prepMinutes={prepMinutes} renderedAt={renderedAt} caption={caption} />
@@ -186,7 +190,7 @@ function Ticket({
 
       {/* Cooking: when it should be ready, by the kitchen's own estimate. */}
       {column === "preparing" && order.estimated_ready_at && (
-        <ReadyBy at={order.estimated_ready_at} label={shortTime(order.estimated_ready_at, locale)} renderedAt={renderedAt} />
+        <ReadyBy at={order.estimated_ready_at} label={clock(order.estimated_ready_at, locale)} renderedAt={renderedAt} />
       )}
 
       {/* Accepted but not started sits in Cooking: say so, so "Start cooking" on it reads right. */}
@@ -194,13 +198,21 @@ function Ticket({
         <p className="mt-2 inline-flex rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-bold text-warning">{t("pass.notStarted")}</p>
       )}
 
-      {(pickup || order.branch || column === "ready" || column === "out") && (
+      {/* With driver holds more than one stage (on the way, at the door): say which. */}
+      {(column === "out" || order.branch) && (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {pickup && <Pill tone="brand">{t("pass.pickup")}</Pill>}
-          {/* Ready and With driver hold more than one stage (driver assigned, on the way): say which. */}
-          {(column === "ready" || column === "out") && <Pill tone={column === "ready" ? "good" : "info"}>{order.status_label}</Pill>}
+          {column === "out" && <Pill tone="info">{order.driver?.stage_label ?? order.status_label}</Pill>}
           {order.branch && <Pill>{order.branch.name}</Pill>}
         </div>
+      )}
+
+      {/* The driver at the counter, with the code to check (Ready and Cooking). */}
+      {here && order.driver?.display_name && (
+        <p className="mt-2 rounded-xl bg-success-soft px-3 py-2 text-sm font-bold text-success" data-driver-here>
+          {order.driver.pickup_code
+            ? t("board.driverHereCode", { name: order.driver.display_name, code: order.driver.pickup_code })
+            : t("board.driverHere", { name: order.driver.display_name })}
+        </p>
       )}
 
       {lines && lines.length > 0 && (
@@ -242,12 +254,13 @@ function Ticket({
         <span className="tl-num font-medium text-ink">{money(order.total_centimes, order.currency)}</span>
       </div>
 
-      {order.driver?.display_name && (
+      {order.driver?.display_name && !here && (
         <p className="mt-1 text-sm text-ink-muted">
           {order.driver.pickup_eta_at && column !== "out"
-            ? t("pass.driverArrives", { name: order.driver.display_name, time: shortTime(order.driver.pickup_eta_at, locale) })
+            ? etaMinutes !== null && etaMinutes > 0
+              ? t("board.driverArrivesIn", { name: order.driver.display_name, minutes: etaMinutes })
+              : t("pass.driverArrives", { name: order.driver.display_name, time: clock(order.driver.pickup_eta_at, locale) })
             : t("pass.driver", { name: order.driver.display_name })}
-          {order.driver.stage_label ? <span className="block text-ink-subtle">{order.driver.stage_label}</span> : null}
         </p>
       )}
 
@@ -264,4 +277,11 @@ function Ticket({
       )}
     </article>
   );
+}
+
+/** "Hagob S.": enough to call out at the pass, short enough for a ticket. */
+function shortName(name: string | null): string | null {
+  if (!name) return null;
+  const [first, second] = name.trim().split(/\s+/);
+  return second ? `${first} ${second[0]?.toUpperCase()}.` : first;
 }

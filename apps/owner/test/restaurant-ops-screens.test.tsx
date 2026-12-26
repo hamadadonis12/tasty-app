@@ -70,8 +70,10 @@ const controls = (props: Partial<Parameters<typeof import("../src/components/ops
 describe("busy and pause", () => {
   it("goes busy in one tap", async () => {
     view = await render(controls());
-    assert.match(view.text(), /Taking orders as usual/);
+    // Open is the selected card (agreed design); Busy opens its choices.
+    assert.match(view.text(), /SelectedOpen/);
 
+    await click(button("Customers see a longer wait"));
     await click(button("+30 minutes"));
     await settle();
     assert.deepEqual(calls, [{ name: "goBusy", args: ["b-1", 30] }]);
@@ -80,6 +82,7 @@ describe("busy and pause", () => {
   it("pauses for a while or for the rest of the day", async () => {
     view = await render(controls());
 
+    await click(button("You disappear from the app"));
     await click(button("Pause 15 min"));
     await settle();
     await click(button("Pause for the rest of the day"));
@@ -104,7 +107,8 @@ describe("busy and pause", () => {
 
   it("speaks French", async () => {
     view = await render(controls(), "fr");
-    assert.match(view.text(), /Commandes prises normalement/);
+    assert.match(view.text(), /Les commandes arrivent normalement/);
+    await click(button("Vous disparaissez"));
     assert.ok(button("Pause jusqu'à la fin de la journée"));
   });
 
@@ -112,6 +116,7 @@ describe("busy and pause", () => {
     nextResult = { ok: false, message: "The branch has no more opening hours today, so there is nothing to pause." };
     view = await render(controls());
 
+    await click(button("You disappear from the app"));
     await click(button("Pause for the rest of the day"));
     await settle();
     assert.match(view.text(), /nothing to pause/);

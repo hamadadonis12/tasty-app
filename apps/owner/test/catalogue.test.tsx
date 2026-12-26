@@ -213,10 +213,14 @@ describe("menu extras (G-125)", () => {
       },
     });
 
-    view = await render(await ExtrasPage());
+    // Combos have their own tab (agreed design); the marks are on Options and extras.
+    view = await render(await ExtrasPage({ searchParams: Promise.resolve({ show: "combos" }) }));
 
-    assert.match(view.text(), /Lunch deal · 10 000 FC/);
+    assert.match(view.text(), /Lunch deal/);
+    assert.match(view.text(), /10 000 FC/);
     assert.match(view.text(), /Lab Classic \+ 2 × Fries/);
+    await view.unmount();
+    view = await render(await ExtrasPage());
     assert.equal((view.get('input[name="allergens"][value="gluten"]') as HTMLInputElement).checked, true);
     // Monday is ticked for the category.
     assert.equal((view.get('input[name="days"][value="0"]') as HTMLInputElement).checked, true);
@@ -241,7 +245,7 @@ describe("menu extras (G-125)", () => {
       return { body: { data: null } };
     });
 
-    view = await render(await ExtrasPage());
+    view = await render(await ExtrasPage({ searchParams: Promise.resolve({ show: "combos" }) }));
     const name = view.get('input[name="name"]') as HTMLInputElement;
     const price = view.get('input[name="price"]') as HTMLInputElement;
     const add = view.byText("Add combo", "button") as HTMLButtonElement;
@@ -324,7 +328,8 @@ describe("payments (G-110, G-123)", () => {
     assert.match(view.text(), /SR-20261124-ABC123/);
     assert.match(view.text(), /23 500 FC to pay/);
     assert.match(view.text(), /BANK-77/);
-    assert.match(view.text(), /15% of the food total plus 500 FC per order/);
+    assert.match(view.text(), /15% \+ 500 FC/);
+    assert.match(view.text(), /per delivered order/);
     assert.ok(view.get('a[href="/statements/s-1/pdf"]'));
   });
 

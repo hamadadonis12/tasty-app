@@ -1691,4 +1691,6 @@ const swahiliStrings = <String, String>{
   'Your order is ready at {restaurant}': 'Oda yako iko tayari kwa {restaurant}',
   '{driver} picked it up from {restaurant}': '{driver} ameichukua kutoka {restaurant}',
   '{driver} is at your door': '{driver} yuko mlangoni kwako',
+  'Message from {name}': 'Ujumbe kutoka {name}',
+  'The restaurant writes first. You can answer its message here.': 'Mgahawa huandika kwanza. Unaweza kujibu ujumbe wake hapa.',
 };

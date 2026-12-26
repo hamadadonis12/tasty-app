@@ -56,7 +56,7 @@ final class ReviewController extends Controller
             ->when($filter === 'with_comment', fn ($q) => $q->whereNotNull('comment'))
             ->when($filter === 'unanswered', fn ($q) => $q->whereNotNull('comment')->whereNull('reply'))
             ->when($filter === 'reported', fn ($q) => $q->whereNotNull('reported_at'))
-            ->with(['order:id,reference', 'branch:id,name'])
+            ->with(['order:id,reference', 'branch:id,name', 'customer:id,name'])
             ->orderByDesc('id')
             ->paginate(25);
 
@@ -115,7 +115,7 @@ final class ReviewController extends Controller
         }
 
         $record = OrderRating::where('public_id', $rating)->where('branch_id', $model->getKey())
-            ->with(['order:id,reference', 'branch:id,name'])->first();
+            ->with(['order:id,reference', 'branch:id,name', 'customer:id,name'])->first();
 
         if ($record === null) {
             throw DomainException::of(ErrorCode::NotFound);
@@ -132,6 +132,8 @@ final class ReviewController extends Controller
         return [
             'id' => $r->getAttribute('public_id'),
             'order_reference' => $r->getRelationValue('order')?->getAttribute('reference'),
+            // "Marie K.": a first name and an initial, enough to answer warmly.
+            'customer' => self::shortName($r->getRelationValue('customer')?->getAttribute('name')),
             'branch' => $branch instanceof Branch ? $branch->name : null,
             'score' => (int) $r->getAttribute('restaurant_score'),
             'comment' => $r->getAttribute('comment'),
@@ -141,5 +143,15 @@ final class ReviewController extends Controller
             'reported' => $r->getAttribute('reported_at') !== null,
             'report_reason' => $r->getAttribute('report_reason'),
         ];
+    }
+
+    private static function shortName(?string $name): ?string
+    {
+        $parts = preg_split('/\s+/', trim((string) $name)) ?: [];
+        if (($parts[0] ?? '') === '') {
+            return null;
+        }
+
+        return isset($parts[1]) ? $parts[0].' '.mb_strtoupper(mb_substr($parts[1], 0, 1)).'.' : $parts[0];
     }
 }

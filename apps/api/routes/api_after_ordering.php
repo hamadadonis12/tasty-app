@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Api\V1\Admin\ChatLogController as AdminChatLogController;
 use App\Http\Api\V1\Admin\DisputeController as AdminDisputeController;
 use App\Http\Api\V1\Chat\ChatController;
+use App\Http\Api\V1\Chat\RestaurantChatController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,6 +22,24 @@ Route::middleware(['auth:sanctum', 'active', 'feature:order-chat'])->group(funct
         Route::post('/', [ChatController::class, 'customerSend'])->middleware('throttle:chat-send')->name('store');
         Route::post('read', [ChatController::class, 'customerRead'])->middleware('throttle:chat-read')->name('read');
         Route::post('typing', [ChatController::class, 'customerTyping'])->middleware('throttle:chat-read')->name('typing');
+    });
+
+    // The restaurant's messages with the driver and the customer (RestaurantChat).
+    Route::prefix('owner/orders/{order}/chat/{thread}')->whereUuid('order')->whereIn('thread', ['driver', 'customer'])->name('owner.orders.chat.')->group(function (): void {
+        Route::get('/', [RestaurantChatController::class, 'ownerShow'])->middleware('throttle:chat-read')->name('show');
+        Route::post('/', [RestaurantChatController::class, 'ownerSend'])->middleware('throttle:chat-send')->name('store');
+        Route::post('read', [RestaurantChatController::class, 'ownerRead'])->middleware('throttle:chat-read')->name('read');
+    });
+    Route::prefix('driver/delivery/{delivery}/restaurant-chat')->whereUuid('delivery')->middleware('driver')->name('driver.delivery.restaurant-chat.')->group(function (): void {
+        Route::get('/', [RestaurantChatController::class, 'driverShow'])->middleware('throttle:chat-read')->name('show');
+        Route::post('/', [RestaurantChatController::class, 'driverSend'])->middleware('throttle:chat-send')->name('store');
+        Route::post('read', [RestaurantChatController::class, 'driverRead'])->middleware('throttle:chat-read')->name('read');
+    });
+    // The customer answers the restaurant; it never writes first (checked by RestaurantChat).
+    Route::prefix('customer/orders/{order}/restaurant-chat')->whereUuid('order')->name('customer.orders.restaurant-chat.')->group(function (): void {
+        Route::get('/', [RestaurantChatController::class, 'customerShow'])->middleware('throttle:chat-read')->name('show');
+        Route::post('/', [RestaurantChatController::class, 'customerSend'])->middleware('throttle:chat-send')->name('store');
+        Route::post('read', [RestaurantChatController::class, 'customerRead'])->middleware('throttle:chat-read')->name('read');
     });
 
     Route::prefix('driver/delivery/{delivery}/chat')->whereUuid('delivery')->middleware('driver')->name('driver.delivery.chat.')->group(function (): void {

@@ -167,6 +167,10 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Fleet/FleetDriverController.php' => 'Reporting',
         'Api/V1/Fleet/FleetLiveController.php' => 'Reporting',
         'Api/V1/Fleet/FleetMoneyController.php' => 'Reporting',
+        'Api/V1/Fleet/FleetInviteController.php' => 'Drivers',
+        // The logistics portal redesign: side bar, search, week, statements, support (Dec 2026).
+        'Api/V1/Fleet/FleetPortalController.php' => 'Reporting',
+        'Api/V1/Driver/DriverShiftController.php' => 'Drivers',
         'Api/V1/Admin/DriverLocationController.php' => 'Drivers',
         'Api/V1/Admin/DriverPayoutController.php' => 'Drivers',
         // The live operations map reads orders and drivers (close-out).
@@ -218,6 +222,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Calls/CallController.php' => 'Fulfilment',
         // Chat between an order's customer and its driver.
         'Api/V1/Chat/ChatController.php' => 'Fulfilment',
+        // The restaurant's messages with the driver and the customer.
+        'Api/V1/Chat/RestaurantChatController.php' => 'Fulfilment',
         'Api/V1/Concerns/RequiresPermission.php' => 'Identity',
         // Keeping an administrator to their cities, for every module's endpoints (B1).
         'Api/V1/Concerns/LimitsToAdminCities.php' => 'Platform',
@@ -272,11 +278,15 @@ final class ModuleBoundariesTest extends TestCase
         // Pausing, special days and automatic acceptance (restaurant ops).
         'Api/V1/Owner/OperationsController.php' => 'Catalogue',
         'Api/V1/Owner/OrderController.php' => 'Ordering',
+        // The redesigned order page's extra facts: fee, timeline, driver, approach.
+        'Api/V1/Owner/OrderDetailController.php' => 'Reporting',
         'Api/V1/Owner/ProfileController.php' => 'Catalogue',
         'Api/V1/Owner/ReportController.php' => 'Reporting',
         'Api/V1/Owner/ResolvesOwnerBranch.php' => 'Catalogue',
         'Api/V1/Owner/RestaurantController.php' => 'Catalogue',
         'Api/V1/Owner/ReviewController.php' => 'Catalogue',
+        // The restaurant portal's search: orders and dishes (portal redesign).
+        'Api/V1/Owner/SearchController.php' => 'Reporting',
         'Api/V1/Owner/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Owner/StaffController.php' => 'Catalogue',
         'Api/V1/Partner/PartnerMenuController.php' => 'Partners',

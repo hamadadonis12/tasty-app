@@ -36,6 +36,7 @@ final class DriverCashController extends Controller
         $status = $this->limits->assess($cityId, $held);
         $city = $this->cities->find($cityId);
         $note = $city->getAttribute('cash_hand_in_note');
+        $fleet = $driver->getAttribute('fleet_partner_id') === null ? null : $driver->fleetPartner;
 
         return ApiResponse::data($status + [
             // Over the limit: no cash orders until cash is handed in.
@@ -49,13 +50,25 @@ final class DriverCashController extends Controller
                 array_keys($held),
                 array_values($held),
             ),
-            'hand_in' => [
+            'hand_in' => $fleet === null ? [
                 // Where and when, as the city's administrators wrote it.
+                'to' => 'tastylife',
                 'note' => is_string($note) && trim($note) !== '' ? $note : null,
                 'how' => __('Bring the cash to a TastyLife agent. The agent counts it and records it in the app, and your balance goes down at once.'),
                 'support_phone' => $city->getAttribute('support_phone'),
                 'support_whatsapp' => $city->getAttribute('support_whatsapp'),
+                'company' => null,
+            ] : [
+                // A delivery company's driver hands cash to the company (portal redesign).
+                'to' => 'company',
+                'note' => null,
+                'how' => __('Bring the cash to :fleet. They count it and record it, and your balance goes down at once.', ['fleet' => (string) $fleet->getAttribute('name')]),
+                'support_phone' => $fleet->getAttribute('contact_phone'),
+                'support_whatsapp' => null,
+                'company' => ['name' => (string) $fleet->getAttribute('name'), 'phone' => $fleet->getAttribute('contact_phone')],
             ],
+            // The latest hand-ins the driver made, so they see each one was recorded.
+            'recent_hand_ins' => $this->cash->recentHandIns((int) $driver->getKey()),
         ]);
     }
 }

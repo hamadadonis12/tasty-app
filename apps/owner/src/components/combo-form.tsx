@@ -74,7 +74,7 @@ export function ComboForm({ branchId, currency, dishes }: { branchId: string; cu
             maxLength={120}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="min-h-11 rounded-xl border border-black/15 bg-white px-3"
+            className="min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3"
           />
         </label>
         <div className="flex flex-col">
@@ -93,7 +93,7 @@ export function ComboForm({ branchId, currency, dishes }: { branchId: string; cu
               setPrice(event.target.value);
               setResult(null);
             }}
-            className="min-h-11 rounded-xl border border-black/15 bg-white px-3"
+            className="min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3"
           />
           <FieldError id={`combo-price-${branchId}-error`} message={priceIssue ? t(PRICE_PROBLEM_KEYS[priceIssue]) : null} />
         </div>

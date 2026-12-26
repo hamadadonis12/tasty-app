@@ -20,4 +20,12 @@ interface FleetRoster
 
     /** The fleet a driver works for, or null. */
     public function fleetIdOfDriver(int $driverId): ?int;
+
+    /**
+     * A line in the driver's app inbox and a push, titled with their
+     * company's name (logistics portal redesign).
+     *
+     * @param  array<string, string>  $replace
+     */
+    public function tellDriver(int $driverId, string $message, array $replace, string $type): void;
 }

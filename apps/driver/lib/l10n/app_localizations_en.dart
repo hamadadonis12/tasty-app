@@ -1568,4 +1568,125 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Pickup code';
+
+  @override
+  String get pickupCodeHint => 'Show it at the counter';
+
+  @override
+  String get chatTheRestaurant => 'The restaurant';
+
+  @override
+  String get chatWithRestaurant => 'Message the restaurant';
+
+  @override
+  String get callRestaurantInApp => 'Call the restaurant in the app';
+  String get shiftRequestOpen => 'Swap a shift or ask for a day off';
+
+  @override
+  String shiftRequestsWaiting(String count) {
+    return '$count request waiting for your company';
+  }
+
+  @override
+  String get shiftRequestTitle => 'Swap a shift or ask for a day off';
+
+  @override
+  String shiftRequestIntro(String fleet) {
+    return '$fleet answers in the app\'s messages.';
+  }
+
+  @override
+  String get shiftRequestSwap => 'Give a shift away';
+
+  @override
+  String get shiftRequestDayOff => 'Day off';
+
+  @override
+  String get shiftRequestNoShifts => 'No booked shift to give away.';
+
+  @override
+  String get shiftRequestAlreadyAsked => 'Already asked';
+
+  @override
+  String get shiftRequestPickDay => 'Pick the day';
+
+  @override
+  String get shiftRequestNote => 'Why (optional)';
+
+  @override
+  String get shiftRequestSend => 'Send to my company';
+
+  @override
+  String get shiftRequestSending => 'Sending…';
+
+  @override
+  String get shiftRequestSent => 'Sent. Your company will answer in your messages.';
+
+  @override
+  String get shiftRequestYours => 'Your requests';
+
+  @override
+  String shiftRequestSwapLine(String date, String time) {
+    return 'Give away $date at $time';
+  }
+
+  @override
+  String shiftRequestDayOffLine(String day) {
+    return 'Day off $day';
+  }
+
+  @override
+  String get shiftRequestPending => 'Waiting for your company';
+
+  @override
+  String get shiftRequestApproved => 'Approved';
+
+  @override
+  String get shiftRequestDeclined => 'Declined';
+
+  @override
+  String get shiftRequestWithdrawn => 'Taken back';
+
+  @override
+  String get shiftRequestTakeBack => 'Take back';
+
+  @override
+  String get inboxTitle => 'Messages';
+
+  @override
+  String get inboxEmpty => 'No messages yet. Your company\'s messages and answers to your requests show here.';
+
+  @override
+  String inboxUnread(String count) {
+    return '$count new';
+  }
+
+  @override
+  String get companyYourCompany => 'Your delivery company';
+
+  @override
+  String companyCall(String phone) {
+    return 'Call $phone';
+  }
+
+  @override
+  String get companyPausedShort => 'Paused you for now';
+
+  @override
+  String companyPaused(String company) {
+    return '$company paused you. You get no orders until they resume you.';
+  }
+
+  @override
+  String companyPausedBecause(String company, String reason) {
+    return '$company paused you: $reason. You get no orders until they resume you.';
+  }
+
+  @override
+  String cashLastHandIn(String amount) {
+    return 'Last hand-in recorded: $amount';
+  }
 }

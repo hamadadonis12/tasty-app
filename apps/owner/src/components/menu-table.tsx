@@ -124,7 +124,7 @@ export function MenuTable({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-[1.25rem] border border-line bg-surface">
+      <div className="overflow-x-auto rounded-panel border bg-surface">
         <table className="w-full min-w-[44rem] text-sm">
           <thead>
             <tr className="border-b border-line bg-muted text-left text-xs font-medium text-ink-muted">

@@ -57,6 +57,7 @@ use App\Http\Api\V1\Owner\MenusController as OwnerMenusController;
 use App\Http\Api\V1\Owner\OnboardingController as OwnerOnboardingController;
 use App\Http\Api\V1\Owner\OperationsController as OwnerOperationsController;
 use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
+use App\Http\Api\V1\Owner\OrderDetailController as OwnerOrderDetailController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
@@ -594,6 +595,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
+        // The redesigned order page's extra facts (portal redesign, Dec 2026).
+        Route::get('orders/{order}/detail', OwnerOrderDetailController::class)->whereUuid('order')->name('orders.detail');
         Route::post('orders/{order}/stage', [OwnerOrderController::class, 'stage'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.stage');
         // Take an item off after it ran out (audit G-131).

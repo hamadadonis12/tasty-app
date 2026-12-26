@@ -33,7 +33,8 @@ class CallInfo {
   /// 'customer' or 'driver': this side.
   final String me;
 
-  /// 'customer' or 'driver': the other side.
+  /// 'customer', 'driver' or 'restaurant': the other side. For the
+  /// restaurant, [otherFirstName] is its branch's name.
   final String otherRole;
 
   /// The other person's first name, all the API ever gives ('' when unknown).
@@ -64,7 +65,12 @@ class CallInfo {
       status: status,
       outgoing: json['direction'] == 'outgoing',
       me: json['me'] == 'driver' ? 'driver' : 'customer',
-      otherRole: other['role'] == 'driver' ? 'driver' : 'customer',
+      otherRole: switch (other['role']) {
+        'driver' => 'driver',
+        // The restaurant calls the driver or the customer, or the driver calls it.
+        'restaurant' => 'restaurant',
+        _ => 'customer',
+      },
       otherFirstName: other['first_name'] is String ? other['first_name'] as String : '',
       orderReference: json['order_reference'] is String ? json['order_reference'] as String : '',
       orderId: json['order_id'] is String ? json['order_id'] as String : null,

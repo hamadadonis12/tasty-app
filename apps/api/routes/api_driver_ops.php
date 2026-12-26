@@ -31,6 +31,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('demand', [DriverDemandController::class, 'show'])->name('demand.show');
         // The shifts the driver's fleet booked: now and the next seven days.
         Route::get('shifts', [DriverShiftController::class, 'index'])->name('shifts.index');
+        // Ask the company to swap a shift or for a day off; take it back while unanswered.
+        Route::post('shift-requests', [DriverShiftController::class, 'ask'])->middleware('throttle:account-actions')->name('shift-requests.store');
+        Route::post('shift-requests/{shiftRequest}/withdraw', [DriverShiftController::class, 'withdraw'])->whereUuid('shiftRequest')->name('shift-requests.withdraw');
     });
 
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {

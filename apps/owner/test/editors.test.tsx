@@ -370,6 +370,8 @@ describe("staff (NF-125)", () => {
 
   it("saves a member's branches only after a change", async () => {
     view = await render(<staff.StaffManager restaurantId="r-1" branches={branches} members={members} />);
+    // Each member opens with Change (agreed design).
+    await click(view.byText("Change", "button"));
     const save = view.byText("Save", "button") as HTMLButtonElement;
 
     assert.equal(save.disabled, true);
@@ -383,6 +385,7 @@ describe("staff (NF-125)", () => {
 
   it("invites a new member as staff, for the branches ticked", async () => {
     view = await render(<staff.StaffManager restaurantId="r-1" branches={branches} members={members} />);
+    await click(view.byText("+ Invite", "button"));
     const form = view.get('input[type="email"]').closest("form")!;
 
     await type(view.get('input[aria-label="Full name"]'), " Aimée ");
@@ -399,6 +402,7 @@ describe("staff (NF-125)", () => {
 
   it("will not invite without a real email address", async () => {
     view = await render(<staff.StaffManager restaurantId="r-1" branches={branches} members={members} />);
+    await click(view.byText("+ Invite", "button"));
 
     await type(view.get('input[aria-label="Full name"]'), "Aimée");
     await type(view.get('input[type="email"]'), "aimee");

@@ -1,7 +1,5 @@
-import Link from "next/link";
-
 import { ApiError, api } from "@/lib/api";
-import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
+import { Empty, ErrorPanel, PageHeader } from "@/components/ui";
 import { SetupForms } from "@/components/setup-forms";
 import { ownedRestaurants } from "@/lib/session";
 import type { Setup } from "@/lib/types";
@@ -34,32 +32,20 @@ export default async function SetupPage() {
 
   return (
     <>
-      <h1 className="tl-title">{t("setup.title")}</h1>
-      <p className="text-sm text-black/65">
-        {t("setup.intro")}{" "}
-        <Link href="/hours" className="underline">
-          {t("nav.hours")}
-        </Link>{" "}
-        ·{" "}
-        <Link href="/menu" className="underline">
-          {t("nav.menu")}
-        </Link>
-      </p>
+      <PageHeader title={t("setup.titleShort")} detail={t("setup.introShort")} />
 
-      {setups.map((setup) =>
-        "failed" in setup ? (
-          <ErrorPanel key={setup.name} title={t("setup.loadFailed")} detail={setup.failed} />
-        ) : (
-          <Card key={setup.id} title={setup.name}>
-            <div className="mb-3">
-              <Pill tone={setup.status === "active" ? "good" : "warn"}>
-                {setup.status === "active" ? t("setup.live") : t("setup.notLive")}
-              </Pill>
+      <div className="max-w-4xl space-y-6">
+        {setups.map((setup) =>
+          "failed" in setup ? (
+            <ErrorPanel key={setup.name} title={t("setup.loadFailed")} detail={setup.failed} />
+          ) : (
+            <div key={setup.id} className="space-y-2">
+              {setups.length > 1 && <h2 className="text-[0.9375rem] font-extrabold text-ink">{setup.name}</h2>}
+              <SetupForms setup={setup} map={mapTiles()} />
             </div>
-            <SetupForms setup={setup} map={mapTiles()} />
-          </Card>
-        ),
-      )}
+          ),
+        )}
+      </div>
     </>
   );
 }

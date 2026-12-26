@@ -30,6 +30,7 @@ class FleetDriverInvite extends Model
         return [
             'joined_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'sms_sent_at' => 'datetime',
         ];
     }
 

@@ -43,15 +43,31 @@ final class FleetInviteController extends Controller
             'phone' => ['required', 'string', 'max:32'],
             'vehicle_type' => ['required', Rule::enum(VehicleType::class)],
             'plate' => ['nullable', 'string', 'max:20'],
+            'language' => ['nullable', Rule::in(Fleets::INVITE_LANGUAGES)],
+            // "Send invite" texts the app link at once; "Save without sending" does not.
+            'send_sms' => ['sometimes', 'boolean'],
         ]);
         /** @var FleetMember $member */
         $member = $request->attributes->get('fleet_member');
 
         $result = $this->fleets->addDriver($member->fleet, $validated, $request->user());
 
-        return ApiResponse::data($result['driver'] !== null
-            ? ['joined' => true, 'driver_id' => $result['driver']->public_id, 'name' => $result['driver']->user?->name]
-            : ['joined' => false, 'invite' => self::present($result['invite'])], status: 201);
+        if ($result['driver'] !== null) {
+            return ApiResponse::data(['joined' => true, 'driver_id' => $result['driver']->public_id, 'name' => $result['driver']->user?->name], status: 201);
+        }
+        $sms = ($validated['send_sms'] ?? false) && $result['invite'] !== null
+            ? $this->fleets->sendInviteSms((int) $member->fleet_partner_id, (string) $result['invite']->getAttribute('public_id'), $request->user())
+            : 'not_sent';
+
+        return ApiResponse::data(['joined' => false, 'sms' => $sms, 'invite' => self::present($result['invite']?->fresh())], status: 201);
+    }
+
+    /** Text the app link to a driver saved without sending. */
+    public function send(Request $request, string $invite): JsonResponse
+    {
+        $sms = $this->fleets->sendInviteSms((int) $request->attributes->get('fleet_id'), $invite, $request->user());
+
+        return ApiResponse::data(['sms' => $sms]);
     }
 
     public function destroy(Request $request, string $invite): JsonResponse
@@ -89,6 +105,8 @@ final class FleetInviteController extends Controller
             'vehicle_type' => (string) $invite->getAttribute('vehicle_type'),
             'plate' => $invite->getAttribute('plate'),
             'added_at' => $invite->getAttribute('created_at')?->toIso8601String(),
+            'language' => $invite->getAttribute('language'),
+            'sms_sent_at' => $invite->getAttribute('sms_sent_at')?->toIso8601String(),
         ];
     }
 }

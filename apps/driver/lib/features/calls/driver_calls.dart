@@ -89,6 +89,13 @@ class DriverCalls with WidgetsBindingObserver {
     return controller.callCustomerOfDelivery(deliveryId);
   }
 
+  /// "Call" before the pickup: the restaurant, in the app (its branch
+  /// rings in the portal). [phoneNumber] is offered if the call cannot be made.
+  Future<void> callRestaurant(String deliveryId, {String? phoneNumber}) {
+    _fallbackNumber = (phoneNumber ?? '').isEmpty ? null : phoneNumber;
+    return controller.callRestaurantOfDelivery(deliveryId);
+  }
+
   String? get fallbackNumber => controller.call?.outgoing == true ? _fallbackNumber : null;
 
   void _onPush(Map<String, String> data) {

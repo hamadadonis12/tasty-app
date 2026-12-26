@@ -1,5 +1,6 @@
 import { ApiError, api, shortDateTime } from "@/lib/api";
-import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
+import { Empty, ErrorPanel, ReadOnlyNotice, PageHeader } from "@/components/ui";
+import { WeeklyHours } from "@/components/weekly-hours";
 import { ChannelHours } from "@/components/channel-hours";
 import { ClosureControls } from "@/components/closure-controls";
 import { BusyControls } from "@/components/busy-controls";
@@ -48,81 +49,78 @@ export default async function HoursPage() {
   const timezone = hours.timezone || "Africa/Kinshasa";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
 
+  // "open now until 23:00", from today's hours in the branch's own clock.
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+  const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.find((p) => p.type === "weekday")?.value ?? "");
+  const nowHm = `${parts.find((p) => p.type === "hour")?.value}:${parts.find((p) => p.type === "minute")?.value}`;
+  const until = hours.is_open
+    ? hours.hours.find((h) => h.weekday === weekday && h.opens_at <= nowHm && (h.closes_at > nowHm || h.closes_at <= h.opens_at))?.closes_at
+    : undefined;
+  const split = (hours.delivery_hours ?? []).length > 0 || (hours.pickup_hours ?? []).length > 0;
+
   return (
     <>
       <PageHeader
-        title={t("hours.title")}
-        detail={
-          <>
-            {branch.name}, {hours.timezone}
-            {hours.open_for && (
-              <span className="block">
-                {t("ops.openFor", {
-                  delivery: hours.open_for.delivery ? t("ops.yes") : t("ops.no"),
-                  pickup: hours.open_for.pickup ? t("ops.yes") : t("ops.no"),
-                })}
-              </span>
-            )}
-            {!hours.is_open && hours.next_opening_at && (
-              <span className="block">{t("hours.opensAgain", { when: shortDateTime(hours.next_opening_at, locale) })}</span>
-            )}
-          </>
-        }
-        actions={<Pill tone={hours.is_open ? "good" : "warn"}>{hours.is_open ? t("hours.openNow") : t("hours.closedNow")}</Pill>}
+        title={t("hours.titleBusy")}
+        detail={[
+          branch.name,
+          hours.is_open
+            ? until
+              ? t("hours.openUntil", { time: until })
+              : t("hours.openNow")
+            : hours.next_opening_at
+              ? t("hours.closedOpensAgain", { when: shortDateTime(hours.next_opening_at, locale) })
+              : t("hours.closedNow"),
+        ].join(" · ")}
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card title={t("hours.weekly")}>
+      <OpsControls
+        key={`ops-${branch.id}`}
+        branchId={branch.id}
+        busy={hours.busy?.until ? { extra_minutes: hours.busy.extra_minutes, until: hours.busy.until, started_at: hours.busy.started_at ?? null, seconds_left: hours.busy.seconds_left ?? 0 } : null}
+        pause={hours.pause ?? null}
+        busyChoices={hours.busy_choices ?? [15, 30, 45]}
+        pauseChoices={hours.pause_choices ?? [15, 30, 60]}
+        timezone={timezone}
+        locale={locale}
+        busyMore={
+          <details className="mt-3 border-t border-line pt-3">
+            <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">{t("ops.moreBusy")}</summary>
+            <div className="mt-3">
+              <BusyControls key={`busy-${branch.id}`} branchId={branch.id} busy={hours.busy ?? null} preparationMinutes={hours.preparation_minutes ?? null} locale={locale} />
+            </div>
+          </details>
+        }
+        pauseMore={
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="mb-2 text-sm font-bold">{t("hours.closeTemporarily")}</p>
+            <ClosureControls key={branch.id} branchId={branch.id} closures={(hours.closures ?? []).filter((c) => c.kind !== "pause")} />
+          </div>
+        }
+      />
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <WeeklyHours hours={hours.hours} splitChannels={split}>
           <ChannelHours
             key={branch.id}
             branchId={branch.id}
             hours={{ all: hours.hours, delivery: hours.delivery_hours ?? [], pickup: hours.pickup_hours ?? [] }}
           />
-        </Card>
+        </WeeklyHours>
 
-        <div className="space-y-5">
-          <Card title={t("specialDays.title")}>
+        <div className="space-y-4">
+          <section aria-labelledby="special-days" className="rounded-panel border bg-surface p-5">
+            <h2 id="special-days" className="mb-2 text-[0.9375rem] font-extrabold text-ink">{t("specialDays.title")}</h2>
             <SpecialDays key={`sd-${branch.id}`} branchId={branch.id} days={hours.special_days ?? []} today={today} />
-          </Card>
+          </section>
 
-          <Card title={t("hours.closeTemporarily")}>
-            <ClosureControls key={branch.id} branchId={branch.id} closures={(hours.closures ?? []).filter((c) => c.kind !== "pause")} />
-          </Card>
+          {hours.auto_accept && (
+            <section aria-labelledby="auto-accept" className="rounded-panel border bg-surface p-5">
+              <h2 id="auto-accept" className="mb-2 text-[0.9375rem] font-extrabold text-ink">{t("autoAccept.title")}</h2>
+              <AutoAcceptSettings key={`aa-${branch.id}`} branchId={branch.id} settings={hours.auto_accept} />
+            </section>
+          )}
         </div>
-      </div>
-
-      <div className="grid items-start gap-5 xl:grid-cols-2">
-        <Card title={t("ops.title")} detail={t("ops.topBarHint")}>
-          <OpsControls
-            key={`ops-${branch.id}`}
-            branchId={branch.id}
-            busy={hours.busy?.until ? { extra_minutes: hours.busy.extra_minutes, until: hours.busy.until, started_at: hours.busy.started_at ?? null, seconds_left: hours.busy.seconds_left ?? 0 } : null}
-            pause={hours.pause ?? null}
-            busyChoices={hours.busy_choices ?? [15, 30, 45]}
-            pauseChoices={hours.pause_choices ?? [15, 30, 60]}
-            timezone={timezone}
-            locale={locale}
-          />
-          <details className="mt-5 border-t border-line pt-3">
-            <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">{t("ops.moreBusy")}</summary>
-            <div className="mt-3">
-              <BusyControls
-                key={`busy-${branch.id}`}
-                branchId={branch.id}
-                busy={hours.busy ?? null}
-                preparationMinutes={hours.preparation_minutes ?? null}
-                locale={locale}
-              />
-            </div>
-          </details>
-        </Card>
-
-        {hours.auto_accept && (
-          <Card title={t("autoAccept.title")}>
-            <AutoAcceptSettings key={`aa-${branch.id}`} branchId={branch.id} settings={hours.auto_accept} />
-          </Card>
-        )}
-
       </div>
     </>
   );
