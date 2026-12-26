@@ -1195,5 +1195,22 @@
   "This driver already joined, or was already taken off the list.": "Ce livreur a déjà rejoint, ou a déjà été retiré de la liste.",
   "This order can no longer be cancelled.": "Cette commande ne peut plus être annulée.",
   "No driver has this order. Choose the restaurant or TastyLife.": "Aucun livreur n'a cette commande. Choisissez le restaurant ou TastyLife.",
-  "Order :reference cancelled: :note": "Commande :reference annulée : :note"
+  "Order :reference cancelled: :note": "Commande :reference annulée : :note",
+  "Pick one of your booked shifts that has not started.": "Choisissez un de vos créneaux réservés qui n'a pas encore commencé.",
+  "Pick a day in the next :days days.": "Choisissez un jour dans les :days prochains jours.",
+  "You already asked about this.": "Vous avez déjà fait cette demande.",
+  "This request was already decided.": "Cette demande a déjà été traitée.",
+  "Your shift request was approved.": "Votre demande de créneau a été acceptée.",
+  "Your shift request was declined.": "Votre demande de créneau a été refusée.",
+  "Weekly statement": "Relevé hebdomadaire",
+  "Statement for the week of :week": "Relevé de la semaine du :week",
+  "Deliveries": "Livraisons",
+  "Fees earned": "Frais gagnés",
+  "Refunds": "Remboursements",
+  "You get": "Vous recevez",
+  "Bring the cash to :fleet. They count it and record it, and your balance goes down at once.": "Apportez l'argent liquide à :fleet. Ils le comptent et l'enregistrent, et votre solde baisse aussitôt.",
+  "Your company paused you: :reason": "Votre société vous a mis en pause : :reason",
+  "Your company resumed you. You can take orders again.": "Votre société vous a réactivé. Vous pouvez de nouveau prendre des commandes.",
+  "You no longer work for :fleet.": "Vous ne travaillez plus pour :fleet.",
+  "Your company recorded :amount :currency handed in.": "Votre société a enregistré :amount :currency remis."
 }

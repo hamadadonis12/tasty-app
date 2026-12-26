@@ -6,6 +6,7 @@ namespace App\Application\Drivers;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Realtime\EventBus;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Drivers\FleetRoster;
@@ -250,6 +251,7 @@ final class Fleets implements FleetRoster
     {
         $driver->forceFill(['fleet_paused_at' => now(), 'fleet_paused_reason' => $reason])->save();
         $this->audit->record('fleet.driver.paused', $driver, $actor, $reason);
+        $this->tell($driver, EventBus::translatable('Your company paused you: :reason'), ['reason' => $reason], 'fleet.paused');
 
         return $driver;
     }
@@ -258,6 +260,7 @@ final class Fleets implements FleetRoster
     {
         $driver->forceFill(['fleet_paused_at' => null, 'fleet_paused_reason' => null])->save();
         $this->audit->record('fleet.driver.resumed', $driver, $actor);
+        $this->tell($driver, EventBus::translatable('Your company resumed you. You can take orders again.'), [], 'fleet.resumed');
 
         return $driver;
     }
@@ -270,6 +273,7 @@ final class Fleets implements FleetRoster
     {
         $this->refuseWhileDelivering($driver);
         $fleetId = $driver->getAttribute('fleet_partner_id');
+        $fleetName = (string) ($driver->fleetPartner?->getAttribute('name') ?? '');
 
         DB::transaction(function () use ($driver, $fleetId, $actor, $reason): void {
             $driver->forceFill([
@@ -285,7 +289,27 @@ final class Fleets implements FleetRoster
             $this->audit->record('fleet.driver.released', $driver, $actor, $reason, ['fleet_partner_id' => $fleetId], ['shifts_cancelled' => $cancelled]);
         });
 
+        if ($fleetName !== '') {
+            app(EventBus::class)->notify((int) $driver->user_id, 'driver', [EventBus::translatable(':fleet'), EventBus::translatable('You no longer work for :fleet.')],
+                ['fleet' => $fleetName], ['type' => 'fleet.released']);
+        }
+
         return $driver;
+    }
+
+    /**
+     * A line in the driver's app inbox and a push, titled with the company's name.
+     *
+     * @param  array<string, string>  $replace
+     */
+    private function tell(Driver $driver, string $message, array $replace, string $type): void
+    {
+        $fleet = $driver->fleetPartner;
+        if ($fleet === null) {
+            return;
+        }
+        app(EventBus::class)->notify((int) $driver->user_id, 'driver', [EventBus::translatable(':fleet'), $message],
+            ['fleet' => (string) $fleet->getAttribute('name')] + $replace, ['type' => $type]);
     }
 
     /** The fleet a portal login runs, with its role, or null. */
@@ -391,6 +415,14 @@ final class Fleets implements FleetRoster
         $id = FleetPartner::query()->where('public_id', $fleetPublicId)->value('id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    public function tellDriver(int $driverId, string $message, array $replace, string $type): void
+    {
+        $driver = Driver::query()->find($driverId);
+        if ($driver !== null) {
+            $this->tell($driver, $message, $replace, $type);
+        }
     }
 
     public function fleetIdOfDriver(int $driverId): ?int

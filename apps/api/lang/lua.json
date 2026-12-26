@@ -1195,5 +1195,22 @@
     "This driver already joined, or was already taken off the list.": "Mutumi eu wakadi mubuele, anyi bakadi bamumbushe mu liste.",
     "This order can no longer be cancelled.": "Dilomba edi kadiena mua kuimanyibua kabidi.",
     "No driver has this order. Choose the restaurant or TastyLife.": "Kakuena mutumi udi ne dilomba edi. Sungula restaurant anyi TastyLife.",
-    "Order :reference cancelled: :note": "Dilomba :reference diimanyibua: :note"
+    "Order :reference cancelled: :note": "Dilomba :reference diimanyibua: :note",
+    "Pick one of your booked shifts that has not started.": "Sungula umue wa ku mikalu yebe idibu bakulongolele idi kaiyi muanji kutuadija.",
+    "Pick a day in the next :days days.": "Sungula dituku dimue mu matuku :days adi alua.",
+    "You already asked about this.": "Wakadi mulombe bualu ebu.",
+    "This request was already decided.": "Dilomba edi diakadi diangatshilwe dipangadika.",
+    "Your shift request was approved.": "Dilomba diebe dia mukalu diakitabijibua.",
+    "Your shift request was declined.": "Dilomba diebe dia mukalu kadiakitabijibua.",
+    "Weekly statement": "Lupapu lua lumingu",
+    "Statement for the week of :week": "Lupapu lua lumingu lua :week",
+    "Deliveries": "Malambula",
+    "Fees earned": "Makuta adibu bapete",
+    "Refunds": "Dipingaja dia makuta",
+    "You get": "Udi upeta",
+    "Bring the cash to :fleet. They count it and record it, and your balance goes down at once.": "Twala makuta ku :fleet. Badi baabala ne baafunda, ne makuta audi nawu adi apueka diakamue.",
+    "Your company paused you: :reason": "Kompanyi webe mukuimanyike: :reason",
+    "Your company resumed you. You can take orders again.": "Kompanyi webe mukupingaje. Udi mua kuangata mikomande kabidi.",
+    "You no longer work for :fleet.": "Kuena wenzela :fleet mudimu kabidi to.",
+    "Your company recorded :amount :currency handed in.": "Kompanyi webe mufunde ne wakapesha :amount :currency."
 }
