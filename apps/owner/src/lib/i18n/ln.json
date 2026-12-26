@@ -1478,5 +1478,7 @@
   "setup.stepShort.hours": "Ntango ya kofungola",
   "setup.stepShort.menu": "Menu",
   "setup.stepShort.compliance": "Mikanda, contrat mpe compte ya kozwa mbongo",
-  "listing.ratingLine": "{average} ★ na bopesi pwɛ {count}"
+  "listing.ratingLine": "{average} ★ na bopesi pwɛ {count}",
+  "stage.hintSwap": "To longola eloko mpe bomba commande",
+  "stage.hintBusy": "Mode ya mosala mingi ebakisaka ntango"
 }

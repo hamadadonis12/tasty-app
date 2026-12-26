@@ -1478,5 +1478,7 @@
   "setup.stepShort.hours": "Horaires d'ouverture",
   "setup.stepShort.menu": "Menu",
   "setup.stepShort.compliance": "Documents, contrat et compte de paiement",
-  "listing.ratingLine": "Noté {average} ★ sur {count} avis"
+  "listing.ratingLine": "Noté {average} ★ sur {count} avis",
+  "stage.hintSwap": "Ou retirez l'article et gardez la commande",
+  "stage.hintBusy": "Le mode affluence ajoute du temps à la place"
 }

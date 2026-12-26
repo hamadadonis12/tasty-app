@@ -13,6 +13,12 @@ import type { MessageKey } from "@/lib/i18n/translate";
 /** The reasons the API accepts; the customer reads them translated. */
 const CANCEL_REASONS = ["item_unavailable", "kitchen_closed", "too_busy", "customer_asked", "other"] as const;
 
+/** A line under a reason when there is a better way out (agreed design). */
+const CANCEL_HINTS: Partial<Record<(typeof CANCEL_REASONS)[number], MessageKey>> = {
+  item_unavailable: "stage.hintSwap",
+  too_busy: "stage.hintBusy",
+};
+
 const LABELS: Record<string, MessageKey> = {
   accepted: "stage.accepted",
   preparing: "stage.preparing",
@@ -123,22 +129,31 @@ export function StageActions({
   const canCancel = stages.includes("cancelled");
 
   const cancelForm = cancelling && (
-    <div className="space-y-2 rounded-control border border-red-200 bg-danger-soft/40 p-3">
-      <label htmlFor={`cancel-${orderId}`} className="block text-sm font-medium">
-        {t("stage.cancelWhy")}
-      </label>
-      <select
-        id={`cancel-${orderId}`}
-        value={code}
-        onChange={(event) => setCode(event.target.value as (typeof CANCEL_REASONS)[number])}
-        className="min-h-10 w-full rounded-control border px-3 text-sm"
-      >
-        {CANCEL_REASONS.map((reason) => (
-          <option key={reason} value={reason}>
-            {t(`cancelReason.${reason}` as MessageKey)}
-          </option>
-        ))}
-      </select>
+    <div className="space-y-3 rounded-xl border border-line bg-muted/50 p-4">
+      <fieldset>
+        <legend className="mb-2 text-sm font-bold">{t("stage.cancelWhy")}</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {CANCEL_REASONS.map((reason) => (
+            <label
+              key={reason}
+              className={`flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border bg-surface px-3 py-2 focus-within:outline focus-within:outline-2 focus-within:outline-ink ${
+                code === reason ? "border-2 border-ink" : "border-line-strong hover:bg-muted"
+              }`}
+            >
+              <input
+                type="radio"
+                name={`cancel-${orderId}`}
+                value={reason}
+                checked={code === reason}
+                onChange={() => setCode(reason)}
+                className="sr-only"
+              />
+              <span className="text-sm font-bold text-ink">{t(`cancelReason.${reason}` as MessageKey)}</span>
+              {CANCEL_HINTS[reason] && <span className="text-xs text-ink-muted">{t(CANCEL_HINTS[reason]!)}</span>}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label htmlFor={`cancel-note-${orderId}`} className={`block text-sm ${needsNote ? "font-medium" : ""}`}>
         {needsNote ? t("stage.cancelOtherNote") : t("stage.cancelNote")}
       </label>
@@ -167,14 +182,14 @@ export function StageActions({
             }
             move("cancelled", { code, note: note.trim() || undefined });
           }}
-          className="min-h-10 rounded-control bg-danger px-4 text-sm font-semibold text-surface disabled:opacity-60"
+          className="min-h-11 flex-1 rounded-control bg-danger px-4 text-sm font-bold text-snow disabled:opacity-60"
         >
           {t("stage.cancelSubmit")}
         </button>
         <button
           type="button"
           onClick={() => setCancelling(false)}
-          className="min-h-10 rounded-control border border-line-strong bg-surface px-4 text-sm"
+          className="min-h-11 flex-1 rounded-control border border-line-strong bg-surface px-4 text-sm font-bold"
         >
           {t("stage.cancelBack")}
         </button>

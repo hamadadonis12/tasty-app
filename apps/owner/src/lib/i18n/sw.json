@@ -1478,5 +1478,7 @@
   "setup.stepShort.hours": "Saa za kufungua",
   "setup.stepShort.menu": "Menyu",
   "setup.stepShort.compliance": "Nyaraka, mkataba na akaunti ya malipo",
-  "listing.ratingLine": "Imekadiriwa {average} ★ kutoka kadirio {count}"
+  "listing.ratingLine": "Imekadiriwa {average} ★ kutoka kadirio {count}",
+  "stage.hintSwap": "Au ondoa bidhaa na uhifadhi oda",
+  "stage.hintBusy": "Hali ya shughuli huongeza muda badala yake"
 }

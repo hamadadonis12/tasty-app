@@ -1478,5 +1478,7 @@
   "setup.stepShort.hours": "Mêba a kubulula",
   "setup.stepShort.menu": "Menu",
   "setup.stepShort.compliance": "Mikanda, contrat ne compte wa makuta",
-  "listing.ratingLine": "Mupima {average} ★ ku mapima {count}"
+  "listing.ratingLine": "Mupima {average} ★ ku mapima {count}",
+  "stage.hintSwap": "Anyi umbusha tshintu ne ushale ne dilomba",
+  "stage.hintBusy": "Mode wa mudimu mukole udi ubueja dîba"
 }

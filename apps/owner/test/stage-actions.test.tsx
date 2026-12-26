@@ -47,7 +47,8 @@ describe("cancelling with another reason", () => {
     view = await render(<stage.StageActions orderId="o-1" stages={["accepted", "cancelled"]} />);
 
     await click(view.byText("Cancel order", "button"));
-    await choose(view.get("#cancel-o-1") as HTMLSelectElement, "other");
+    // Reasons are cards to tap (agreed design).
+    await click(view.get('input[name="cancel-o-1"][value="other"]'));
     assert.match(view.text(), /Which reason\?/);
 
     await click(view.byText("Cancel the order", "button"));

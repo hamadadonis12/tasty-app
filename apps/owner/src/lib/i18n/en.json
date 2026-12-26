@@ -1478,5 +1478,7 @@
   "setup.stepShort.hours": "Opening hours",
   "setup.stepShort.menu": "Menu",
   "setup.stepShort.compliance": "Papers, contract and payout account",
-  "listing.ratingLine": "Rated {average} ★ from {count} ratings"
+  "listing.ratingLine": "Rated {average} ★ from {count} ratings",
+  "stage.hintSwap": "Or take the item off and keep the order",
+  "stage.hintBusy": "Busy mode adds time instead"
 }
