@@ -56,6 +56,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency:required'])->name('orders.cancel');
         // Every refund in one list (the Refunds page of the portal redesign).
         Route::get('refunds', RefundsController::class)->name('refunds.index');
+        Route::get('refunds.csv', RefundsController::class)->middleware('throttle:exports')->name('refunds.download');
         // Cancels above the limit, waiting for a second administrator (the Refunds page).
         Route::get('cancel-requests', [AdminOrderCancelController::class, 'requests'])->name('cancel-requests.index');
         Route::post('cancel-requests/{cancelRequest}/approve', [AdminOrderCancelController::class, 'approve'])

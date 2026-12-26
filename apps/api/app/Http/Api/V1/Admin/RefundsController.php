@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Cities\CityDirectory;
 use App\Application\Payments\PaymentService;
 use App\Domain\Accounts\Permission;
@@ -19,6 +20,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Every refund in one list, as the portal redesign draws the Refunds page
@@ -35,7 +37,7 @@ final class RefundsController extends Controller
 
     private const ROWS = 100;
 
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request): JsonResponse|StreamedResponse
     {
         $this->requirePermission($request, Permission::AdminFinanceManage);
         $filters = $request->validate([
@@ -69,8 +71,8 @@ final class RefundsController extends Controller
         $charges = SettlementAdjustment::query()->whereIn('order_id', $orderIds)->where('amount_minor', '<', 0)
             ->with(['restaurant', 'driver.fleetPartner', 'driver.user'])->get()->keyBy('order_id');
 
-        $rows = $payments->map(fn (Payment $p): array => $this->paymentRow($p, $charges->get($p->order_id), $now))
-            ->merge($requests->map(fn (OrderCancelRequest $r): array => $this->requestRow($r, $now)));
+        $rows = $payments->toBase()->map(fn (Payment $p): array => $this->paymentRow($p, $charges->get($p->order_id), $now))
+            ->merge($requests->toBase()->map(fn (OrderCancelRequest $r): array => $this->requestRow($r, $now)));
         if ($whoPays !== null) {
             $rows = $rows->where('who_pays', $whoPays);
         }
@@ -81,11 +83,40 @@ final class RefundsController extends Controller
             ->sortBy(fn (array $r): array => [in_array($r['status'], ['approval', 'failed'], true) ? 0 : 1, in_array($r['status'], ['approval', 'failed'], true) ? -$r['age_minutes'] : $r['age_minutes']])
             ->take(self::ROWS)->values()->all();
 
+        if ($request->routeIs('*.refunds.download')) {
+            return $this->csv($request, ($status === 'all' ? $rows : $rows->where('status', $status))->values()->all());
+        }
+
         return ApiResponse::data([
             'summary' => $this->summary($request, $inCities, $now),
             'counts' => $counts,
             'rows' => $shown,
         ]);
+    }
+
+    /**
+     * The same list as a spreadsheet, audited.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function csv(Request $request, array $rows): StreamedResponse
+    {
+        app(AuditLogger::class)->record('refunds.downloaded', actor: $request->user(), after: ['rows' => count($rows)]);
+
+        return response()->streamDownload(function () use ($rows): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fputcsv($out, ['order', 'customer', 'reason', 'who_pays', 'paid_by', 'amount', 'currency', 'sent_to', 'status', 'age_minutes'], escape: '');
+            foreach ($rows as $r) {
+                $line = [$r['order_reference'], $r['customer'], $r['reason'] ?? $r['reason_code'], $r['who_pays'], $r['payer_name'],
+                    number_format($r['amount_minor'] / 100, 2, '.', ''), $r['currency'], $r['sent_to'], $r['status'], $r['age_minutes']];
+                // A value starting with = + - @ is not run as a formula by a spreadsheet.
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) === 1 ? "'".$v : $v, $line), escape: '');
+            }
+            fclose($out);
+        }, 'refunds.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /** @return array<string, mixed> */
@@ -166,6 +197,19 @@ final class RefundsController extends Controller
         $askedToday = Payment::query()->whereIn('order_id', $inCities())->where('refund_required_at', '>=', $today)->get(['refunded_at', 'refund_requested_at', 'refund_failure_reason']);
         $oldest = $waiting->min('created_at');
 
+        // The day hour by hour, for the small lines on the figures.
+        $hours = range(0, $now->hour);
+        $hourOf = fn ($at): int => (int) CarbonImmutable::instance($at)->setTimezone($now->getTimezone())->hour;
+        $requestsToday = OrderCancelRequest::query()->whereIn('order_id', $inCities())->where('created_at', '>=', $today)->get(['created_at']);
+        $refundedFull = Payment::query()->whereIn('order_id', $inCities())->where('refunded_at', '>=', $today)->get(['refunded_at', 'amount_centimes']);
+        $failedToday = Payment::query()->whereIn('order_id', $inCities())->where('updated_at', '>=', $today)->whereNotNull('refund_failure_reason')
+            ->where('refund_failure_reason', '!=', PaymentService::REFUND_RETRYING)->whereNull('refunded_at')->get(['updated_at']);
+        $series = [
+            'asked' => array_map(fn (int $h): int => $requestsToday->filter(fn ($r) => $hourOf($r->created_at) === $h)->count(), $hours),
+            'refunded_minor' => array_map(fn (int $h): int => (int) $refundedFull->filter(fn ($p) => $hourOf($p->refunded_at) === $h)->sum('amount_centimes'), $hours),
+            'failed' => array_map(fn (int $h): int => $failedToday->filter(fn ($p) => $hourOf($p->updated_at) === $h)->count(), $hours),
+        ];
+
         return [
             'waiting' => [
                 'count' => $waiting->count(),
@@ -176,6 +220,7 @@ final class RefundsController extends Controller
             'refunded_today' => ['count' => $refundedToday->count(), 'amount_minor' => (int) $refundedToday->sum('amount_centimes')],
             'restaurant_share_percent' => $refundedToday->count() === 0 ? null : (int) round(100 * $chargedToday / $refundedToday->count()),
             'failed' => $failed,
+            'by_hour' => $series,
             'pipeline' => [
                 'asked' => $askedToday->count() + $waiting->count(),
                 'approval' => $waiting->count(),

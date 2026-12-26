@@ -67,6 +67,10 @@ final class RefundsListTest extends TestCase
         $onlyRestaurant = $this->actingAs($finance)->getJson('/api/v1/admin/refunds?who_pays=restaurant')->assertOk()->json('data.counts.all');
         $this->assertSame(1, $onlyRestaurant);
 
+        $csv = $this->actingAs($finance)->get('/api/v1/admin/refunds.csv')->assertOk()->streamedContent();
+        $this->assertStringStartsWith('order,customer,reason', $csv);
+        $this->assertSame(5, substr_count(trim($csv), "\n") + 1);
+
         $this->actingAs($agent)->getJson('/api/v1/admin/refunds')->assertForbidden();
     }
 }

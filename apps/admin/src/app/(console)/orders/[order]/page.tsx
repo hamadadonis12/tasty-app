@@ -129,7 +129,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
       />
 
       {overview?.cancel.waiting && (
-        <p role="status" className="m-0 rounded-[14px] bg-[#fff0dd] px-4 py-3 text-[13px] text-[#9a4d00]">
+        <p role="status" className="rounded-[14px] bg-[#fff0dd] px-4 py-3 text-[13px] text-[#9a4d00]">
           {t("cancel.waiting", { name: overview.cancel.waiting.by ?? "—" })}{" "}
           {can("admin.finance.manage") && (
             <Link href="/refunds?filter=approval" className="font-bold underline">
@@ -141,7 +141,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
 
       {/* The steps, with the time each one happened (portal redesign). */}
       {overview && (
-        <ol className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-3 rounded-2xl border bg-surface p-[18px] sm:grid-cols-5">
+        <ol className="grid list-none grid-cols-2 gap-x-3 gap-y-3 rounded-2xl border bg-surface p-[18px] sm:grid-cols-5">
           {overview.steps.map((step, i) => {
             const reached = step.at !== null;
             const next = !reached && (i === 0 || overview.steps[i - 1]!.at !== null) && !overview.cancelled_at;
