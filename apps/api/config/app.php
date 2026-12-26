@@ -58,6 +58,9 @@ return [
     |
     */
 
+    // The restaurant portal's address, for links sent to restaurants (admin: Invite restaurant).
+    'owner_portal_url' => env('OWNER_PORTAL_URL', 'http://127.0.0.1:3001'),
+
     'url' => env('APP_URL', 'http://localhost'),
 
     /*

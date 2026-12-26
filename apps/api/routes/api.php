@@ -23,6 +23,7 @@ use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantApplicationController as AdminRestaurantApplicationController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
+use App\Http\Api\V1\Admin\RestaurantsBoardController;
 use App\Http\Api\V1\Admin\RiskController as AdminRiskController;
 use App\Http\Api\V1\Admin\ShellController;
 use App\Http\Api\V1\Auth\LoginController;
@@ -680,6 +681,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('search', [ShellController::class, 'search'])->middleware('throttle:60,1')->name('search');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
+        // Restaurants as the portal redesign lists them.
+        Route::get('restaurants/board', RestaurantsBoardController::class)->middleware('read-replica')->name('restaurants.board');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
             ->whereUuid('restaurant')->name('restaurants.show');
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
