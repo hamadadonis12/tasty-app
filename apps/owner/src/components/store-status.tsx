@@ -10,7 +10,6 @@ import { useIntentKey } from "@/lib/intent-key";
 import type { BusyState, PauseState } from "@/lib/ops-types";
 import { Popover } from "@/components/menus";
 import { ErrorPanel } from "@/components/ui";
-import { Icon } from "@/components/icons";
 import { useT } from "@/components/i18n-provider";
 
 export type StoreState = "open" | "busy" | "paused" | "closed";
@@ -113,17 +112,26 @@ export function StoreStatus({
       pressed ? "border-brand bg-brand-soft text-brand-text" : "border-line-strong bg-surface text-ink hover:bg-muted"
     }`;
 
+  // The approved design: the state as a round pill, then "Pause or set busy".
+  const pill = {
+    open: "bg-success-soft text-success",
+    busy: "bg-warning-soft text-warning",
+    paused: "bg-danger-soft text-danger",
+    closed: "bg-muted text-ink-muted",
+  }[state];
   const button = (
     <>
-      <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[state]}`} />
-      <span className="truncate">{label}</span>
-      {canChange && <Icon name="chevronDown" size={16} className="shrink-0 text-ink-subtle" />}
+      <span className={`inline-flex h-9 min-w-0 items-center gap-2 rounded-full px-3 text-xs font-bold ${pill}`}>
+        <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
+        <span className="truncate">{label}</span>
+      </span>
+      {canChange && <span className="tl-btn-quiet max-lg:hidden">{state === "paused" || state === "busy" ? t("status.change.short") : t("status.pauseOrBusy")}</span>}
     </>
   );
 
   if (!canChange) {
     return (
-      <span data-store-status className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line px-3 text-sm font-medium" role="status">
+      <span data-store-status className="inline-flex items-center gap-2" role="status">
         {button}
       </span>
     );
@@ -135,7 +143,7 @@ export function StoreStatus({
         label={t("status.change", { state: label })}
         align="left"
         width="w-[22rem]"
-        buttonClassName="inline-flex min-h-10 max-w-full items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-muted"
+        buttonClassName="inline-flex max-w-full items-center gap-2"
         button={button}
       >
         {(close) => (

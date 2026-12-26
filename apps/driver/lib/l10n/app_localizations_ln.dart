@@ -1488,4 +1488,10 @@ class AppLocalizationsLn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Code ya kozwa';
+
+  @override
+  String get pickupCodeHint => 'Lakisa yango na comptoir';
 }

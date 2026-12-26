@@ -205,7 +205,7 @@ function AppPreview({
   hint: string;
 }) {
   return (
-    <aside aria-label={title} className="rounded-[1.25rem] border border-line bg-surface p-5 xl:sticky xl:top-[calc(var(--tl-topbar-height)+1.5rem)]">
+    <aside aria-label={title} className="rounded-panel border bg-surface p-5 xl:sticky xl:top-[calc(var(--tl-topbar-height)+1.5rem)]">
       <h2 className="text-[1.0625rem] font-semibold text-ink">{title}</h2>
       <div className="mx-auto mt-4 w-[15.5rem] rounded-[2.25rem] border-[6px] border-[#1f1a14] bg-[#1f1a14] shadow-xl">
         <div className="overflow-hidden rounded-[1.8rem] bg-[#fcf9f8] text-[#1c1b1b]">

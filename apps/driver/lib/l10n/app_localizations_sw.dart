@@ -1488,4 +1488,10 @@ class AppLocalizationsSw extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Nambari ya kuchukua';
+
+  @override
+  String get pickupCodeHint => 'Ionyeshe kaunta';
 }

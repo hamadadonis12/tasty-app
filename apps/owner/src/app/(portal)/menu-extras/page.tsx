@@ -82,7 +82,7 @@ export default async function MenuExtrasPage() {
         <MenuTabs current="/menu-extras" />
       </PageHeader>
 
-      <section aria-labelledby="option-groups" className="overflow-hidden rounded-[1.25rem] border border-line bg-surface">
+      <section aria-labelledby="option-groups" className="overflow-hidden rounded-panel border bg-surface">
         <div className="px-5 pb-3 pt-5">
           <h2 id="option-groups" className="text-[1.0625rem] font-semibold text-ink">
             {t("extras.optionsTitle")}

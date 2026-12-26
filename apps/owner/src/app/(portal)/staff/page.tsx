@@ -55,7 +55,7 @@ export default async function StaffPage() {
       ))}
       </div>
 
-      <aside aria-labelledby="roles" className="rounded-[1.25rem] border border-line bg-surface p-6">
+      <aside aria-labelledby="roles" className="rounded-panel border bg-surface p-6">
         <h2 id="roles" className="text-[1.0625rem] font-semibold text-ink">{t("staff.rolesTitle")}</h2>
         <dl className="mt-3 divide-y divide-line text-sm">
           <div className="py-3">

@@ -1488,4 +1488,10 @@ class AppLocalizationsLua extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Code wa kuangata';
+
+  @override
+  String get pickupCodeHint => 'Muleja ku comptoir';
 }

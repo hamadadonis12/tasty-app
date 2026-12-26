@@ -2,8 +2,8 @@ import Link from "next/link";
 
 import { intlTag } from "@/lib/format";
 import { ApiError, api, apiPage, money } from "@/lib/api";
-import { Dot, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
-import { ownedRestaurants, selectedBranch } from "@/lib/session";
+import { Empty, ErrorPanel, Kpi, Pill, ReadOnlyNotice } from "@/components/ui";
+import { myProfile, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Dashboard, Menu, OrderSummary, Report } from "@/lib/types";
 import type { Review, ReviewsMeta } from "@/lib/portal-types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -116,11 +116,6 @@ export default async function DashboardPage() {
 
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Kinshasa" }).format(now));
   const part = hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
-  const busy = live.length >= 5 || waiting >= 3;
-  const headline = [
-    t(`today.${busy ? "busy" : "calm"}${part}` as "today.busyMorning"),
-    waiting > 0 ? t("today.ordersNeedYou", { count: waiting }) : alerts.length > 0 ? t("today.thingsNeedYou", { count: alerts.length }) : t("today.allCaughtUp"),
-  ].join(" ");
   const dateLine = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Kinshasa" }).format(now);
   const weekday = new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "Africa/Kinshasa" }).format(lastWeek);
 
@@ -158,130 +153,115 @@ export default async function DashboardPage() {
   const latest = (reviews?.items ?? []).slice(0, 3);
   const summary = reviews?.meta?.summary ?? null;
 
+  const profile = await myProfile();
+  const firstName = (profile?.name ?? "").split(/\s+/)[0] ?? "";
+  const greeting = t(`today.greet${part}` as "today.greetMorning", { name: firstName });
+  const unanswered = summary?.unanswered ?? 0;
+  // "N things need you now": new orders, reviews without a reply, and the API's own alerts.
+  const needs = [
+    ...(waiting > 0 ? [{ text: t("today.newWaiting", { count: waiting }), href: "/orders" }] : []),
+    ...(unanswered > 0 ? [{ text: t("today.reviewsWaiting", { count: unanswered }), href: "/reviews" }] : []),
+    ...alerts.map((alert) => ({ text: alert.message, href: ALERT_LINKS[alert.type]?.href ?? "/" })),
+  ];
+  // Next Monday: when the weekly payout statement is made.
+  const nextMonday = new Date(now);
+  nextMonday.setUTCDate(now.getUTCDate() + ((8 - now.getUTCDay()) % 7 || 7));
+  const openNow = live.length;
+  const itemsPerOrder = today && today.orders_delivered > 0 ? (today as unknown as { average_items?: number }).average_items ?? null : null;
+
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm text-ink-muted">
+          <p className="text-[13px] font-semibold text-ink-muted">
             {dateLine}
-            {branch.isAll ? "" : `, ${branch.name}`}
+            {branch.isAll ? "" : ` · ${branch.name}`}
           </p>
-          <h1 className="tl-display mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-[2rem]">{headline}</h1>
+          <h1 className="tl-title mt-0.5">{greeting}</h1>
         </div>
         <div className="flex items-center gap-3">
           {dashboard.read_only && <Pill tone="warn">{t("common.readOnly")}</Pill>}
-          <Link
-            href="/orders"
-            className="inline-flex min-h-11 items-center gap-3 rounded-control bg-feature px-5 text-sm font-semibold text-on-feature hover:opacity-90"
-          >
-            {t("today.openBoard")}
-            {waiting > 0 && (
-              <span className="tl-num inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-on-primary">
-                {waiting}
-              </span>
-            )}
+          <Link href="/orders" className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-feature px-4 text-[13px] font-bold text-on-feature hover:opacity-90">
+            {t("today.openBoard")} <span aria-hidden="true">→</span>
           </Link>
         </div>
       </header>
 
       {dashboard.read_only && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
 
-      {alerts.length > 0 && (
-        <ul aria-label={t("today.needsYou")} className="mb-6 divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
-          {alerts.map((alert) => {
-            const fix = ALERT_LINKS[alert.type];
-            return (
-              <li key={alert.type} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <Dot
-                  tone={alert.type === "low_stock" || alert.type.includes("expir") ? "warn" : alert.type.includes("sold") || alert.type.includes("out") ? "bad" : "info"}
-                />
-                <span className="min-w-0 flex-1 text-sm text-ink">{alert.message}</span>
-                {fix && (
-                  <Link href={fix.href} className="text-sm font-semibold text-brand-text hover:underline">
-                    {t(fix.label)}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+      {needs.length > 0 ? (
+        <section aria-label={t("today.needsYou")} className="flex items-center gap-4 rounded-panel bg-feature px-5 py-4 text-on-feature">
+          <span className="tl-num inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-lg font-extrabold text-[#141414]">{needs.length}</span>
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[15px] font-extrabold">{t("today.thingsNeedNow", { count: needs.length })}</p>
+            <p className="m-0 truncate text-[13px] text-feature-muted">{needs.map((n) => n.text).join(" · ")}</p>
+          </div>
+          <Link href={needs[0]!.href} className="shrink-0 text-[13px] font-extrabold text-brand hover:underline">
+            {t("today.go")}
+          </Link>
+        </section>
+      ) : (
+        <section className="rounded-panel border bg-surface px-5 py-4 text-[14px] font-semibold text-success">{t("today.allCaughtUp")}</section>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] [&>*]:min-w-0">
-        {/* Sales today, by hour. */}
-        <section aria-labelledby="sales-today" className="rounded-[1.25rem] border border-line bg-surface p-6">
-          <div className="flex flex-wrap items-start justify-between gap-6">
-            <div>
-              <h2 id="sales-today" className="text-sm text-ink-muted">
-                {t("today.sales")}
-              </h2>
-              <p className="tl-display tl-num mt-1 text-[2.5rem] font-semibold leading-none tracking-[-0.02em] text-ink">
-                {todayRevenue === null ? "—" : money(todayRevenue)}
-              </p>
-              {change !== null && (
-                <p className={`mt-2 text-sm font-semibold ${change >= 0 ? "text-success" : "text-danger"}`}>
-                  {t(change >= 0 ? "today.upOn" : "today.downOn", { percent: Math.abs(change), weekday })}
-                </p>
-              )}
-            </div>
-            <dl className="flex gap-8">
-              <div>
-                <dt className="text-sm text-ink-muted">{t("today.orders")}</dt>
-                <dd className="tl-num mt-0.5 text-xl font-semibold text-ink">{ordersToday}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-ink-muted">{t("today.averageOrder")}</dt>
-                <dd className="tl-num mt-0.5 text-xl font-semibold text-ink">{averageToday === null ? "—" : money(averageToday)}</dd>
-              </div>
-            </dl>
-          </div>
+      <div className="grid grid-cols-2 gap-[14px] xl:grid-cols-4">
+        <Kpi
+          label={t("today.sales")}
+          value={todayRevenue === null ? "—" : money(todayRevenue)}
+          note={change === null ? null : t(change >= 0 ? "today.upOn" : "today.downOn", { percent: Math.abs(change), weekday })}
+          trend={change === null ? null : change >= 0 ? "up" : "down"}
+        />
+        <Kpi label={t("today.orders")} value={String(ordersToday)} note={t("today.openNow", { count: openNow })} />
+        <Kpi label={t("today.averageOrder")} value={averageToday === null ? "—" : money(averageToday)} note={itemsPerOrder === null ? null : t("today.itemsAverage", { count: itemsPerOrder })} />
+        <Kpi label={t("today.rating")} value={rating === null ? "—" : `${Number(rating).toFixed(1)} ★`} note={t("today.fromRatings", { count: ratings })} />
+      </div>
 
-          <figure className="mt-6">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] [&>*]:min-w-0">
+        {/* Sales by hour today. */}
+        <section aria-labelledby="sales-today" className="rounded-panel border bg-surface p-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="sales-today" className="text-base font-extrabold text-ink">
+              {t("today.salesByHour")}
+            </h2>
+            <span className="text-xs font-semibold text-ink-subtle">FC</span>
+          </div>
+          <figure className="mt-5">
             <figcaption className="sr-only">{t("today.salesByHour")}</figcaption>
-            <div className="flex h-40 items-end gap-0.5 sm:gap-1.5" role="list">
-              {chartHours.map((h) => {
-                const future = h.hour > hour;
+            <div className="flex h-44 items-end gap-1 sm:gap-2" role="list">
+              {chartHours.filter((h) => h.hour <= hour + 1).map((h) => {
+                const isNow = h.hour === hour;
                 const top = hasSales && h.revenue === peak;
-                const height = hasSales && h.revenue > 0 ? Math.max(4, Math.round((h.revenue / peak) * 100)) : 2;
+                const height = hasSales && h.revenue > 0 ? Math.max(4, Math.round((h.revenue / peak) * 100)) : 3;
                 return (
-                  <div
-                    key={h.hour}
-                    role="listitem"
-                    title={`${String(h.hour).padStart(2, "0")}:00 · ${money(h.revenue)} · ${t("today.ordersCount", { count: h.orders })}`}
-                    aria-label={`${String(h.hour).padStart(2, "0")}:00, ${money(h.revenue)}`}
-                    className={`min-w-0 flex-1 rounded-t-md ${top ? "bg-brand" : future ? "bg-muted" : h.revenue > 0 ? "bg-ink dark:bg-ink-subtle/70" : "bg-line"}`}
-                    style={{ height: `${height}%` }}
-                  />
+                  <div key={h.hour} role="listitem" className="flex min-w-0 flex-1 flex-col items-center gap-2" aria-label={`${String(h.hour).padStart(2, "0")}:00, ${money(h.revenue)}`}>
+                    <div className="flex h-40 w-full max-w-[64px] items-end">
+                      <div
+                        title={`${String(h.hour).padStart(2, "0")}:00 · ${money(h.revenue)} · ${t("today.ordersCount", { count: h.orders })}`}
+                        className={`w-full rounded-t-md ${isNow ? "bg-[#e9e2da] dark:bg-ink-subtle/40" : top ? "bg-brand" : h.revenue > peak * 0.6 ? "bg-brand" : "bg-brand/40"}`}
+                        style={{ height: `${height}%` }}
+                      />
+                    </div>
+                    <span className="tl-num text-[11px] text-ink-subtle">{isNow ? t("today.now") : h.hour}</span>
+                  </div>
                 );
               })}
-            </div>
-            <div className="mt-2 flex justify-between text-xs text-ink-subtle">
-              {Array.from({ length: 6 }, (_, i) => Math.round(firstHour + ((LAST_HOUR - firstHour) * i) / 5)).map((h) => (
-                <span key={h} className="tl-num">
-                  {String(h).padStart(2, "0")}:00
-                </span>
-              ))}
             </div>
             {!hasSales && <p className="mt-3 text-sm text-ink-muted">{t("dashboard.noSalesYet")}</p>}
           </figure>
         </section>
 
         {/* How the kitchen is doing. */}
-        <section aria-labelledby="kitchen-doing" className="rounded-[1.25rem] bg-feature p-6 text-on-feature">
-          <h2 id="kitchen-doing" className="text-[1.0625rem] font-semibold">
+        <section aria-labelledby="kitchen-doing" className="rounded-panel border bg-surface p-5">
+          <h2 id="kitchen-doing" className="text-base font-extrabold text-ink">
             {t("today.kitchenDoing")}
           </h2>
-          <p className="mt-0.5 text-xs text-feature-muted">{t("today.lastDays", { days: TREND_DAYS })}</p>
-          <div className="mt-5 space-y-5">
+          <p className="mt-0.5 text-xs text-ink-subtle">{t("today.lastDays", { days: TREND_DAYS })}</p>
+          <div className="mt-4 space-y-4">
             <Health
               label={t("today.accepted")}
               share={kitchen?.accepted_share ?? null}
               good={0.95}
-              note={
-                kitchenToday && kitchenToday.refused > 0
-                  ? t("today.refusedToday", { count: kitchenToday.refused })
-                  : t("today.acceptedTarget")
-              }
+              note={kitchenToday && kitchenToday.refused > 0 ? t("today.refusedToday", { count: kitchenToday.refused }) : t("today.acceptedTarget")}
             />
             <Health
               label={t("today.onTime")}
@@ -289,35 +269,33 @@ export default async function DashboardPage() {
               good={0.9}
               note={kitchen?.average_prep_minutes != null ? t("today.averagePrep", { minutes: kitchen.average_prep_minutes }) : t("today.noTimesYet")}
             />
-            <Health
-              label={t("today.rating")}
-              share={rating === null ? null : Number(rating) / 5}
-              value={rating === null ? null : `${Number(rating).toFixed(1)} / 5`}
-              good={0.85}
-              note={t("today.ratingsCount", { count: ratings })}
-            />
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-[13px]">
+            <span className="text-ink-muted">{t("today.nextStatement")}</span>
+            <span className="font-extrabold text-brand-text">
+              {new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(nextMonday)}
+            </span>
           </div>
           {live.length > 0 && (
-            <div className="mt-6 border-t border-feature-line pt-4">
-              <Link href="/orders" className="flex items-center justify-between text-sm font-semibold hover:underline">
+            <div className="mt-4 border-t border-line pt-3">
+              <Link href="/orders" className="flex items-center justify-between text-[13px] font-extrabold text-ink hover:underline">
                 <span>{t("today.liveCount", { count: live.length })}</span>
                 <span aria-hidden="true">→</span>
               </Link>
-              <ul className="mt-2 space-y-1.5">
+              <ul className="mt-2 space-y-1">
                 {live.slice(0, 4).map((order) => (
                   <li key={order.id}>
-                    <Link href={`/orders/${order.id}`} className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-white/5">
-                      <span className="tl-num w-24 shrink-0 font-semibold">{order.reference}</span>
-                      <span className="min-w-0 flex-1 truncate text-feature-muted">
-                        {/* Labelled, customer first (staging report, item 16). */}
+                    <Link href={`/orders/${order.id}`} className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-[13px] hover:bg-muted">
+                      <span className="tl-num w-24 shrink-0 font-bold">{order.reference}</span>
+                      <span className="min-w-0 flex-1 truncate text-ink-muted">
                         {[
                           order.customer_name ? t("dashboard.customerName", { name: order.customer_name }) : null,
                           order.driver?.display_name ? t("dashboard.driverName", { name: order.driver.display_name }) : null,
                         ]
                           .filter(Boolean)
-                          .join(", ")}
+                          .join(" · ")}
                       </span>
-                      <span className="shrink-0 text-xs text-feature-muted">{order.status_label}</span>
+                      <span className="shrink-0 text-xs text-ink-subtle">{order.status_label}</span>
                     </Link>
                   </li>
                 ))}
@@ -327,9 +305,9 @@ export default async function DashboardPage() {
         </section>
 
         {/* Selling best. */}
-        <section aria-labelledby="best-sellers" className="rounded-[1.25rem] border border-line bg-surface p-6 xl:col-span-1">
+        <section aria-labelledby="best-sellers" className="rounded-panel border bg-surface p-5 xl:col-span-1">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="best-sellers" className="text-[1.0625rem] font-semibold text-ink">
+            <h2 id="best-sellers" className="text-base font-extrabold text-ink">
               {t("today.sellingBest")}
             </h2>
             <span className="text-xs text-ink-subtle">{t("today.lastDays", { days: TREND_DAYS })}</span>
@@ -364,9 +342,9 @@ export default async function DashboardPage() {
         </section>
 
         {/* Latest reviews. */}
-        <section aria-labelledby="latest-reviews" className="rounded-[1.25rem] border border-line bg-surface p-6">
+        <section aria-labelledby="latest-reviews" className="rounded-panel border bg-surface p-5">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="latest-reviews" className="text-[1.0625rem] font-semibold text-ink">
+            <h2 id="latest-reviews" className="text-base font-extrabold text-ink">
               {t("today.latestReviews")}
             </h2>
             {summary?.average != null && (
@@ -409,17 +387,17 @@ export default async function DashboardPage() {
 /** One line of the kitchen card: what, the share, a bar, and a short note. */
 function Health({ label, share, value, good, note }: { label: string; share: number | null; value?: string | null; good: number; note: string }) {
   const percent = share === null ? null : Math.round(share * 1000) / 10;
-  const colour = share === null ? "bg-feature-line" : share >= good ? "bg-[#3DD68C]" : share >= good - 0.1 ? "bg-[#FFB020]" : "bg-[#FF7A7F]";
+  const colour = share === null ? "bg-line" : share >= good ? "bg-success" : share >= good - 0.1 ? "bg-[#FFB020]" : "bg-danger";
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="text-feature-muted">{label}</span>
-        <span className="tl-num font-semibold">{value ?? (percent === null ? "—" : `${percent}%`)}</span>
+        <span className="text-ink">{label}</span>
+        <span className="tl-num font-extrabold text-ink">{value ?? (percent === null ? "—" : `${percent}%`)}</span>
       </div>
-      <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-feature-line">
+      <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-muted">
         <div className={`h-1.5 rounded-full ${colour}`} style={{ width: `${share === null ? 0 : Math.max(2, Math.min(100, share * 100))}%` }} />
       </div>
-      <p className="mt-1.5 text-xs text-feature-muted">{note}</p>
+      <p className="mt-1.5 text-xs text-ink-subtle">{note}</p>
     </div>
   );
 }

@@ -1568,4 +1568,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Pickup code';
+
+  @override
+  String get pickupCodeHint => 'Show it at the counter';
 }

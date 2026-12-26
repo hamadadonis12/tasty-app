@@ -55,6 +55,8 @@ export type OrderDriver = {
   pickup_eta_at: string | null;
   stage: string | null;
   stage_label: string | null;
+  /** Masked calls: whether a call can go through TastyLife at all. */
+  contact?: { available: boolean; method?: string; reason?: string };
 };
 
 export type OrderSummary = {
@@ -78,6 +80,8 @@ export type OrderSummary = {
   branch?: { id: string; name: string } | null;
   /** paid, awaiting_payment, cash_on_delivery, refund_required or refunded. */
   payment_state?: string;
+  /** cash, mpesa, orange_money or airtel_money. */
+  payment_method?: string;
   /** Ordered for later (G-124): the time the customer chose. */
   scheduled_for?: string | null;
   /** While still scheduled: about when the kitchen gets it. */
@@ -293,3 +297,22 @@ export const WEEKDAYS = [
   "Saturday",
   "Sunday",
 ];
+
+/** GET /owner/orders/{order}/detail: the redesigned order page's extra facts. */
+export type OrderPageDetail = {
+  restaurant_money: {
+    subtotal_centimes: number;
+    restaurant_offers_centimes: number;
+    fee_centimes: number;
+    fee_percent: number | null;
+    receives_centimes: number;
+  };
+  timeline: { status: string; at: string | null; by: string | null }[];
+  driver: { photo_url: string | null; rating: number | null; rating_count: number; pickup_code: string | null } | null;
+  approach: {
+    driver: { lat: number; lng: number; fresh: boolean } | null;
+    branch: { lat: number; lng: number } | null;
+  } | null;
+  support: { phone: string | null; whatsapp: string | null; email: string | null };
+  customer_orders_here: number;
+};

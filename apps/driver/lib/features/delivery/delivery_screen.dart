@@ -621,6 +621,37 @@ class _PickupCard extends StatelessWidget {
     return _Card(
       title: l.pickUp,
       children: [
+        if (delivery.pickupCode != null)
+          KeyedSubtree(
+            key: const Key('pickup-code'),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: TastyColors.brandOrangeSoft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.pickupCodeTitle, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(l.pickupCodeHint, style: const TextStyle(fontSize: 12, color: TastyColors.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    delivery.pickupCode!,
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 4, fontFeatures: [FontFeature.tabularFigures()]),
+                  ),
+                ],
+              ),
+            ),
+          ),
         DriverDetailRow(
           icon: Icons.storefront_outlined,
           label: l.restaurant,

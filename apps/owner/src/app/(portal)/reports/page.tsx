@@ -166,7 +166,7 @@ export default async function ReportsPage({
               >
                 {t("reports.presetCustom")}
               </summary>
-              <div className="absolute right-0 z-20 mt-2 w-max rounded-panel border border-line bg-surface p-4 shadow-lg">
+              <div className="absolute right-0 z-20 mt-2 w-max rounded-panel border bg-surface p-4 shadow-lg">
                 {rangeForm({ from: shownFrom, to: shownTo }, {})}
               </div>
             </details>
@@ -180,7 +180,7 @@ export default async function ReportsPage({
         </div>
       </header>
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-[1.25rem] border border-line bg-surface sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-panel border bg-surface sm:grid-cols-3 lg:grid-cols-5">
         {figures.map((f) => {
           const good = f.delta && f.delta.tone !== "flat" ? (f.delta.tone === "up") !== Boolean(f.worseWhenUp) : null;
           return (
@@ -200,7 +200,7 @@ export default async function ReportsPage({
       </dl>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] [&>*]:min-w-0">
-        <section aria-labelledby="sales-per-day" className="rounded-[1.25rem] border border-line bg-surface p-6">
+        <section aria-labelledby="sales-per-day" className="rounded-panel border bg-surface p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="sales-per-day" className="text-[1.0625rem] font-semibold text-ink">
               {t("reports.salesPerDay")}
@@ -226,7 +226,7 @@ export default async function ReportsPage({
         </section>
 
         {report.busy_hours && (
-          <section aria-labelledby="busy-hours" className="rounded-[1.25rem] border border-line bg-surface p-6">
+          <section aria-labelledby="busy-hours" className="rounded-panel border bg-surface p-6">
             <h2 id="busy-hours" className="mb-4 text-[1.0625rem] font-semibold text-ink">
               {t("reports.busyHours")}
             </h2>
@@ -235,7 +235,7 @@ export default async function ReportsPage({
         )}
       </div>
 
-      <section aria-labelledby="dishes" className="overflow-hidden rounded-[1.25rem] border border-line bg-surface">
+      <section aria-labelledby="dishes" className="overflow-hidden rounded-panel border bg-surface">
         <h2 id="dishes" className="px-6 pb-2 pt-5 text-[1.0625rem] font-semibold text-ink">
           {t("reports.bestDishes")}
         </h2>

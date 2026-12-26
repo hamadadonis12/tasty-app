@@ -444,5 +444,7 @@
   "shiftTomorrow": "makelela",
   "shiftNoneBooked": "Kakuena mudimu mulongolola to",
   "shiftOnlyDuring": "{fleet} udi ukutumina ma commande anu mu bikondo bia mudimu webe bilongolola.",
-  "shiftMore": "{count, plural, =1{Mudimu 1 mukuabu lumingu elu} other{Midimu {count} mikuabu lumingu elu}}"
+  "shiftMore": "{count, plural, =1{Mudimu 1 mukuabu lumingu elu} other{Midimu {count} mikuabu lumingu elu}}",
+  "pickupCodeTitle": "Code wa kuangata",
+  "pickupCodeHint": "Muleja ku comptoir"
 }

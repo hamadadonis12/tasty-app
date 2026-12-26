@@ -70,7 +70,7 @@ export default async function ReviewsPage({
       {branch.isAll && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
 
       <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] [&>*]:min-w-0">
-        <section aria-label={t("reviews.summary")} className="rounded-[1.25rem] border border-line bg-surface p-6 lg:sticky lg:top-[calc(var(--tl-topbar-height)+1.5rem)]">
+        <section aria-label={t("reviews.summary")} className="rounded-panel border bg-surface p-6 lg:sticky lg:top-[calc(var(--tl-topbar-height)+1.5rem)]">
           <p className="tl-display tl-num text-[3rem] font-semibold leading-none text-ink">
             {summary.average === null ? "—" : summary.average.toFixed(1)}
             {summary.average !== null && <span className="text-[1.5rem] text-brand"> ★</span>}

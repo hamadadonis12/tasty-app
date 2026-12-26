@@ -121,6 +121,8 @@ ActiveDelivery deliveryFixture({
       'lat': -4.3167,
       'lng': 15.3,
       'phone': '+243820000000',
+      // Shown until the food is collected, as the API does.
+      if (!parsed.hasCustomerOrder) 'code': '4821',
     },
     'dropoff': parsed.hasCustomerOrder
         ? {

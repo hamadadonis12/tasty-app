@@ -444,5 +444,7 @@
   "shiftTomorrow": "lobi",
   "shiftNoneBooked": "Mosala moko te ebongisami",
   "shiftOnlyDuring": "{fleet} etindelaka yo ba commande kaka na ntango ya mosala na yo oyo ebongisami.",
-  "shiftMore": "{count, plural, =1{Mosala 1 mosusu poso oyo} other{Mosala {count} misusu poso oyo}}"
+  "shiftMore": "{count, plural, =1{Mosala 1 mosusu poso oyo} other{Mosala {count} misusu poso oyo}}",
+  "pickupCodeTitle": "Code ya kozwa",
+  "pickupCodeHint": "Lakisa yango na comptoir"
 }

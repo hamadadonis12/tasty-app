@@ -18,6 +18,8 @@ export function Popover({
   width = "w-80",
   buttonClassName = "relative inline-flex min-h-10 items-center gap-2 rounded-control px-2.5 text-sm font-medium text-ink-muted hover:bg-muted hover:text-ink",
   title,
+  up = false,
+  boxClassName = "relative",
 }: {
   label: string;
   button: React.ReactNode;
@@ -27,6 +29,9 @@ export function Popover({
   width?: string;
   buttonClassName?: string;
   title?: string;
+  /** Opens above the button (the side bar's person card). */
+  up?: boolean;
+  boxClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -48,7 +53,7 @@ export function Popover({
   }, [open]);
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={boxClassName}>
       <button
         type="button"
         aria-label={label}
@@ -64,7 +69,7 @@ export function Popover({
           onClick={(event) => {
             if ((event.target as HTMLElement).closest("a")) setOpen(false);
           }}
-          className={`tl-fade-in absolute top-full z-50 mt-2 ${width} max-w-[calc(100vw-1.5rem)] rounded-panel border border-line bg-surface p-2 shadow-md ${
+          className={`tl-fade-in absolute z-50 ${up ? "bottom-full mb-2" : "top-full mt-2"} ${width} max-w-[calc(100vw-1.5rem)] rounded-panel border bg-surface p-2 text-ink shadow-md ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >

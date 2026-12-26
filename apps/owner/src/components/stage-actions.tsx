@@ -54,6 +54,7 @@ export function StageActions({
   layout = "page",
   preparationMinutes = 15,
   suggested = false,
+  show = "all",
 }: {
   orderId: string;
   stages: string[];
@@ -64,6 +65,8 @@ export function StageActions({
   preparationMinutes?: number;
   /** The start is a suggestion from this branch's recent similar orders: said under the stepper. */
   suggested?: boolean;
+  /** On the order page the next steps sit in the header and Cancel in the timing card. */
+  show?: "all" | "forward" | "cancel";
 }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -284,17 +287,43 @@ export function StageActions({
     );
   }
 
+  const shown = show === "forward" ? forward : show === "cancel" ? (canCancel ? ["cancelled"] : []) : stages;
+  if (shown.length === 0) return null;
+
+  if (show === "cancel") {
+    return (
+      <div className="space-y-2">
+        {!cancelling && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => move("cancelled")}
+            className="min-h-11 w-full rounded-control border border-red-300 bg-danger-soft/60 px-4 text-sm font-bold text-danger hover:bg-danger-soft disabled:opacity-60"
+          >
+            {t("order.cancelOrder")}
+          </button>
+        )}
+        {cancelForm}
+        {feedback}
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2">
+    <div className={show === "forward" ? "flex flex-col items-end gap-2" : "space-y-2"}>
       <div className="flex flex-wrap gap-2">
-        {stages.map((stage) => (
+        {shown.map((stage, index) => (
           <button
             key={stage}
             type="button"
             disabled={pending}
             onClick={() => move(stage)}
-            className={`min-h-10 rounded-control px-4 text-sm font-semibold disabled:opacity-60 ${
-              stage === "cancelled" ? "border border-red-300 bg-surface text-danger hover:bg-danger-soft" : "bg-primary text-on-primary"
+            className={`min-h-11 rounded-control px-5 text-sm font-bold disabled:opacity-60 ${
+              stage === "cancelled"
+                ? "border border-red-300 bg-surface text-danger hover:bg-danger-soft"
+                : index === 0
+                  ? "bg-primary text-on-primary hover:bg-primary-hover"
+                  : "border border-line-strong bg-surface text-ink hover:bg-muted"
             }`}
           >
             {pending ? t("common.working") : label(stage)}

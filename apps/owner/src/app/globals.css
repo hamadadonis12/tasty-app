@@ -139,6 +139,8 @@
   --color-ink-subtle: var(--tl-text-subtle);
   --color-black: var(--tl-text);
   --color-white: var(--tl-surface);
+  /* Real white, for text on panels that stay dark in both themes (side bar, driver card). */
+  --color-snow: #ffffff;
   --color-brand: var(--tl-brand);
   --color-brand-hover: var(--tl-brand-hover);
   --color-brand-soft: var(--tl-brand-soft);
@@ -354,10 +356,10 @@
   /* A page title, and the quiet line under it. */
   .tl-title {
     font-family: var(--font-display);
-    font-size: 1.5rem;
-    line-height: 1.2;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.7px;
   }
 
   .tl-display {
@@ -526,6 +528,242 @@
  * so the browser prints a narrow strip as long as the order rather than an
  * A4 sheet; the rest of the page is hidden in print by `print:hidden`.
  */
+/*
+ * Portal redesign kit (Dec 2026): the approved design's warm glowing page,
+ * glass panels with 20 px corners and a soft shadow, the dark side bar, the
+ * glass top bar, figure cards and round pills. Shared look with the logistics
+ * and admin portals.
+ */
+:root {
+  --kit-ground: radial-gradient(900px 620px at 88% -8%, rgba(255, 153, 48, 0.3), transparent 62%),
+    radial-gradient(760px 560px at 8% 108%, rgba(255, 186, 120, 0.34), transparent 60%),
+    radial-gradient(640px 420px at 46% 42%, rgba(255, 255, 255, 0.65), transparent 70%), #ece6df;
+  --kit-glass: rgba(255, 255, 255, 0.58);
+  --kit-glass-line: rgba(255, 255, 255, 0.8);
+  --kit-field: #ffffff;
+  --kit-field-line: #e9e4de;
+  --kit-seg: #ece7e1;
+  --kit-muted: #6b655f;
+  --kit-dark: #141414;
+  --kit-row: rgba(20, 20, 20, 0.06);
+}
+:root[data-theme="dark"] {
+  --kit-ground: radial-gradient(900px 620px at 88% -8%, rgba(255, 153, 48, 0.14), transparent 62%),
+    radial-gradient(760px 560px at 8% 108%, rgba(255, 186, 120, 0.1), transparent 60%), #0e0d0c;
+  --kit-glass: rgba(28, 26, 24, 0.72);
+  --kit-glass-line: rgba(255, 255, 255, 0.07);
+  --kit-field: #1a1917;
+  --kit-field-line: #2c2a27;
+  --kit-seg: #1d1b19;
+  --kit-muted: #a89e93;
+  --kit-dark: #2a2016;
+  --kit-row: rgba(255, 255, 255, 0.07);
+}
+html {
+  background-color: #ece6df;
+}
+:root[data-theme="dark"] {
+  background-color: #0e0d0c;
+}
+body {
+  min-height: 100dvh;
+  background: var(--kit-ground);
+  background-attachment: fixed;
+}
+.rounded-panel.bg-surface,
+.tl-panel {
+  background: var(--kit-glass);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border-color: var(--kit-glass-line);
+  box-shadow: 0 10px 30px rgba(60, 40, 20, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+:root[data-theme="dark"] .rounded-panel.bg-surface,
+:root[data-theme="dark"] .tl-panel {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.tl-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--kit-glass-line);
+  background: color-mix(in srgb, var(--kit-glass) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+.tl-crumbs {
+  font-size: 13px;
+  color: var(--kit-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  min-width: 150px;
+}
+.tl-crumbs a {
+  text-decoration: none;
+}
+.tl-crumbs a:hover {
+  color: var(--tl-text);
+}
+.tl-search {
+  height: 40px;
+  border-radius: 12px;
+  background: var(--kit-field);
+  border: 1px solid var(--kit-field-line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--kit-muted);
+  font-size: 13px;
+}
+.tl-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--tl-text);
+  font: inherit;
+}
+.tl-dropdown {
+  position: absolute;
+  top: 46px;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: var(--kit-field);
+  border: 1px solid var(--kit-field-line);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(40, 25, 10, 0.16);
+  padding: 6px;
+}
+.tl-dropdown a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.tl-dropdown a:hover,
+.tl-dropdown a[aria-selected="true"] {
+  background: var(--tl-surface-muted);
+}
+.tl-btn-quiet {
+  height: 36px;
+  border: 1px solid var(--kit-field-line);
+  border-radius: 10px;
+  background: var(--kit-field);
+  color: var(--tl-text);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.tl-rail-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-decoration: none;
+  color: #bdb4aa;
+  font-weight: 500;
+}
+.tl-rail-link:hover {
+  background: #1a1a1b;
+  color: #fff;
+}
+.tl-rail-link[aria-current="page"] {
+  background: #232325;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 #ff9930;
+}
+.tl-rail-section {
+  font-size: 11px;
+  color: #6e6862;
+  padding: 12px 10px 4px;
+  font-weight: 700;
+}
+.tl-rail-badge {
+  margin-left: auto;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  line-height: 18px;
+  background: #ff9930;
+  color: #141414;
+}
+.tl-kpi {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tl-kpi-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kit-muted);
+}
+.tl-kpi-value {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tl-kpi.is-dark {
+  background: var(--kit-dark);
+  color: #fff;
+  border: 0;
+}
+.tl-kpi.is-dark .tl-kpi-label {
+  color: #bdb4aa;
+}
+.tl-seg {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--kit-seg);
+  border-radius: 12px;
+  padding: 3px;
+}
+.tl-seg > a,
+.tl-seg > button {
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kit-muted);
+  padding: 7px 12px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tl-seg > [aria-current="page"],
+.tl-seg > [aria-pressed="true"],
+.tl-seg > [aria-selected="true"] {
+  background: var(--kit-field);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+  color: var(--tl-text);
+}
+
 @page ticket {
   size: 80mm auto;
   margin: 3mm;

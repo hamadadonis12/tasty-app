@@ -2141,5 +2141,13 @@
         "type": "int"
       }
     }
+  },
+  "pickupCodeTitle": "Pickup code",
+  "@pickupCodeTitle": {
+    "description": "Title of the pickup-code box on the restaurant card"
+  },
+  "pickupCodeHint": "Show it at the counter",
+  "@pickupCodeHint": {
+    "description": "Under the pickup code: the restaurant checks it before handing over the food"
   }
 }

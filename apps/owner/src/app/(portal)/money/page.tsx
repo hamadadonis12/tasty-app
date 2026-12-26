@@ -136,7 +136,7 @@ export default async function MoneyPage() {
           </dl>
         </section>
 
-        <section aria-labelledby="weekly-sales" className="rounded-[1.25rem] border border-line bg-surface p-6">
+        <section aria-labelledby="weekly-sales" className="rounded-panel border bg-surface p-6">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="weekly-sales" className="text-[1.0625rem] font-semibold text-ink">
               {t("money.weeklySales")}

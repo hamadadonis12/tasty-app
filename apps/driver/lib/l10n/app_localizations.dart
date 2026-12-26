@@ -2773,6 +2773,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 more shift this week} other{{count} more shifts this week}}'**
   String shiftMore(int count);
+
+  /// Title of the pickup-code box on the restaurant card
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup code'**
+  String get pickupCodeTitle;
+
+  /// Under the pickup code: the restaurant checks it before handing over the food
+  ///
+  /// In en, this message translates to:
+  /// **'Show it at the counter'**
+  String get pickupCodeHint;
 }
 
 class _AppLocalizationsDelegate

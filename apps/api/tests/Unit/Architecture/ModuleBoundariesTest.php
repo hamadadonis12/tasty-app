@@ -260,11 +260,15 @@ final class ModuleBoundariesTest extends TestCase
         // Pausing, special days and automatic acceptance (restaurant ops).
         'Api/V1/Owner/OperationsController.php' => 'Catalogue',
         'Api/V1/Owner/OrderController.php' => 'Ordering',
+        // The redesigned order page's extra facts: fee, timeline, driver, approach.
+        'Api/V1/Owner/OrderDetailController.php' => 'Reporting',
         'Api/V1/Owner/ProfileController.php' => 'Catalogue',
         'Api/V1/Owner/ReportController.php' => 'Reporting',
         'Api/V1/Owner/ResolvesOwnerBranch.php' => 'Catalogue',
         'Api/V1/Owner/RestaurantController.php' => 'Catalogue',
         'Api/V1/Owner/ReviewController.php' => 'Catalogue',
+        // The restaurant portal's search: orders and dishes (portal redesign).
+        'Api/V1/Owner/SearchController.php' => 'Reporting',
         'Api/V1/Owner/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Owner/StaffController.php' => 'Catalogue',
         'Api/V1/Partner/PartnerMenuController.php' => 'Partners',

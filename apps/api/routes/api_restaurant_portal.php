@@ -9,6 +9,7 @@ use App\Http\Api\V1\Owner\MenuBulkController as OwnerMenuBulkController;
 use App\Http\Api\V1\Owner\OfferController as OwnerOfferController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\ReviewController as OwnerReviewController;
+use App\Http\Api\V1\Owner\SearchController as OwnerSearchController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -37,6 +38,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('branches/{branch}/reports/export', [OwnerReportController::class, 'export'])->middleware(['read-replica', 'throttle:exports'])
             ->where('branch', '[0-9a-fA-F-]{36}|all')->name('branches.reports.export');
+
+        // The top bar's search: orders and dishes (portal redesign).
+        Route::get('branches/{branch}/search', OwnerSearchController::class)->where('branch', '[0-9a-fA-F-]{36}|all')->middleware('throttle:60,1')->name('branches.search');
 
         Route::get('branches/{branch}/reviews', [OwnerReviewController::class, 'index'])
             ->where('branch', '[0-9a-fA-F-]{36}|all')->name('reviews.index');

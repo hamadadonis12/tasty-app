@@ -2,12 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useT } from "@/components/i18n-provider";
 import { Icon, type IconName } from "@/components/icons";
 import { activeHref } from "@/lib/active-nav";
 import { readPending, readPendingOnServer, subscribePending } from "@/lib/pending-store";
+import { Popover } from "@/components/menus";
+import { TopSearch } from "@/components/top-search";
+
+type Crumb = { label: string; href?: string };
+const CrumbContext = createContext<(crumbs: Crumb[] | null) => void>(() => undefined);
+
+/** A page names the last steps of its breadcrumb (an order's reference, a dish). */
+export function SetCrumbs({ crumbs }: { crumbs: Crumb[] }) {
+  const set = useContext(CrumbContext);
+  const key = JSON.stringify(crumbs);
+  useEffect(() => {
+    set(JSON.parse(key) as Crumb[]);
+    return () => set(null);
+  }, [key, set]);
+  return null;
+}
 
 export type ShellItem = {
   href: string;
@@ -42,6 +58,10 @@ export function AppShell({
   topLeft,
   topRight,
   below,
+  branchPicker,
+  person,
+  badges = {},
+  searchBranch,
   children,
 }: {
   brandName: string;
@@ -52,8 +72,18 @@ export function AppShell({
   topLeft?: React.ReactNode;
   topRight?: React.ReactNode;
   below?: React.ReactNode;
+  /** The branch switcher under the restaurant's name in the side bar. */
+  branchPicker?: React.ReactNode;
+  /** The person signed in, at the bottom of the side bar, with their menu. */
+  person?: { name: string; detail?: string; menu: React.ReactNode };
+  /** Counts beside entries, by address ("/reviews": replies waiting). */
+  badges?: Record<string, number>;
+  /** The branch the top bar's search looks in ("all" for every branch). */
+  searchBranch?: string;
   children: React.ReactNode;
 }) {
+  const [crumbs, setCrumbsState] = useState<Crumb[] | null>(null);
+  const setCrumbs = useCallback((next: Crumb[] | null) => setCrumbsState(next), []);
   const t = useT();
   const pathname = usePathname();
   const [more, setMore] = useState(false);
@@ -73,70 +103,99 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [more]);
 
-  const badge = (href: string) => (href === "/orders" && pending > 0 ? pending : null);
+  const badge = (href: string) => (href === "/orders" ? (pending > 0 ? pending : null) : (badges[href] ?? 0) > 0 ? badges[href]! : null);
+  const current = active === null ? null : (all.find((i) => i.href === active) ?? null);
+  const trail: Crumb[] = [...(current && current.href !== "/" ? [{ label: current.label, href: current.href }] : current ? [{ label: current.label }] : []), ...(crumbs ?? [])];
   const phoneItems = PHONE_BAR.map((href) => all.find((i) => i.href === href)).filter((i): i is ShellItem => Boolean(i));
 
   return (
+    <CrumbContext.Provider value={setCrumbs}>
     <div className="flex w-full flex-1">
-      {/* Computers and tablets: the dark side menu of the portal redesign (Dec 2026). */}
+      {/* Computers and tablets: the side bar of the approved design (portal redesign, Dec 2026). */}
       <aside
         aria-label={t("shell.mainNav")}
-        className="sticky top-0 hidden h-dvh w-[var(--tl-rail-wide)] shrink-0 flex-col overflow-y-auto bg-[#141414] px-3 py-5 text-[#ede7e0] md:flex print:hidden"
+        className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col gap-px overflow-y-auto bg-[#0f0f10] px-3 py-[18px] text-[#ede7e0] md:flex print:hidden"
       >
-        <Link href="/" className="flex items-center gap-2.5 px-2 pb-5" aria-label={`${brandName}, ${brandDetail}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-light.png" alt="" width={48} height={40} className="h-10 w-12" />
-          <span className="min-w-0">
-            <span className="block truncate text-[0.9375rem] font-bold text-white">{brandName}</span>
-            <span className="block truncate text-xs text-[#a39a90]">{brandDetail}</span>
-          </span>
-        </Link>
-        <nav className="flex flex-col gap-4">
+        <div className="flex items-center gap-2.5 px-2 pt-0.5 pb-3.5">
+          <Link href="/" aria-label={brandName} className="shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-light.png" alt="" width={46} height={38} className="h-[38px] w-auto" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-extrabold text-snow">{brandName}</div>
+            {branchPicker ?? <div className="truncate text-[11px] text-[#8c847b]">{brandDetail}</div>}
+          </div>
+        </div>
+        <nav className="flex flex-col gap-px">
           {groups.map((group, index) => (
-            <div key={group.label ?? index}>
-              {group.label && <p className="px-3 pb-1 text-[0.75rem] font-medium text-[#8c847b]">{group.label}</p>}
-              <ul className="flex flex-col gap-0.5">
-                {group.items.map((item) => {
-                  const current = item.href === active;
-                  const count = badge(item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={current ? "page" : undefined}
-                        className={`flex min-h-10 items-center gap-2.5 rounded-control px-3 text-sm transition-colors motion-reduce:transition-none ${
-                          current ? "bg-[#2a2a2a] font-bold text-white" : "font-medium text-[#c9c0b6] hover:bg-[#1f1f1f] hover:text-white"
-                        }`}
-                      >
-                        <Icon name={item.icon} size={18} className="shrink-0" />
-                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                        {count !== null && <Count value={count} />}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+            <div key={group.label ?? index} className="flex flex-col gap-px">
+              {group.label && <p className="tl-rail-section m-0">{group.label}</p>}
+              {group.items.map((item) => {
+                const isCurrent = item.href === active;
+                const count = badge(item.href);
+                return (
+                  <Link key={item.href} href={item.href} aria-current={isCurrent ? "page" : undefined} className="tl-rail-link">
+                    <Icon name={item.icon} size={17} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {count !== null && <span className="tl-rail-badge tabular-nums">{count > 99 ? "99+" : count}</span>}
+                  </Link>
+                );
+              })}
             </div>
           ))}
         </nav>
+        <div className="flex-1" />
+        {person && (
+          <Popover
+            label={t("shell.userMenu")}
+            up
+            align="left"
+            width="w-[224px]"
+            boxClassName="relative mt-3"
+            buttonClassName="flex w-full items-center gap-2.5 rounded-[14px] bg-[#1a1a1b] p-2.5 text-left"
+            button={
+              <>
+                <span aria-hidden="true" className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#ff9930] text-[13px] font-extrabold text-[#141414]">
+                  {person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "·"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-bold text-snow">{person.name}</span>
+                  {person.detail && <span className="block truncate text-[11px] text-[#8c847b]">{person.detail}</span>}
+                </span>
+              </>
+            }
+          >
+            {person.menu}
+          </Popover>
+        )}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur print:hidden">
-          <div className="flex min-h-16 items-center gap-3 px-3 sm:px-4 lg:gap-5 lg:px-6">
-            <Link href="/" className="flex shrink-0 items-center md:hidden" aria-label={`${brandName}, ${brandDetail}`}>
+        <header className="sticky top-0 z-30 print:hidden">
+          <div className="tl-topbar max-md:px-3">
+            <Link href="/" className="flex shrink-0 items-center md:hidden" aria-label={brandName}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo.png" alt="" width={48} height={40} className="h-10 w-12 dark:hidden" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo-light.png" alt="" width={48} height={40} className="hidden h-10 w-12 dark:block" />
             </Link>
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">{topLeft}</div>
-            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">{topRight}</div>
+            <nav aria-label={t("shell.breadcrumb")} className="tl-crumbs truncate max-lg:hidden">
+              <span>{brandName}</span>
+              {trail.map((crumb, i) => (
+                <span key={`${crumb.label}-${i}`}>
+                  {" / "}
+                  {crumb.href && i < trail.length - 1 ? <Link href={crumb.href}>{crumb.label}</Link> : <span aria-current={i === trail.length - 1 ? "page" : undefined}>{crumb.label}</span>}
+                </span>
+              ))}
+            </nav>
+            {searchBranch && <TopSearch branch={searchBranch} />}
+            <div className="ml-auto flex min-w-0 items-center gap-2">{topLeft}</div>
+            <div className="flex shrink-0 items-center gap-1">{topRight}</div>
           </div>
           {below}
         </header>
 
-        <main className="mx-auto w-full max-w-[90rem] flex-1 space-y-6 px-3 pb-[calc(var(--tl-bottombar-height)+1.5rem)] pt-5 sm:px-4 md:px-6 md:pb-8 lg:px-8 lg:pt-7 print:max-w-none print:p-0">
+        <main className="w-full flex-1 space-y-4 px-3 pb-[calc(var(--tl-bottombar-height)+1.5rem)] pt-[22px] sm:px-4 md:px-7 md:pb-8 print:max-w-none print:p-0">
           {children}
         </main>
       </div>
@@ -207,6 +266,7 @@ export function AppShell({
         </div>
       )}
     </div>
+    </CrumbContext.Provider>
   );
 }
 

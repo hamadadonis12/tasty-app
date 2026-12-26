@@ -1587,4 +1587,10 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get pickupCodeTitle => 'Code de retrait';
+
+  @override
+  String get pickupCodeHint => 'Montrez-le au comptoir';
 }
