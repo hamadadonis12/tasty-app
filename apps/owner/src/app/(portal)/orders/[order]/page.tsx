@@ -13,6 +13,7 @@ import { AutoPrintToggle, PrintTicketButton } from "@/components/print-ticket";
 import { SetCrumbs } from "@/components/app-shell";
 import { OrderHelp } from "@/components/order-help";
 import { ApproachMap } from "@/components/approach-map";
+import { CallButton, MessageButton, OrderContact } from "@/components/order-contact";
 import { mapTiles } from "@/lib/map-tiles";
 
 /** The time this page is drawn. Server-only; awaited so it reads as one input. */
@@ -92,6 +93,13 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
         <KitchenTicket order={order} t={t} locale={locale} qrSvg={await ticketQr(order.id)} />
       </div>
 
+      <OrderContact
+        orderId={order.id}
+        reference={order.reference}
+        hasDriver={!isPickup && Boolean(driver?.display_name)}
+        driverName={driver?.display_name ?? null}
+        customerName={order.customer_name ?? null}
+      >
       <div className="space-y-5 print:hidden">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-4">
@@ -206,10 +214,17 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               </>
             )}
 
-            <p className="mt-4 text-xs text-snow/55">
-              {/* The driver's own number is never shown. */}
-              {t("order.noMasking")}
-            </p>
+            {!isPickup && driver?.display_name && (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <CallButton orderId={order.id} who="driver" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-[#1E9E5A] text-sm font-bold text-snow disabled:opacity-50">
+                  {t("contact.callDriver")}
+                </CallButton>
+                <MessageButton thread="driver" className="inline-flex min-h-11 items-center justify-center rounded-control bg-snow/10 text-sm font-bold text-snow hover:bg-snow/15">
+                  {t("contact.message")}
+                </MessageButton>
+              </div>
+            )}
+            <p className="mt-3 text-xs text-snow/55">{t("contact.noNumbers")}</p>
           </section>
 
           {/* Column 2: what was ordered and the money. */}
@@ -441,6 +456,14 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                   <span className="block text-xs">{t("order.areaOnly")}</span>
                 </p>
               )}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <CallButton orderId={order.id} who="customer" className="inline-flex min-h-10 items-center justify-center rounded-control border border-line-strong bg-surface text-sm font-bold hover:bg-muted disabled:opacity-50">
+                  {t("contact.call", { name: "" }).trim()}
+                </CallButton>
+                <MessageButton thread="customer" className="inline-flex min-h-10 items-center justify-center rounded-control border border-line-strong bg-surface text-sm font-bold hover:bg-muted">
+                  {t("contact.message")}
+                </MessageButton>
+              </div>
               {order.status === "cancelled" && (
                 <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
                   <span className="font-bold">{t("order.cancelledBecause")}</span> {order.cancellation_message ?? "—"}
@@ -518,6 +541,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           </div>
         </div>
       </div>
+      </OrderContact>
     </>
   );
 }

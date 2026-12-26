@@ -93,7 +93,7 @@ export function BranchMapPicker({
         ref={holder}
         role="application"
         aria-label={t("setup.mapLabel")}
-        className="h-64 w-full overflow-hidden rounded-xl border border-black/15 bg-muted"
+        className="relative isolate z-0 h-64 w-full overflow-hidden rounded-xl border border-line-strong bg-muted"
       />
       <p className="text-xs text-black/65">{t("setup.mapHint")}</p>
     </div>

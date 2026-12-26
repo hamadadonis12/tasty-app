@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
+import { CallProvider } from "@/components/call-provider";
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useT } from "@/components/i18n-provider";
@@ -196,7 +198,8 @@ export function AppShell({
         </header>
 
         <main className="w-full flex-1 space-y-4 px-3 pb-[calc(var(--tl-bottombar-height)+1.5rem)] pt-[22px] sm:px-4 md:px-7 md:pb-8 print:max-w-none print:p-0">
-          {children}
+          {/* Calls ring and go on on every page (a driver calling the branch). */}
+          <CallProvider>{children}</CallProvider>
         </main>
       </div>
 

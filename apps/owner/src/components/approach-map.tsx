@@ -53,5 +53,5 @@ export function ApproachMap({
     };
   }, [driver, branch, tileUrl, attribution]);
 
-  return <div ref={holder} role="img" aria-label={label} className="h-44 w-full overflow-hidden rounded-2xl bg-snow/5" />;
+  return <div ref={holder} role="img" aria-label={label} className="relative isolate z-0 h-44 w-full overflow-hidden rounded-2xl bg-snow/5" />;
 }
