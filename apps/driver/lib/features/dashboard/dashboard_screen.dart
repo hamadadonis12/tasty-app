@@ -16,6 +16,7 @@ import '../session/driver_session.dart';
 import '../agreement/agreement_screen.dart';
 import '../cash/hand_in_cash_banner.dart';
 import '../shifts/shift_card.dart';
+import '../shifts/shift_request_sheet.dart';
 import '../earnings/earnings_screen.dart';
 import '../heatmap/busy_areas.dart';
 import '../shell/driver_menu.dart';
@@ -59,6 +60,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
     final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
     final profile = session.profile;
+    final company = profile?.company;
     final size = MediaQuery.sizeOf(context);
     final blocked = profile != null && !profile.kycStatus.permitsWork;
     final online = session.isOnline;
@@ -187,6 +189,18 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                   _EndedNotice(ended: session.endedNotice!, onDismiss: session.dismissEnded),
                 ],
 
+                // The delivery company paused the driver: say so and why (logistics portal redesign).
+                if (!blocked && company != null && company.paused) ...[
+                  const SizedBox(height: 14),
+                  DriverBanner(
+                    key: const Key('company-paused'),
+                    tone: BannerTone.warning,
+                    message: (company.pausedReason ?? '').isEmpty
+                        ? l.companyPaused(company.name)
+                        : l.companyPausedBecause(company.name, company.pausedReason ?? ''),
+                  ),
+                ],
+
                 // More cash held than the city's warning amount (B2).
                 if (!blocked && session.cashStatus != null && session.cashStatus!.needsHandIn) ...[
                   const SizedBox(height: 14),
@@ -196,7 +210,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                 // The shift the driver's fleet booked (fleet partners).
                 if (!blocked && ShiftCard.shows(session.shiftSchedule)) ...[
                   const SizedBox(height: 14),
-                  ShiftCard(schedule: session.shiftSchedule!),
+                  ShiftCard(schedule: session.shiftSchedule!, onRequest: () => showShiftRequestSheet(context)),
                 ],
 
                 if (!blocked) ...[

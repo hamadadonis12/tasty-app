@@ -338,6 +338,34 @@ class FakeDriverRepository implements DriverRepository {
     return shiftsResult ?? const Success(DriverShiftSchedule.empty);
   }
 
+  Result<ShiftChangeRequest>? askShiftChangeResult;
+  Result<List<DriverNotice>>? noticesResult;
+
+  @override
+  Future<Result<ShiftChangeRequest>> askShiftChange({required ShiftRequestKind kind, String? shiftId, String? day, String? note}) async {
+    calls.add('askShiftChange:${kind.wire}:${shiftId ?? day ?? ''}');
+    return askShiftChangeResult ??
+        Success(ShiftChangeRequest(id: 'request-1', kind: kind, status: ShiftRequestStatus.pending, day: day, note: note));
+  }
+
+  @override
+  Future<Result<void>> withdrawShiftRequest(String id) async {
+    calls.add('withdrawShiftRequest:$id');
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<List<DriverNotice>>> notices() async {
+    calls.add('notices');
+    return noticesResult ?? const Success(<DriverNotice>[]);
+  }
+
+  @override
+  Future<Result<void>> markNoticesRead() async {
+    calls.add('markNoticesRead');
+    return const Success<void>(null);
+  }
+
   @override
   Future<Result<DemandMap>> demandMap() async {
     calls.add('demand');

@@ -27,6 +27,7 @@ class DriverShift extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'checked_in_at' => 'datetime',
         ];
     }
 

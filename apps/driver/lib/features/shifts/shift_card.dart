@@ -11,9 +11,12 @@ import '../../l10n/app_localizations.dart';
 /// during booked shifts, the card says so, and says plainly when there is
 /// no shift at all. TastyLife's own drivers have no shifts and see nothing.
 class ShiftCard extends StatelessWidget {
-  const ShiftCard({super.key, required this.schedule, this.now});
+  const ShiftCard({super.key, required this.schedule, this.now, this.onRequest});
 
   final DriverShiftSchedule schedule;
+
+  /// Opens "Swap a shift or ask for a day off" (logistics portal redesign).
+  final VoidCallback? onRequest;
 
   /// For tests.
   final DateTime? now;
@@ -99,6 +102,20 @@ class ShiftCard extends StatelessWidget {
             if (warn) ...[
               const SizedBox(height: 6),
               Text(l.shiftOnlyDuring(fleet), key: const Key('shift-card-required'), style: TextStyle(color: foreground)),
+            ],
+            if (schedule.pendingRequests.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(l.shiftRequestsWaiting(schedule.pendingRequests.length.toString()), key: const Key('shift-card-waiting'), style: TextStyle(color: foreground, fontWeight: FontWeight.w700)),
+            ],
+            if (onRequest != null) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                key: const Key('shift-card-request'),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: foreground),
+                icon: const Icon(Icons.swap_horiz),
+                label: Text(l.shiftRequestOpen, style: const TextStyle(fontWeight: FontWeight.w800)),
+                onPressed: onRequest,
+              ),
             ],
           ],
         ),

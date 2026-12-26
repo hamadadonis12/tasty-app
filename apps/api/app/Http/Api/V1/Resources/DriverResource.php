@@ -76,6 +76,29 @@ final class DriverResource
                 'must_accept' => $agreements->mustAccept($driver),
             ],
             'payout_account' => app(PayoutAccounts::class)->inUse($driver)?->label,
+
+            // The delivery company the driver works for, or null for a
+            // TastyLife driver (logistics portal redesign): its name and
+            // number, and whether it paused the driver and why.
+            'company' => self::company($driver),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function company(Driver $driver): ?array
+    {
+        $fleet = $driver->getAttribute('fleet_partner_id') === null ? null : $driver->fleetPartner;
+        if ($fleet === null) {
+            return null;
+        }
+
+        return [
+            'name' => (string) $fleet->getAttribute('name'),
+            'phone' => $fleet->getAttribute('contact_phone'),
+            'contact_name' => $fleet->getAttribute('contact_name'),
+            'paused' => $driver->getAttribute('fleet_paused_at') !== null,
+            'paused_reason' => $driver->getAttribute('fleet_paused_reason'),
+            'shifts_required' => (bool) $fleet->getAttribute('require_shift'),
         ];
     }
 

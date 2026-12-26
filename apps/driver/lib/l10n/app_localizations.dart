@@ -2803,6 +2803,185 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Call the restaurant in the app'**
   String get callRestaurantInApp;
+  /// Shift card: open the swap / day off sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Swap a shift or ask for a day off'**
+  String get shiftRequestOpen;
+
+  /// Requests the company has not answered
+  ///
+  /// In en, this message translates to:
+  /// **'{count} request waiting for your company'**
+  String shiftRequestsWaiting(String count);
+
+  /// Sheet title
+  ///
+  /// In en, this message translates to:
+  /// **'Swap a shift or ask for a day off'**
+  String get shiftRequestTitle;
+
+  /// Who answers
+  ///
+  /// In en, this message translates to:
+  /// **'{fleet} answers in the app's messages.'**
+  String shiftRequestIntro(String fleet);
+
+  /// Segment
+  ///
+  /// In en, this message translates to:
+  /// **'Give a shift away'**
+  String get shiftRequestSwap;
+
+  /// Segment
+  ///
+  /// In en, this message translates to:
+  /// **'Day off'**
+  String get shiftRequestDayOff;
+
+  /// No shift to give away
+  ///
+  /// In en, this message translates to:
+  /// **'No booked shift to give away.'**
+  String get shiftRequestNoShifts;
+
+  /// Already asked
+  ///
+  /// In en, this message translates to:
+  /// **'Already asked'**
+  String get shiftRequestAlreadyAsked;
+
+  /// Pick a day
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the day'**
+  String get shiftRequestPickDay;
+
+  /// Note field
+  ///
+  /// In en, this message translates to:
+  /// **'Why (optional)'**
+  String get shiftRequestNote;
+
+  /// Send button
+  ///
+  /// In en, this message translates to:
+  /// **'Send to my company'**
+  String get shiftRequestSend;
+
+  /// Sending
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get shiftRequestSending;
+
+  /// Sent
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. Your company will answer in your messages.'**
+  String get shiftRequestSent;
+
+  /// Your requests
+  ///
+  /// In en, this message translates to:
+  /// **'Your requests'**
+  String get shiftRequestYours;
+
+  /// A swap request
+  ///
+  /// In en, this message translates to:
+  /// **'Give away {date} at {time}'**
+  String shiftRequestSwapLine(String date, String time);
+
+  /// A day off request
+  ///
+  /// In en, this message translates to:
+  /// **'Day off {day}'**
+  String shiftRequestDayOffLine(String day);
+
+  /// Status
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your company'**
+  String get shiftRequestPending;
+
+  /// Status
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get shiftRequestApproved;
+
+  /// Status
+  ///
+  /// In en, this message translates to:
+  /// **'Declined'**
+  String get shiftRequestDeclined;
+
+  /// Status
+  ///
+  /// In en, this message translates to:
+  /// **'Taken back'**
+  String get shiftRequestWithdrawn;
+
+  /// Withdraw
+  ///
+  /// In en, this message translates to:
+  /// **'Take back'**
+  String get shiftRequestTakeBack;
+
+  /// Inbox title
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get inboxTitle;
+
+  /// Empty inbox
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet. Your company's messages and answers to your requests show here.'**
+  String get inboxEmpty;
+
+  /// Unread count
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new'**
+  String inboxUnread(String count);
+
+  /// Menu subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Your delivery company'**
+  String get companyYourCompany;
+
+  /// Menu subtitle with phone
+  ///
+  /// In en, this message translates to:
+  /// **'Call {phone}'**
+  String companyCall(String phone);
+
+  /// Menu subtitle when paused
+  ///
+  /// In en, this message translates to:
+  /// **'Paused you for now'**
+  String get companyPausedShort;
+
+  /// Home banner
+  ///
+  /// In en, this message translates to:
+  /// **'{company} paused you. You get no orders until they resume you.'**
+  String companyPaused(String company);
+
+  /// Home banner with reason
+  ///
+  /// In en, this message translates to:
+  /// **'{company} paused you: {reason}. You get no orders until they resume you.'**
+  String companyPausedBecause(String company, String reason);
+
+  /// Last hand-in recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Last hand-in recorded: {amount}'**
+  String cashLastHandIn(String amount);
 }
 
 class _AppLocalizationsDelegate

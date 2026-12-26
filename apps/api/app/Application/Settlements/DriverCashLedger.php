@@ -282,6 +282,18 @@ final class DriverCashLedger implements DriverCash
             ->all();
     }
 
+    public function recentHandIns(int $driverId, int $limit = 5): array
+    {
+        return DriverCashEntry::query()->where('driver_id', $driverId)->whereIn('kind', ['handed_in', 'handed_to_fleet'])
+            ->orderByDesc('occurred_at')->orderByDesc('id')->limit($limit)->get()
+            ->map(fn (DriverCashEntry $e): array => [
+                'to' => $e->getAttribute('kind') === 'handed_to_fleet' ? 'company' : 'tastylife',
+                'amount_minor' => abs((int) $e->getAttribute('amount_minor')),
+                'currency' => (string) $e->getAttribute('currency'),
+                'at' => $e->getAttribute('occurred_at')?->toIso8601String(),
+            ])->values()->all();
+    }
+
     private function lock(int $driverId): void
     {
         DB::select('select pg_advisory_xact_lock(?, ?)', [self::LOCK_NAMESPACE, $driverId]);

@@ -155,6 +155,10 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Fleet/FleetDriverController.php' => 'Reporting',
         'Api/V1/Fleet/FleetLiveController.php' => 'Reporting',
         'Api/V1/Fleet/FleetMoneyController.php' => 'Reporting',
+        'Api/V1/Fleet/FleetInviteController.php' => 'Drivers',
+        // The logistics portal redesign: side bar, search, week, statements, support (Dec 2026).
+        'Api/V1/Fleet/FleetPortalController.php' => 'Reporting',
+        'Api/V1/Driver/DriverShiftController.php' => 'Drivers',
         'Api/V1/Admin/DriverLocationController.php' => 'Drivers',
         'Api/V1/Admin/DriverPayoutController.php' => 'Drivers',
         // The live operations map reads orders and drivers (close-out).
