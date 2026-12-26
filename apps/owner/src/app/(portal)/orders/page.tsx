@@ -38,6 +38,7 @@ export default async function OrdersPage({
   let orders: OrderSummary[];
   let total: number | null = null;
   let perPage = 25;
+  let laterCount: number | null = null;
 
   try {
     /*
@@ -45,7 +46,12 @@ export default async function OrdersPage({
      * tab pages (audit OP-07) - a branch's 26th order used to be invisible.
      */
     const filter = orderFilter(status);
-    const result = await apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${filter}&page=${page}&per_page=25`);
+    const [result, later] = await Promise.all([
+      apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${filter}&page=${page}&per_page=25`),
+      // How many are waiting for later, shown on the tab (agreed design).
+      apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${orderFilter("scheduled")}&page=1&per_page=1`).catch(() => null),
+    ]);
+    laterCount = later?.total ?? null;
     orders = result.items;
     total = result.total;
     perPage = result.perPage;
@@ -86,6 +92,7 @@ export default async function OrdersPage({
               {TABS.map((tab) => (
                 <Link key={tab} href={`/orders?status=${tab}`} aria-current={status === tab ? "page" : undefined}>
                   {t(`orders.tab.${tab}`)}
+                  {tab === "scheduled" && laterCount ? ` · ${laterCount}` : ""}
                 </Link>
               ))}
             </nav>

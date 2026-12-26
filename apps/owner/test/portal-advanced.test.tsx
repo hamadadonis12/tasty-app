@@ -240,7 +240,7 @@ describe("the menu table", () => {
   it("renders every dish in one table, and staff see prices they cannot change", async () => {
     answer({ [`/owner/branches/${BRANCH}/menu`]: { data: menu } }, ["owner.inventory.manage"]);
     view = await render(await MenuTablePage());
-    assert.match(view.text(), /Edit many at once/);
+    assert.match(view.text(), /Quick edit table/);
     assert.match(view.text(), /You can change availability here/);
     const price = view.get(`input[aria-label="Price of Lab Classic"]`) as HTMLInputElement;
     assert.equal(price.value, "8500");

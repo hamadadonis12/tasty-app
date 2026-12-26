@@ -55,6 +55,8 @@ export type OrderDriver = {
   pickup_eta_at: string | null;
   stage: string | null;
   stage_label: string | null;
+  /** The four digits the driver shows at the counter; null once collected. */
+  pickup_code?: string | null;
   /** Masked calls: whether a call can go through TastyLife at all. */
   contact?: { available: boolean; method?: string; reason?: string };
 };

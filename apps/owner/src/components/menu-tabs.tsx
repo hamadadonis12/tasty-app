@@ -6,9 +6,10 @@ import { myPermissions } from "@/lib/session";
 
 const TABS: { href: string; label: MessageKey; needs: string[] }[] = [
   { href: "/menu", label: "menuTabs.dishes", needs: ["owner.menu.manage", "owner.inventory.manage"] },
-  { href: "/menus", label: "nav.menus", needs: ["owner.menu.manage"] },
+  { href: "/menu-extras", label: "menuTabs.options", needs: ["owner.menu.manage"] },
+  { href: "/menu-extras?show=combos", label: "menuTabs.combos", needs: ["owner.menu.manage"] },
+  { href: "/menus", label: "menuTabs.menus", needs: ["owner.menu.manage"] },
   { href: "/menu-table", label: "menuTabs.table", needs: ["owner.menu.manage", "owner.inventory.manage"] },
-  { href: "/menu-extras", label: "nav.menuExtras", needs: ["owner.menu.manage"] },
 ];
 
 /**
@@ -23,21 +24,13 @@ export async function MenuTabs({ current }: { current: string }) {
 
   return (
     <nav aria-label={t("menuTabs.label")} className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-      <ul className="flex min-w-max gap-1.5">
+      <div className="tl-tabs min-w-max">
         {allowed.map((tab) => (
-          <li key={tab.href}>
-            <Link
-              href={tab.href}
-              aria-current={tab.href === current ? "page" : undefined}
-              className={`inline-flex min-h-9 items-center rounded-full px-4 text-sm font-semibold ${
-                tab.href === current ? "bg-ink text-surface" : "text-ink-muted hover:bg-muted hover:text-ink"
-              }`}
-            >
-              {t(tab.label)}
-            </Link>
-          </li>
+          <Link key={tab.href} href={tab.href} aria-current={tab.href === current ? "page" : undefined}>
+            {t(tab.label)}
+          </Link>
         ))}
-      </ul>
+      </div>
     </nav>
   );
 }

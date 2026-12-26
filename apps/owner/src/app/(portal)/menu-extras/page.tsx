@@ -20,7 +20,9 @@ const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
  * combos sold at one bundle price. These apply to every branch of the
  * restaurant, like the menu text.
  */
-export default async function MenuExtrasPage() {
+export default async function MenuExtrasPage(props: { searchParams?: Promise<{ show?: string }> } = {}) {
+  const combosOnly = (await props.searchParams)?.show === "combos";
+  const tab = combosOnly ? "/menu-extras?show=combos" : "/menu-extras";
   const t = await getT();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
@@ -29,7 +31,7 @@ export default async function MenuExtrasPage() {
     return (
       <>
         <PageHeader title={t("menu.title")}>
-          <MenuTabs current="/menu-extras" />
+          <MenuTabs current={tab} />
         </PageHeader>
         <ReadOnlyNotice text={t("common.readOnlyNotice")} />
         <Empty title={t("common.chooseBranch")} />
@@ -78,10 +80,12 @@ export default async function MenuExtrasPage() {
 
   return (
     <>
-      <PageHeader title={t("menu.title")} detail={t("extras.intro")}>
-        <MenuTabs current="/menu-extras" />
+      <PageHeader title={t("menu.title")} detail={combosOnly ? t("extras.combosIntro") : t("extras.intro")}>
+        <MenuTabs current={tab} />
       </PageHeader>
 
+      {!combosOnly && (
+        <>
       <section aria-labelledby="option-groups" className="overflow-hidden rounded-panel border bg-surface">
         <div className="px-5 pb-3 pt-5">
           <h2 id="option-groups" className="text-[1.0625rem] font-semibold text-ink">
@@ -121,6 +125,10 @@ export default async function MenuExtrasPage() {
         )}
       </section>
 
+        </>
+      )}
+
+      {combosOnly && (
       <Card title={t("extras.combos")}>
         {combos.length === 0 && <Empty title={t("extras.noCombos")} />}
         <ul className="space-y-3">
@@ -151,6 +159,10 @@ export default async function MenuExtrasPage() {
           dishes={dishes.map((d) => ({ id: d.id, name: d.name, price_centimes: d.price_centimes }))}
         />
       </Card>
+      )}
+
+      {!combosOnly && (
+        <>
 
       {categories.map((category) => (
         <Card key={category.id} title={category.name}>
@@ -215,6 +227,8 @@ export default async function MenuExtrasPage() {
           </ul>
         </Card>
       ))}
+        </>
+      )}
     </>
   );
 }

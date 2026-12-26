@@ -738,30 +738,78 @@ body {
 .tl-seg {
   display: inline-flex;
   gap: 2px;
-  background: var(--kit-seg);
-  border-radius: 12px;
-  padding: 3px;
+  background: var(--kit-glass);
+  border: 1px solid var(--kit-glass-line);
+  backdrop-filter: blur(20px);
+  border-radius: 14px;
+  padding: 4px;
 }
 .tl-seg > a,
 .tl-seg > button {
   border: 0;
   background: transparent;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--kit-muted);
-  padding: 7px 12px;
+  color: var(--tl-text);
+  padding: 8px 16px;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
 }
+.tl-seg > a:hover,
+.tl-seg > button:hover {
+  background: var(--kit-row);
+}
 .tl-seg > [aria-current="page"],
 .tl-seg > [aria-pressed="true"],
 .tl-seg > [aria-selected="true"] {
-  background: var(--kit-field);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  background: #141414;
+  color: #ffffff;
   font-weight: 700;
+}
+:root[data-theme="dark"] .tl-seg > [aria-current="page"],
+:root[data-theme="dark"] .tl-seg > [aria-pressed="true"],
+:root[data-theme="dark"] .tl-seg > [aria-selected="true"] {
+  background: #ff9930;
+  color: #141414;
+}
+
+@media (min-width: 1024px) {
+  .tl-menu-rail {
+    background: var(--kit-glass);
+    border: 1px solid var(--kit-glass-line);
+    backdrop-filter: blur(20px);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(60, 40, 20, 0.06);
+  }
+}
+
+/* Tabs under a page title (the menu's pages): a line under the current one. */
+.tl-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--tl-border);
+}
+.tl-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--tl-text-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.tl-tabs a:hover {
   color: var(--tl-text);
+}
+.tl-tabs a[aria-current="page"] {
+  color: var(--tl-text);
+  font-weight: 800;
+  border-bottom-color: var(--tl-text);
 }
 
 @page ticket {

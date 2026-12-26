@@ -213,10 +213,13 @@ describe("menu extras (G-125)", () => {
       },
     });
 
-    view = await render(await ExtrasPage());
+    // Combos have their own tab (agreed design); the marks are on Options and extras.
+    view = await render(await ExtrasPage({ searchParams: Promise.resolve({ show: "combos" }) }));
 
     assert.match(view.text(), /Lunch deal · 10 000 FC/);
     assert.match(view.text(), /Lab Classic \+ 2 × Fries/);
+    await view.unmount();
+    view = await render(await ExtrasPage());
     assert.equal((view.get('input[name="allergens"][value="gluten"]') as HTMLInputElement).checked, true);
     // Monday is ticked for the category.
     assert.equal((view.get('input[name="days"][value="0"]') as HTMLInputElement).checked, true);
@@ -241,7 +244,7 @@ describe("menu extras (G-125)", () => {
       return { body: { data: null } };
     });
 
-    view = await render(await ExtrasPage());
+    view = await render(await ExtrasPage({ searchParams: Promise.resolve({ show: "combos" }) }));
     const name = view.get('input[name="name"]') as HTMLInputElement;
     const price = view.get('input[name="price"]') as HTMLInputElement;
     const add = view.byText("Add combo", "button") as HTMLButtonElement;

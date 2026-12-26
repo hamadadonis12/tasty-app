@@ -9,6 +9,7 @@ use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\PreparationSuggestion;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Deliveries\PickupCode;
 use App\Domain\Disputes\DisputeReason;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -246,6 +247,10 @@ final class OwnerOrderResource
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
             'stage' => $delivery->stage->value,
             'stage_label' => $delivery->stage->label(),
+            // The code the driver shows at the counter, until the food is collected.
+            'pickup_code' => in_array($delivery->stage, [DeliveryStage::Assigned, DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant], true)
+                ? PickupCode::for((string) $delivery->public_id)
+                : null,
 
             /*
              * Contact only through the masking adapter, and only when one is
