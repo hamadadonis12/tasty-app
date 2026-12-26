@@ -13,6 +13,7 @@ use App\Http\Api\V1\Admin\DriverAgreementController as AdminDriverAgreementContr
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
 use App\Http\Api\V1\Admin\DriverPayoutController as AdminDriverPayoutController;
+use App\Http\Api\V1\Admin\DriversBoardController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\IntegrationController as AdminIntegrationController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
@@ -730,6 +731,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         });
 
         Route::get('drivers', [AdminDriverController::class, 'index'])->middleware('read-replica')->name('drivers.index');
+        // Drivers and delivery companies on one page (portal redesign).
+        Route::get('drivers/board', DriversBoardController::class)->middleware('read-replica')->name('drivers.board');
         // The driver agreement and payout accounts (tracker G-121). Before
         // drivers/{driver}.
         Route::get('drivers/agreements', [AdminDriverAgreementController::class, 'index'])->name('drivers.agreements.index');
