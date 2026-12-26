@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Orders\OrderStateMachine;
+use App\Application\Wallet\WalletAdjustments;
 use App\Domain\Accounts\Permission;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -53,11 +54,19 @@ final class OrderCancelController extends Controller
             'reason_code' => ['required', Rule::in(self::REASONS)],
             'who_pays' => ['required', Rule::in(['tastylife', 'restaurant', 'driver'])],
             'note' => ['required', 'string', 'min:5', 'max:500'],
+            // Whole order (cancelled, the payment goes back the way it came)
+            // or part of it (to the TastyLife wallet; the order stays).
+            'how_much' => ['nullable', Rule::in(['whole', 'part'])],
+            'amount_minor' => ['required_if:how_much,part', 'nullable', 'integer', 'min:1'],
         ]);
 
         $model = $this->inAdminCities(Order::query(), 'branch.city_id')->where('public_id', $order)
-            ->with(['branch.restaurant', 'delivery.driver'])
+            ->with(['branch.restaurant', 'delivery.driver', 'customer'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        if (($validated['how_much'] ?? 'whole') === 'part') {
+            return $this->part($request, $model, $validated);
+        }
 
         if (! $model->status->canTransitionTo(OrderStatus::Cancelled)) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('This order can no longer be cancelled.')]]);
@@ -148,6 +157,7 @@ final class OrderCancelController extends Controller
             'restaurant' => $r->order?->branch?->restaurant?->name,
             'customer' => $r->order?->customer?->name,
             'payment_method' => $r->order?->getRawOriginal('payment_method'),
+            'kind' => (string) $r->getAttribute('kind'),
             'reason_code' => $r->getAttribute('reason_code'),
             'who_pays' => $r->getAttribute('who_pays'),
             'note' => $r->getAttribute('note'),
@@ -170,7 +180,17 @@ final class OrderCancelController extends Controller
     {
         $this->requirePermission($request, Permission::AdminFinanceManage);
         $pending = $this->pending($cancelRequest, $request->user());
-        $model = $pending->order()->with(['branch.restaurant', 'delivery.driver'])->firstOrFail();
+        $model = $pending->order()->with(['branch.restaurant', 'delivery.driver', 'customer'])->firstOrFail();
+
+        if ($pending->getAttribute('kind') === 'part') {
+            $driver = $model->getRelationValue('delivery')?->getRelationValue('driver');
+            $whoPays = $pending->getAttribute('who_pays') === 'driver' && $driver === null ? 'tastylife' : (string) $pending->getAttribute('who_pays');
+            $this->givePart($model, $request->user(), (int) $pending->getAttribute('amount_minor'), $whoPays, (string) $pending->getAttribute('note'), $driver,
+                'approved-'.$pending->public_id, $pending);
+            $pending->update(['status' => 'approved', 'decided_by' => $request->user()->getKey(), 'decided_at' => now()]);
+
+            return ApiResponse::data(['id' => $pending->public_id, 'status' => 'approved', 'order_status' => $model->status->value]);
+        }
 
         if (! $model->status->canTransitionTo(OrderStatus::Cancelled)) {
             $pending->update(['status' => 'rejected', 'decided_by' => $request->user()->getKey(), 'decided_at' => now(), 'decision_note' => __('The order could no longer be cancelled.')]);
@@ -250,5 +270,96 @@ final class OrderCancelController extends Controller
         ], fn ($v) => $v !== null));
 
         return $cancelled;
+    }
+
+    /**
+     * Part of an order back to the customer's TastyLife wallet: mobile money
+     * takes back whole payments only. The order is not cancelled. Never more,
+     * with earlier parts, than the order's total; above the limit, without
+     * the finance permission, a second admin approves (as a whole cancel).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function part(Request $request, Order $model, array $validated): JsonResponse
+    {
+        $amount = (int) $validated['amount_minor'];
+        $total = (int) $model->getAttribute('total_centimes');
+        $currency = (string) ($model->getAttribute('currency') ?? 'CDF');
+        $given = (int) OrderCancelRequest::query()->where('order_id', $model->getKey())->where('kind', 'part')->where('status', 'approved')->sum('amount_minor');
+        if ($amount + $given > $total || ($given === 0 && $amount >= $total)) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['amount_minor' => [__('A part must be less than what is left of the order: :left.', ['left' => max(0, $total - $given)])]]);
+        }
+        if ($model->getRelationValue('customer') === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('This order has no customer account to give money back to.')]]);
+        }
+        $driver = $model->getRelationValue('delivery')?->getRelationValue('driver');
+        if ($validated['who_pays'] === 'driver' && $driver === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['who_pays' => [__('No driver has this order. Choose the restaurant or TastyLife.')]]);
+        }
+        $note = trim((string) $validated['note']);
+
+        if ($amount > self::limitFor($currency) && ! $request->user()->hasPermissionTo(Permission::AdminFinanceManage->value)) {
+            if (OrderCancelRequest::query()->where('order_id', $model->getKey())->where('status', 'pending')->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('A cancel and refund for this order is already waiting for approval.')]]);
+            }
+            $pending = OrderCancelRequest::create([
+                'order_id' => $model->getKey(), 'requested_by' => $request->user()->getKey(), 'kind' => 'part',
+                'reason_code' => $validated['reason_code'], 'who_pays' => $validated['who_pays'], 'note' => $note,
+                'amount_minor' => $amount, 'currency' => $currency,
+            ]);
+            $this->audit->record('order.part_refund_requested', $model, $request->user(), $note, null, [
+                'request' => $pending->public_id, 'who_pays' => $validated['who_pays'], 'amount_minor' => $amount, 'currency' => $currency,
+            ]);
+
+            return ApiResponse::data(['id' => (string) $model->getAttribute('public_id'), 'status' => $model->status->value, 'pending_approval' => true, 'request_id' => $pending->public_id], status: 202);
+        }
+
+        $done = OrderCancelRequest::create([
+            'order_id' => $model->getKey(), 'requested_by' => $request->user()->getKey(), 'kind' => 'part',
+            'reason_code' => $validated['reason_code'], 'who_pays' => $validated['who_pays'], 'note' => $note,
+            'amount_minor' => $amount, 'currency' => $currency, 'status' => 'approved',
+            'decided_by' => $request->user()->getKey(), 'decided_at' => now(),
+        ]);
+        $this->givePart($model, $request->user(), $amount, (string) $validated['who_pays'], $note, $driver, (string) $request->header('Idempotency-Key'), $done);
+
+        return ApiResponse::data([
+            'id' => (string) $model->getAttribute('public_id'),
+            'status' => $model->status->value,
+            'refunded_minor' => $amount,
+            'refund_to' => 'wallet',
+            'pending_approval' => false,
+        ]);
+    }
+
+    /** The wallet credit, the charge on whoever pays, and the audit line. */
+    private function givePart(Order $model, User $actor, int $amount, string $whoPays, string $note, mixed $driver, string $key, OrderCancelRequest $row): void
+    {
+        $currency = (string) ($model->getAttribute('currency') ?? 'CDF');
+        DB::transaction(function () use ($model, $actor, $amount, $whoPays, $note, $driver, $key, $currency): void {
+            app(WalletAdjustments::class)->adjust(
+                $model->getRelationValue('customer'),
+                $amount,
+                mb_substr(__('Part of order :reference given back: :note', ['reference' => (string) $model->getAttribute('reference'), 'note' => $note]), 0, 500),
+                $actor,
+                'part-refund-'.$model->getKey().'-'.$key,
+            );
+            if ($whoPays !== 'tastylife') {
+                $restaurant = $model->getRelationValue('branch')?->getRelationValue('restaurant');
+                SettlementAdjustment::create([
+                    'party_type' => $whoPays,
+                    'restaurant_id' => $whoPays === 'restaurant' ? $restaurant?->getKey() : null,
+                    'driver_id' => $whoPays === 'driver' ? $driver?->getKey() : null,
+                    'currency' => $currency,
+                    'amount_minor' => -$amount,
+                    'reason_code' => 'penalty',
+                    'order_id' => $model->getKey(),
+                    'note' => mb_substr(__('Part of order :reference given back: :note', ['reference' => (string) $model->getAttribute('reference'), 'note' => $note]), 0, 500),
+                    'created_by' => $actor->getKey(),
+                ]);
+            }
+        });
+        $this->audit->record('order.part_refunded', $model, $actor, $note, null, [
+            'who_pays' => $whoPays, 'amount_minor' => $amount, 'currency' => $currency, 'refund_to' => 'wallet', 'row' => $row->public_id,
+        ]);
     }
 }

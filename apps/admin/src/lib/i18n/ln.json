@@ -3965,5 +3965,18 @@
   "pb.s_failing": "Ezali kobunga",
   "pb.s_quiet": "Eloko etindami lelo te",
   "pb.s_not_set_up": "Ebongisami te",
-  "pb.s_test_mode": "Mode ya komeka"
+  "pb.s_test_mode": "Mode ya komeka",
+  "cancel.wholeDelivered": "Commande ekomi: kaka eteni ekoki kozongisama",
+  "cancel.partOf": "Eteni",
+  "cancel.partHintNew": "Motuya, na portefeuille TastyLife ya mosombi. Commande eboyami te.",
+  "cancel.partLeft": "Etikali kino {amount} ya kozongisa",
+  "cancel.partAmount": "Motuya na ba franc",
+  "cancel.wholeOnlyBack": "Mobile money ezongisaka kaka bofuti mobimba",
+  "cancel.wallet": "Portefeuille TastyLife",
+  "cancel.walletForParts": "Mpo na eteni ya commande",
+  "cancel.walletInstant": "Mbala moko",
+  "cancel.partToWallet": "{amount} na portefeuille",
+  "cancel.submitPart": "Zongisa na portefeuille",
+  "cancel.partNeeded": "Koma motuya ya kozongisa.",
+  "cancel.partDone": "Ezongisami na portefeuille ya mosombi."
 }

@@ -3965,5 +3965,18 @@
   "pb.s_failing": "Inashindwa",
   "pb.s_quiet": "Hakuna kilichotumwa leo",
   "pb.s_not_set_up": "Haijawekwa",
-  "pb.s_test_mode": "Hali ya majaribio"
+  "pb.s_test_mode": "Hali ya majaribio",
+  "cancel.wholeDelivered": "Oda imefika: sehemu tu inaweza kurejeshwa",
+  "cancel.partOf": "Sehemu yake",
+  "cancel.partHintNew": "Kiasi, kwenye pochi ya TastyLife ya mteja. Oda haighairiwi.",
+  "cancel.partLeft": "Imebaki hadi {amount} ya kurejesha",
+  "cancel.partAmount": "Kiasi kwa faranga",
+  "cancel.wholeOnlyBack": "Pesa za simu hurejesha malipo kamili tu",
+  "cancel.wallet": "Pochi ya TastyLife",
+  "cancel.walletForParts": "Kwa sehemu ya oda",
+  "cancel.walletInstant": "Papo hapo",
+  "cancel.partToWallet": "{amount} kwenye pochi",
+  "cancel.submitPart": "Rejesha kwenye pochi",
+  "cancel.partNeeded": "Andika kiasi cha kurejesha.",
+  "cancel.partDone": "Imerejeshwa kwenye pochi ya mteja."
 }

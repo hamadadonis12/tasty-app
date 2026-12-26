@@ -80,8 +80,8 @@ export function HomeRowsEditor({ initial }: { initial: Row[] }) {
 
       <aside aria-label={t("homeRows.preview")} className="space-y-2">
         <h3 className="text-sm font-semibold text-ink">{t("homeRows.preview")}</h3>
-        <div className="mx-auto w-full max-w-[15rem] rounded-[2rem] border-[6px] border-[#0e0f11] bg-[#fcf9f8] p-3 text-[#1c1b1b]">
-          <div className="mb-2 h-6 rounded-full bg-[#f0edec]" />
+        <div className="mx-auto w-full max-w-[15rem] rounded-[2rem] border-[6px] border-[#0e0f11] bg-[var(--kit-field)] p-3 text-[#1c1b1b]">
+          <div className="mb-2 h-6 rounded-full bg-[var(--k-neutral-bg)]" />
           {rows
             .filter((r) => r.on)
             .map((r) => (
@@ -97,8 +97,8 @@ export function HomeRowsEditor({ initial }: { initial: Row[] }) {
                   </div>
                 ) : r.key === "recent_searches" ? (
                   <div className="flex gap-1">
-                    <span className="h-4 w-12 rounded-full bg-[#f0edec]" />
-                    <span className="h-4 w-10 rounded-full bg-[#f0edec]" />
+                    <span className="h-4 w-12 rounded-full bg-[var(--k-neutral-bg)]" />
+                    <span className="h-4 w-10 rounded-full bg-[var(--k-neutral-bg)]" />
                   </div>
                 ) : (
                   <div className="flex gap-1.5">

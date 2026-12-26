@@ -1233,5 +1233,8 @@
     "You no longer work for :fleet.": "Haufanyi kazi tena kwa :fleet.",
     "Your company recorded :amount :currency handed in.": "Kampuni yako imerekodi :amount :currency ulizokabidhi.",
     ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet amekuongeza kama dereva kwenye TastyLife. Sakinisha programu ya TastyLife Driver na ujisajili kwa namba hii: :link",
-    "Choose a period of at most three months, starting before it ends.": "Chagua kipindi cha miezi mitatu au chini, kinachoanza kabla ya kuisha."
+    "Choose a period of at most three months, starting before it ends.": "Chagua kipindi cha miezi mitatu au chini, kinachoanza kabla ya kuisha.",
+    "A part must be less than what is left of the order: :left.": "Sehemu lazima iwe chini ya kilichobaki cha oda: :left.",
+    "This order has no customer account to give money back to.": "Oda hii haina akaunti ya mteja ya kurejeshea pesa.",
+    "Part of order :reference given back: :note": "Sehemu ya oda :reference imerejeshwa: :note"
 }

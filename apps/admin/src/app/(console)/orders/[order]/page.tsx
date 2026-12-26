@@ -66,12 +66,12 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
   const reveal = mayRevealPhone(permissions);
   const pill =
     order.status === "cancelled"
-      ? "bg-[#fce8e6] text-[#b3261e]"
+      ? "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]"
       : order.status === "delivered"
-        ? "bg-[#e4f3e8] text-[#1b6b34]"
+        ? "bg-[var(--k-good-bg)] text-[var(--k-good-text)]"
         : order.status === "picked_up" || order.status === "dispatched"
-          ? "bg-[#fff0dd] text-[#9a4d00]"
-          : "bg-[#e6effc] text-[#1d4f8c]";
+          ? "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]"
+          : "bg-[var(--k-info-bg)] text-[var(--k-info-text)]";
 
   return (
     <>
@@ -85,7 +85,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               {order.status_label}
             </span>
             {late !== null && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fce8e6] px-2.5 py-[3px] text-xs font-bold text-[#b3261e]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--k-bad-bg)] px-2.5 py-[3px] text-xs font-bold text-[var(--k-bad-text)]">
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                 {t("od.late", { duration: waitLength(late, locale) })}
               </span>
@@ -109,7 +109,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                 {t("od.reassign")}
               </Link>
             )}
-            {CANCELLABLE.has(order.status) && !overview?.cancel.waiting && (
+            {(CANCELLABLE.has(order.status) || order.status === "delivered") && !overview?.cancel.waiting && (
               <CancelDrawer
                 orderId={order.id}
                 reference={order.reference}
@@ -122,6 +122,9 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                 late={late}
                 needsApproval={overview?.cancel.needs_approval ?? false}
                 limit={overview?.cancel.limit_minor ?? 0}
+                mayApprove={overview?.cancel.may_approve ?? false}
+                cancellable={CANCELLABLE.has(order.status)}
+                partsGiven={overview?.cancel.parts_given_minor ?? 0}
               />
             )}
           </>
@@ -129,7 +132,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
       />
 
       {overview?.cancel.waiting && (
-        <p role="status" className="rounded-[14px] bg-[#fff0dd] px-4 py-3 text-[13px] text-[#9a4d00]">
+        <p role="status" className="rounded-[14px] bg-[var(--k-warn-bg)] px-4 py-3 text-[13px] text-[var(--k-warn-text)]">
           {t("cancel.waiting", { name: overview.cancel.waiting.by ?? "—" })}{" "}
           {can("admin.finance.manage") && (
             <Link href="/refunds?filter=approval" className="font-bold underline">
@@ -480,7 +483,7 @@ function Person({ label, name, detail, href, extra }: { label: string; name: str
     .join("");
   return (
     <li className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2.5 first:border-t-0">
-      <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#efe6dc] text-xs font-extrabold text-[#141414]">
+      <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--k-avatar-bg)] text-xs font-extrabold text-[#141414]">
         {initials || "·"}
       </span>
       <span className="min-w-0 flex-1">

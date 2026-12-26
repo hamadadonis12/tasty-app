@@ -134,6 +134,11 @@ final class OrderOverviewController extends Controller
                 'needs_approval' => $model->getAttribute('paid_at') !== null
                     && $total > OrderCancelController::limitFor($currency)
                     && ! $request->user()->hasPermissionTo(Permission::AdminFinanceManage->value),
+                // Gives back above the limit without a second admin.
+                'may_approve' => $request->user()->hasPermissionTo(Permission::AdminFinanceManage->value),
+                // Already given back in parts, to the wallet.
+                'parts_given_minor' => (int) OrderCancelRequest::query()->where('order_id', $model->getKey())
+                    ->where('kind', 'part')->where('status', 'approved')->sum('amount_minor'),
                 'waiting' => $pending === null ? null : [
                     'id' => $pending->public_id,
                     'by' => $pending->requester?->name,

@@ -217,6 +217,13 @@ describe("live support chat", () => {
     const call = apiCalls.find((c) => c.path === `/admin/orders/${ORDER}/cancel`);
     assert.deepEqual(call?.body, { reason_code: "item_unavailable", who_pays: "restaurant", note: "Out of chicken" });
     assert.ok(call && key(call));
+
+    // Part of an order: an amount to the wallet, no cancel.
+    assert.equal((await actions.cancelOrder(null, form({ order: ORDER, reason_code: "item_unavailable", who_pays: "tastylife", note: "Fries missing", how_much: "part", amount_minor: "0" }))).ok, false);
+    const part = await actions.cancelOrder(null, form({ order: ORDER, reason_code: "item_unavailable", who_pays: "tastylife", note: "Fries missing", how_much: "part", amount_minor: "300000" }));
+    assert.equal(part.ok, true);
+    assert.match(part.message, /wallet/);
+    assert.deepEqual(apiCalls.filter((c) => c.path === `/admin/orders/${ORDER}/cancel`).at(-1)?.body, { reason_code: "item_unavailable", who_pays: "tastylife", note: "Fries missing", how_much: "part", amount_minor: 300000 });
   });
 });
 

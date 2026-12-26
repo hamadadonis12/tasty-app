@@ -796,7 +796,7 @@ export type OrderOverview = {
     km_left: number | null;
     arrives_at: string | null;
   } | null;
-  cancel: { limit_minor: number; needs_approval: boolean; waiting: { id: string; by: string | null; at: string | null; who_pays: string } | null };
+  cancel: { limit_minor: number; needs_approval: boolean; may_approve?: boolean; parts_given_minor?: number; waiting: { id: string; by: string | null; at: string | null; who_pays: string } | null };
   money: {
     currency: string;
     customer_paid: number;

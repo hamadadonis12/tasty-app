@@ -1233,5 +1233,8 @@
     "You no longer work for :fleet.": "Osalaka lisusu mpo na :fleet te.",
     "Your company recorded :amount :currency handed in.": "Kompanyi na yo ekomi ete opesi :amount :currency.",
     ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet abakisi yo lokola livreur na TastyLife. Tia application TastyLife Livreur mpe komisa nkombo na yo na nimero oyo: :link",
-    "Choose a period of at most three months, starting before it ends.": "Pona eleko ya sanza misato koleka te, oyo ebandi liboso ya kosila."
+    "Choose a period of at most three months, starting before it ends.": "Pona eleko ya sanza misato koleka te, oyo ebandi liboso ya kosila.",
+    "A part must be less than what is left of the order: :left.": "Eteni esengeli kozala moke koleka oyo etikali na commande: :left.",
+    "This order has no customer account to give money back to.": "Commande oyo ezali na compte ya mosombi te mpo na kozongisa mbongo.",
+    "Part of order :reference given back: :note": "Eteni ya commande :reference ezongisami: :note"
 }

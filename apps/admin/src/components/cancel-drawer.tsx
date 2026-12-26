@@ -28,7 +28,7 @@ export function CancelDrawer({
   restaurant,
   late,
   needsApproval,
-  limit,
+  limit, mayApprove = false, cancellable = true, partsGiven = 0,
 }: {
   orderId: string;
   reference: string;
@@ -41,6 +41,12 @@ export function CancelDrawer({
   late: number | null;
   needsApproval: boolean;
   limit: number;
+  /** Finance may give back above the limit without a second admin. */
+  mayApprove?: boolean;
+  /** False once the order is delivered: only a part can still be given back. */
+  cancellable?: boolean;
+  /** Already given back in parts, to the wallet. */
+  partsGiven?: number;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -49,6 +55,13 @@ export function CancelDrawer({
   const [reason, setReason] = useState<(typeof REASONS)[number]>(late !== null ? "operations" : "operations");
   const [payer, setPayer] = useState<(typeof PAYERS)[number]>(driver && late !== null ? "driver" : "tastylife");
   const [note, setNote] = useState("");
+  // Whole order (cancelled, back the way it was paid) or a part (to the wallet).
+  const [howMuch, setHowMuch] = useState<"whole" | "part">(cancellable ? "whole" : "part");
+  const [partFc, setPartFc] = useState("");
+  const left = Math.max(0, total - partsGiven);
+  const partMinor = Math.round(Number(partFc.replace(/[^0-9]/g, "")) * 100);
+  const partOk = howMuch === "part" && partMinor > 0 && partMinor < left + (partsGiven > 0 ? 1 : 0);
+  const approval = howMuch === "part" ? partMinor > limit && !mayApprove : needsApproval;
   const [state, submit, pending] = useActionState(cancelOrder, null);
 
   useEffect(() => {
@@ -81,6 +94,8 @@ export function CancelDrawer({
             <input type="hidden" name="reason_code" value={reason} />
             <input type="hidden" name="who_pays" value={payer} />
             <input type="hidden" name="note" value={note} />
+            <input type="hidden" name="how_much" value={howMuch} />
+            {howMuch === "part" && <input type="hidden" name="amount_minor" value={String(partMinor)} />}
             <header className="border-b border-[var(--kit-field-line)] px-6 pb-3.5 pt-5">
               <div className="flex items-start gap-3">
                 <h2 id="cancel-title" className="m-0 flex-1 text-[22px] font-extrabold tracking-[-0.4px]">
@@ -102,7 +117,7 @@ export function CancelDrawer({
 
             <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-[13px]">
               {done ? (
-                <p role="status" className="rounded-[14px] bg-[#e4f3e8] px-4 py-3 font-semibold text-[#1b6b34]">
+                <p role="status" className="rounded-[14px] bg-[var(--k-good-bg)] px-4 py-3 font-semibold text-[var(--k-good-text)]">
                   {state.message}
                 </p>
               ) : step === 1 ? (
@@ -117,16 +132,37 @@ export function CancelDrawer({
                 </fieldset>
               ) : step === 2 ? (
                 <>
-                  <fieldset className="min-w-0 border-0 p-0">
+                  <fieldset className="min-w-0 space-y-2 border-0 p-0">
                     <legend className="mb-2 font-bold">{t("cancel.howMuch")}</legend>
-                    <label className={card(true)}>
-                      <input type="radio" checked readOnly className="mt-0.5" />
+                    <label className={card(howMuch === "whole", !cancellable)}>
+                      <input type="radio" name="how_pick" checked={howMuch === "whole"} disabled={!cancellable} onChange={() => setHowMuch("whole")} className="mt-0.5" />
                       <span>
                         <span className="block font-bold">{t("cancel.wholeOrder")}</span>
-                        <span className="block text-xs text-ink-muted">{money(total, currency)}</span>
+                        <span className="block text-xs text-ink-muted">{cancellable ? money(total, currency) : t("cancel.wholeDelivered")}</span>
                       </span>
                     </label>
-                    <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("cancel.partHint")}</p>
+                    <label className={card(howMuch === "part", left <= 0)}>
+                      <input type="radio" name="how_pick" checked={howMuch === "part"} disabled={left <= 0} onChange={() => setHowMuch("part")} className="mt-0.5" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-bold">{t("cancel.partOf")}</span>
+                        <span className="block text-xs text-ink-muted">
+                          {partsGiven > 0 ? t("cancel.partLeft", { amount: money(left, currency) }) : t("cancel.partHintNew")}
+                        </span>
+                        {howMuch === "part" && (
+                          <span className="mt-2 flex items-center gap-2">
+                            <input
+                              inputMode="numeric"
+                              value={partFc}
+                              onChange={(e) => setPartFc(e.target.value)}
+                              aria-label={t("cancel.partAmount")}
+                              placeholder="5 000"
+                              className="h-10 w-36 rounded-[10px] border px-3 tabular-nums"
+                            />
+                            <span className="font-bold">FC</span>
+                          </span>
+                        )}
+                      </span>
+                    </label>
                   </fieldset>
                   <fieldset className="min-w-0 space-y-2 border-0 p-0">
                     <legend className="mb-2 font-bold">{t("cancel.whoPays")}</legend>
@@ -154,20 +190,27 @@ export function CancelDrawer({
                       );
                     })}
                   </fieldset>
-                  {paid && (
-                    <fieldset className="min-w-0 border-0 p-0">
+                  {(paid || howMuch === "part") && (
+                    <fieldset className="min-w-0 space-y-2 border-0 p-0">
                       <legend className="mb-2 font-bold">{t("cancel.sendTo")}</legend>
-                      <label className={card(true)}>
-                        <input type="radio" checked readOnly className="mt-0.5" />
+                      <label className={card(howMuch === "whole", howMuch === "part" || !paid)}>
+                        <input type="radio" name="send_pick" checked={howMuch === "whole"} readOnly disabled={howMuch === "part" || !paid} className="mt-0.5" />
                         <span>
                           <span className="block font-bold">{method ?? t("cancel.samePayment")}</span>
-                          <span className="block text-xs text-ink-muted">{t("cancel.sameWay")}</span>
+                          <span className="block text-xs text-ink-muted">{howMuch === "part" ? t("cancel.wholeOnlyBack") : t("cancel.sameWay")}</span>
+                        </span>
+                      </label>
+                      <label className={card(howMuch === "part", howMuch === "whole")}>
+                        <input type="radio" name="send_pick" checked={howMuch === "part"} readOnly disabled={howMuch === "whole"} className="mt-0.5" />
+                        <span>
+                          <span className="block font-bold">{t("cancel.wallet")}</span>
+                          <span className="block text-xs text-ink-muted">{howMuch === "whole" ? t("cancel.walletForParts") : t("cancel.walletInstant")}</span>
                         </span>
                       </label>
                     </fieldset>
                   )}
-                  {needsApproval && (
-                    <p className="rounded-[14px] bg-[#fff0dd] px-4 py-3 text-[#9a4d00]">
+                  {approval && (
+                    <p className="rounded-[14px] bg-[var(--k-warn-bg)] px-4 py-3 text-[var(--k-warn-text)]">
                       <b>{t("cancel.approvalTitle", { amount: money(limit, currency) })}</b> {t("cancel.approvalText")}
                     </p>
                   )}
@@ -178,7 +221,7 @@ export function CancelDrawer({
                     {(
                       [
                         ["cancel.stepReason", t(`cancel.reason.${reason}` as MessageKey)],
-                        ["cancel.howMuch", paid ? money(total, currency) : t("cancel.notPaid")],
+                        ["cancel.howMuch", howMuch === "part" ? t("cancel.partToWallet", { amount: money(partMinor, currency) }) : paid ? money(total, currency) : t("cancel.notPaid")],
                         ["cancel.whoPays", payer === "driver" && driver?.company ? driver.company : payer === "restaurant" && restaurant ? restaurant : t(`cancel.payer.${payer}` as MessageKey)],
                       ] as const
                     ).map(([k, v]) => (
@@ -202,7 +245,7 @@ export function CancelDrawer({
                     />
                   </label>
                   {state && !state.ok && (
-                    <p role="alert" className="m-0 text-[#b3261e]">
+                    <p role="alert" className="m-0 text-[var(--k-bad-text)]">
                       {state.message}
                     </p>
                   )}
@@ -221,12 +264,12 @@ export function CancelDrawer({
                     {step === 1 ? t("common.cancel") : t("cancel.back")}
                   </button>
                   {step < 3 ? (
-                    <button type="button" onClick={() => setStep(step + 1)} className="inline-flex h-11 items-center rounded-xl bg-primary px-4 text-[14px] font-bold text-on-primary">
+                    <button type="button" disabled={step === 2 && howMuch === "part" && !partOk} onClick={() => setStep(step + 1)} className="inline-flex h-11 items-center rounded-xl bg-primary px-4 text-[14px] font-bold text-on-primary disabled:opacity-50">
                       {t("cancel.next")}
                     </button>
                   ) : (
                     <button type="submit" disabled={pending || note.trim().length < 5} className="inline-flex h-11 items-center rounded-xl bg-[#b3261e] px-4 text-[14px] font-bold text-white disabled:opacity-50">
-                      {pending ? t("common.saving") : needsApproval ? t("cancel.submitForApproval") : t("cancel.submit")}
+                      {pending ? t("common.saving") : approval ? t("cancel.submitForApproval") : howMuch === "part" ? t("cancel.submitPart") : t("cancel.submit")}
                     </button>
                   )}
                 </>

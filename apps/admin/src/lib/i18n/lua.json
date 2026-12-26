@@ -3965,5 +3965,18 @@
   "pb.s_failing": "Udi upanga",
   "pb.s_quiet": "Kakuena tshitumibue lelu",
   "pb.s_not_set_up": "Kayi milongolola",
-  "pb.s_test_mode": "Mode wa diteta"
+  "pb.s_test_mode": "Mode wa diteta",
+  "cancel.wholeDelivered": "Commande mifike: anu tshitupa tshidi mua kupingajibua",
+  "cancel.partOf": "Tshitupa",
+  "cancel.partHintNew": "Bungi, mu portefeuille wa TastyLife wa muena kusumba. Commande kayi milekela.",
+  "cancel.partLeft": "Tshidi tshishale too ne {amount} bua kupingaja",
+  "cancel.partAmount": "Bungi mu ba franc",
+  "cancel.wholeOnlyBack": "Mobile money udi upingaja anu difuta dijima",
+  "cancel.wallet": "Portefeuille wa TastyLife",
+  "cancel.walletForParts": "Bua tshitupa tshia commande",
+  "cancel.walletInstant": "Diakamue",
+  "cancel.partToWallet": "{amount} mu portefeuille",
+  "cancel.submitPart": "Pingaja mu portefeuille",
+  "cancel.partNeeded": "Funda bungi bua kupingaja.",
+  "cancel.partDone": "Mapingajibue mu portefeuille wa muena kusumba."
 }

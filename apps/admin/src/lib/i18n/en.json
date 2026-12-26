@@ -3965,5 +3965,18 @@
   "pb.s_failing": "Failing",
   "pb.s_quiet": "Nothing sent today",
   "pb.s_not_set_up": "Not set up",
-  "pb.s_test_mode": "Test mode"
+  "pb.s_test_mode": "Test mode",
+  "cancel.wholeDelivered": "The order is delivered: only a part can be given back",
+  "cancel.partOf": "Part of it",
+  "cancel.partHintNew": "An amount, to the customer's TastyLife wallet. The order is not cancelled.",
+  "cancel.partLeft": "Up to {amount} is left to give back",
+  "cancel.partAmount": "Amount in francs",
+  "cancel.wholeOnlyBack": "Mobile money takes back whole payments only",
+  "cancel.wallet": "TastyLife wallet",
+  "cancel.walletForParts": "For a part of the order",
+  "cancel.walletInstant": "Instant",
+  "cancel.partToWallet": "{amount} to the wallet",
+  "cancel.submitPart": "Give back to the wallet",
+  "cancel.partNeeded": "Enter the amount to give back.",
+  "cancel.partDone": "Given back to the customer's wallet."
 }

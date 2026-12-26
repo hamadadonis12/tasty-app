@@ -54,11 +54,11 @@ type Refunds = {
 };
 
 const PILL: Record<Status, string> = {
-  approval: "bg-[#fff0dd] text-[#9a4d00]",
-  provider: "bg-[#e6effc] text-[#1d4f8c]",
-  failed: "bg-[#fce8e6] text-[#b3261e]",
-  refunded: "bg-[#e4f3e8] text-[#1b6b34]",
-  refused: "bg-[#efebe6] text-[#4a4540]",
+  approval: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  provider: "bg-[var(--k-info-bg)] text-[var(--k-info-text)]",
+  failed: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  refunded: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  refused: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
 };
 
 /**
@@ -181,7 +181,7 @@ export default async function RefundsPage({ searchParams }: { searchParams: Prom
       <ol className="grid list-none grid-cols-2 gap-3 rounded-2xl border bg-surface px-[18px] py-3.5 sm:grid-cols-3 lg:grid-cols-5">
         {(
           [
-            ["asked", s.pipeline.asked, "bg-[#141414] text-white"],
+            ["asked", s.pipeline.asked, "bg-[var(--kit-dark)] text-white"],
             ["approval", s.pipeline.approval, "bg-[#ff9930] text-[#141414]"],
             ["provider", s.pipeline.provider, "bg-[#2f6fc4] text-white"],
             ["failed", s.pipeline.failed, "bg-[#b3261e] text-white"],
@@ -297,9 +297,9 @@ function Figure({
   dark?: boolean;
   href?: string;
 }) {
-  const noteColour = tone === "good" ? (dark ? "text-[#7be09a]" : "text-[#1b7a3a]") : tone === "bad" ? (dark ? "text-[#ff8a80]" : "text-[#b3261e]") : dark ? "text-[#bdb4aa]" : "text-ink-muted";
+  const noteColour = tone === "good" ? (dark ? "text-[#7be09a]" : "text-[var(--k-good-strong)]") : tone === "bad" ? (dark ? "text-[#ff8a80]" : "text-[var(--k-bad-text)]") : dark ? "text-[#bdb4aa]" : "text-ink-muted";
   return (
-    <section className={`relative flex flex-col gap-1.5 rounded-2xl px-[18px] py-4 ${dark ? "bg-[#141414] text-white" : "border bg-surface"}`}>
+    <section className={`relative flex flex-col gap-1.5 rounded-2xl px-[18px] py-4 ${dark ? "bg-[var(--kit-dark)] text-white" : "border bg-surface"}`}>
       <h2 className={`m-0 text-[13px] font-semibold ${dark ? "text-[#bdb4aa]" : "text-ink-muted"}`}>
         {href ? (
           <Link href={href} className="after:absolute after:inset-0 after:rounded-2xl">

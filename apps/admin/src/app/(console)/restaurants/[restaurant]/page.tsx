@@ -248,7 +248,7 @@ export default async function RestaurantPage({
                           ) : (
                             <ul className="m-0 mt-2 list-none space-y-2 p-0">
                               {overview.watch.map((item, i) => (
-                                <li key={`${item.kind}-${i}`} className="rounded-xl bg-[#fff4e5] px-3 py-2 text-[13px] text-[#8a4a00]">
+                                <li key={`${item.kind}-${i}`} className="rounded-xl bg-[var(--k-warn-bg)] px-3 py-2 text-[13px] text-[var(--k-warn-text)]">
                                   {t(`rsd.w_${item.kind}` as MessageKey, {
                                     doc: docName(item.type),
                                     date: item.date ? date(item.date, { day: "numeric", month: "long" }) : "",

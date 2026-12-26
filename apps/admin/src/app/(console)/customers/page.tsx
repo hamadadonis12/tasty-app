@@ -43,18 +43,18 @@ function isBoard(x: unknown): x is Board {
 }
 
 const TAG: Record<string, string> = {
-  good: "bg-[#e4f3e8] text-[#1b6b34]",
-  vip: "bg-[#e6effc] text-[#1d4f8c]",
-  new: "bg-[#efebe6] text-[#4a4540]",
-  watch: "bg-[#fce8e6] text-[#b3261e]",
-  blocked: "bg-[#fce8e6] text-[#b3261e]",
-  deleted: "bg-[#efebe6] text-[#4a4540]",
-  no_orders: "bg-[#efebe6] text-[#4a4540]",
+  good: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  vip: "bg-[var(--k-info-bg)] text-[var(--k-info-text)]",
+  new: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
+  watch: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  blocked: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  deleted: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
+  no_orders: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
 };
 const ORDER_PILL: Record<string, string> = {
-  delivered: "bg-[#e4f3e8] text-[#1b6b34]",
-  cancelled: "bg-[#fce8e6] text-[#b3261e]",
-  ready: "bg-[#fff0dd] text-[#9a4d00]",
+  delivered: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  cancelled: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  ready: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
 };
 const PANEL = "rounded-2xl border bg-surface";
 const QUIET = "tl-btn-quiet !h-10 !rounded-xl inline-flex w-full items-center justify-start";
@@ -169,7 +169,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     <tr key={r.id} className={`border-b border-line last:border-b-0 ${r.id === selectedId ? "bg-[var(--kit-field)]" : ""}`}>
                       <td className="py-2.5 pl-4 pr-3">
                         <Link href={link({ c: r.id })} className="flex items-center gap-3" aria-current={r.id === selectedId ? "true" : undefined}>
-                          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#efe6dc] text-[11px] font-extrabold">
+                          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--k-avatar-bg)] text-[11px] font-extrabold">
                             {initials(r.name)}
                           </span>
                           <span className="min-w-0">
@@ -236,9 +236,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                         <b>{o.reference}</b> · {o.restaurant}
                       </Link>
                       {o.refunded_minor !== null ? (
-                        <Dot className="bg-[#e6effc] text-[#1d4f8c]">{t("cus.refunded", { amount: money(o.refunded_minor, cur) })}</Dot>
+                        <Dot className="bg-[var(--k-info-bg)] text-[var(--k-info-text)]">{t("cus.refunded", { amount: money(o.refunded_minor, cur) })}</Dot>
                       ) : (
-                        <Dot className={ORDER_PILL[o.status] ?? "bg-[#efebe6] text-[#4a4540]"}>{STATUSES.includes(o.status) ? t(`cus.status_${o.status}` as MessageKey) : o.status}</Dot>
+                        <Dot className={ORDER_PILL[o.status] ?? "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]"}>{STATUSES.includes(o.status) ? t(`cus.status_${o.status}` as MessageKey) : o.status}</Dot>
                       )}
                     </li>
                   ))}

@@ -103,7 +103,7 @@ export default async function GrowthSummaryPage({ searchParams }: { searchParams
             <Link href="/offers" className="tl-btn-quiet !h-10 !rounded-xl inline-flex items-center gap-1.5">
               {t("gb.toApprove")} <span className="tabular-nums">{b.offers_to_approve}</span>
             </Link>
-            <Link href="/vouchers#new-code" className="inline-flex h-10 items-center rounded-xl bg-[#141414] px-4 text-[13px] font-bold text-white hover:bg-black">
+            <Link href="/vouchers#new-code" className="inline-flex h-10 items-center rounded-xl bg-[var(--kit-dark)] px-4 text-[13px] font-bold text-white hover:opacity-90">
               {t("gb.newCode")}
             </Link>
           </>
@@ -180,11 +180,11 @@ export default async function GrowthSummaryPage({ searchParams }: { searchParams
                       </td>
                       <td className="py-3 pr-3">
                         {view === "live" ? (
-                          <Dot className="bg-[#e4f3e8] text-[#1b6b34]">{t("gb.live")}</Dot>
+                          <Dot className="bg-[var(--k-good-bg)] text-[var(--k-good-text)]">{t("gb.live")}</Dot>
                         ) : view === "scheduled" ? (
-                          <Dot className="bg-[#efebe6] text-[#4a4540]">{c.starts_at ? t("gb.startsOn", { date: date(c.starts_at) }) : t("gb.scheduled")}</Dot>
+                          <Dot className="bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]">{c.starts_at ? t("gb.startsOn", { date: date(c.starts_at) }) : t("gb.scheduled")}</Dot>
                         ) : (
-                          <Dot className="bg-[#efebe6] text-[#4a4540]">{t("gb.ended")}</Dot>
+                          <Dot className="bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]">{t("gb.ended")}</Dot>
                         )}
                       </td>
                       <td className="py-3 pr-3 tabular-nums">{c.uses > 0 ? new Intl.NumberFormat(tag).format(c.uses) : "—"}</td>
@@ -254,7 +254,7 @@ export default async function GrowthSummaryPage({ searchParams }: { searchParams
                             .join(" · ")}
                         </span>
                       </span>
-                      {m.ordered_percent !== null && <b className="shrink-0 text-[13px] text-[#1b7a3a]">{t("gb.ordered", { percent: pct(m.ordered_percent).replace("%", "") })}</b>}
+                      {m.ordered_percent !== null && <b className="shrink-0 text-[13px] text-[var(--k-good-strong)]">{t("gb.ordered", { percent: pct(m.ordered_percent).replace("%", "") })}</b>}
                     </li>
                   ))}
                 </ul>

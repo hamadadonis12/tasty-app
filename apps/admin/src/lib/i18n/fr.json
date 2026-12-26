@@ -3965,5 +3965,18 @@
   "pb.s_failing": "En panne",
   "pb.s_quiet": "Rien envoyé aujourd’hui",
   "pb.s_not_set_up": "Non configurée",
-  "pb.s_test_mode": "Mode test"
+  "pb.s_test_mode": "Mode test",
+  "cancel.wholeDelivered": "La commande est livrée : seule une partie peut être rendue",
+  "cancel.partOf": "Une partie",
+  "cancel.partHintNew": "Un montant, sur le portefeuille TastyLife du client. La commande n’est pas annulée.",
+  "cancel.partLeft": "Il reste jusqu’à {amount} à rendre",
+  "cancel.partAmount": "Montant en francs",
+  "cancel.wholeOnlyBack": "Le mobile money ne reprend que des paiements entiers",
+  "cancel.wallet": "Portefeuille TastyLife",
+  "cancel.walletForParts": "Pour une partie de la commande",
+  "cancel.walletInstant": "Immédiat",
+  "cancel.partToWallet": "{amount} sur le portefeuille",
+  "cancel.submitPart": "Rendre sur le portefeuille",
+  "cancel.partNeeded": "Saisissez le montant à rendre.",
+  "cancel.partDone": "Rendu sur le portefeuille du client."
 }

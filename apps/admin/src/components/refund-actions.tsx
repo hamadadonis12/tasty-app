@@ -26,7 +26,7 @@ export function RefundActions({ row }: { row: Row }) {
 
   if (result?.ok) {
     return (
-      <p role="status" className="m-0 text-right text-xs font-bold text-[#1b6b34]">
+      <p role="status" className="m-0 text-right text-xs font-bold text-[var(--k-good-text)]">
         {result.message}
       </p>
     );
@@ -87,7 +87,7 @@ export function RefundActions({ row }: { row: Row }) {
         </Link>
       )}
       {result && !result.ok && (
-        <p role="alert" className="m-0 basis-full text-right text-xs text-[#b3261e]">
+        <p role="alert" className="m-0 basis-full text-right text-xs text-[var(--k-bad-text)]">
           {result.message}
         </p>
       )}

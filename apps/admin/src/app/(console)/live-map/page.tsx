@@ -204,7 +204,7 @@ export default async function LiveMapPage({
                 {t("lmap.waitingTitle")}
               </h2>
               {waitingOrders.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fce8e6] px-2.5 py-[3px] text-xs font-bold text-[#b3261e]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--k-bad-bg)] px-2.5 py-[3px] text-xs font-bold text-[var(--k-bad-text)]">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                   {waitingOrders.length}
                 </span>
@@ -223,7 +223,7 @@ export default async function LiveMapPage({
                           {o.order_reference}
                         </Link>
                         {minutes !== null && (
-                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${o.late ? "bg-[#fce8e6] text-[#b3261e]" : "bg-[#fff0dd] text-[#9a4d00]"}`}>
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${o.late ? "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]" : "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]"}`}>
                             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                             {t("lmap.waitingFor", { duration: waitLength(minutes, locale) })}
                           </span>
@@ -272,7 +272,7 @@ export default async function LiveMapPage({
                 <li key={c.name ?? "own"} className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2.5 first:border-t-0">
                   <span className="min-w-0 flex-1 truncate font-bold">{c.name ?? t("lmap.tastylifeOwn")}</span>
                   <span className="text-ink-muted tabular-nums">{t("lmap.onlineOf", { online: c.online, total: c.drivers })}</span>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${c.short > 0 ? "bg-[#fce8e6] text-[#b3261e]" : "bg-[#e4f3e8] text-[#1b6b34]"}`}>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${c.short > 0 ? "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]" : "bg-[var(--k-good-bg)] text-[var(--k-good-text)]"}`}>
                     <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                     {c.short > 0 ? t("lmap.short", { count: c.short }) : t("lmap.ok")}
                   </span>
@@ -352,7 +352,7 @@ export default async function LiveMapPage({
                     <td className="px-3 py-2.5">
                       {t(`lmap.stage_${o.stage_group === "other" ? "waiting" : o.stage_group}`)}
                       {o.late && (
-                        <span className="mt-1 block w-fit rounded-full bg-[#fce8e6] px-2 py-[2px] text-xs font-bold text-[#b3261e]">
+                        <span className="mt-1 block w-fit rounded-full bg-[var(--k-bad-bg)] px-2 py-[2px] text-xs font-bold text-[var(--k-bad-text)]">
                           {t(`lmap.late_${o.late_reason ?? "stuck"}`, { duration: waitLength(o.minutes_late, locale) })}
                         </span>
                       )}
