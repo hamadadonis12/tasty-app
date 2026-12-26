@@ -61,7 +61,7 @@ export function Tabs({
   return (
     <div>
       <div className="flex gap-1 overflow-x-auto border-b border-line">
-        <div role="tablist" aria-label={label} className="flex gap-1">
+        <div role="tablist" aria-label={label} className="flex shrink-0 gap-1">
           {items.map((item, index) => {
             const selected = item.id === current;
             return (
