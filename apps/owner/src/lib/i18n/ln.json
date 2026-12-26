@@ -703,7 +703,7 @@
   "offers.new": "Offre ya sika",
   "offers.yours": "Ba offre na yo",
   "offers.none": "Offre ezali naino te",
-  "offers.noneDetail": "Salá moko likolo: ba client bamonaka yango kaka ntango ebandi.",
+  "offers.noneDetail": "Salá moko na Offre ya sika: basombi bakomona yango soki ebandi.",
   "offers.name": "Kombo (kaka yo omonaka yango)",
   "offers.nameHint": "Ndakisa \"Poso ya midi\". Ba client batangaka maloba na aperçu na esika na yango.",
   "offers.kind": "Oyo ba client bazwaka",
@@ -1424,5 +1424,11 @@
   "ops.cardBusyOn": "Basombi bamonaka +{minutes} min na commande nyonso.",
   "ops.cardPauseOver": "Tii ntango oponi",
   "ops.cardPause": "Telemisa ba commande",
-  "ops.cardPauseBody": "Okolimwa na app tii ntango wana."
+  "ops.cardPauseBody": "Okolimwa na app tii ntango wana.",
+  "offers.customersSee": "Basombi bakomona:",
+  "offers.youPayNote": "Ofutaka réduction; elongolamaka na relevé ya poso.",
+  "offers.moreRules": "Mibeko mosusu: minimum, ntango, ndelo",
+  "offers.sendToTastyLife": "Tinda na TastyLife",
+  "offers.tileFreeDelivery": "Botambwisi ofele",
+  "offers.until": "tii {date}"
 }

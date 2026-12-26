@@ -703,7 +703,7 @@
   "offers.new": "Nouvelle offre",
   "offers.yours": "Vos offres",
   "offers.none": "Aucune offre pour l'instant",
-  "offers.noneDetail": "Créez-en une ci-dessus : les clients la voient dès qu'elle commence.",
+  "offers.noneDetail": "Créez-en une avec Nouvelle offre : les clients la voient dès qu'elle commence.",
   "offers.name": "Nom (vous seul le voyez)",
   "offers.nameHint": "Par exemple « Semaine du midi ». Les clients lisent plutôt le texte de l'aperçu.",
   "offers.kind": "Ce que reçoivent les clients",
@@ -1424,5 +1424,11 @@
   "ops.cardBusyOn": "Les clients voient +{minutes} min sur chaque commande.",
   "ops.cardPauseOver": "Jusqu'à l'heure choisie",
   "ops.cardPause": "Suspendre les commandes",
-  "ops.cardPauseBody": "Vous disparaissez de l'app jusque-là."
+  "ops.cardPauseBody": "Vous disparaissez de l'app jusque-là.",
+  "offers.customersSee": "Les clients voient :",
+  "offers.youPayNote": "Vous payez la remise ; elle est déduite de votre relevé hebdomadaire.",
+  "offers.moreRules": "Plus de règles : minimum, horaires, limites",
+  "offers.sendToTastyLife": "Envoyer à TastyLife",
+  "offers.tileFreeDelivery": "Livraison offerte",
+  "offers.until": "jusqu'au {date}"
 }

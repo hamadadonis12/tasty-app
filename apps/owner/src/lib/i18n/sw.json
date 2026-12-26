@@ -703,7 +703,7 @@
   "offers.new": "Ofa mpya",
   "offers.yours": "Ofa zako",
   "offers.none": "Hakuna ofa bado",
-  "offers.noneDetail": "Tengeneza moja juu: wateja wanaiona mara tu inapoanza.",
+  "offers.noneDetail": "Unda moja kwa Ofa mpya: wateja wataiona mara itakapoanza.",
   "offers.name": "Jina (wewe tu unaliona)",
   "offers.nameHint": "Mfano \"Wiki ya chakula cha mchana\". Wateja husoma maandishi kwenye onyesho badala yake.",
   "offers.kind": "Wanachopata wateja",
@@ -1424,5 +1424,11 @@
   "ops.cardBusyOn": "Wateja wanaona +dak {minutes} kwa kila oda.",
   "ops.cardPauseOver": "Hadi wakati utakaochagua",
   "ops.cardPause": "Simamisha oda",
-  "ops.cardPauseBody": "Hutaonekana kwenye programu hadi wakati huo."
+  "ops.cardPauseBody": "Hutaonekana kwenye programu hadi wakati huo.",
+  "offers.customersSee": "Wateja wanaona:",
+  "offers.youPayNote": "Unalipa punguzo; linatolewa kwenye taarifa yako ya wiki.",
+  "offers.moreRules": "Sheria zaidi: kiwango cha chini, nyakati, mipaka",
+  "offers.sendToTastyLife": "Tuma kwa TastyLife",
+  "offers.tileFreeDelivery": "Usafirishaji bure",
+  "offers.until": "hadi {date}"
 }

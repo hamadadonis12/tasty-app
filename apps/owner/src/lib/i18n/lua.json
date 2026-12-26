@@ -703,7 +703,7 @@
   "offers.new": "Offre mupiamupia",
   "offers.yours": "Ma offre ebe",
   "offers.none": "Kakuena offre muanji to",
-  "offers.noneDetail": "Enza umue kulu: ba client badi bamumona pikala mmutuadije.",
+  "offers.noneDetail": "Enza umue ne Offre mupiamupia: bantu nebamumone padiye ubanga.",
   "offers.name": "Dîna (anu wewe udi udimona)",
   "offers.nameHint": "Tshilejilu \"Lumingu lua midi\". Ba client badi babala mêyi mu aperçu pa muaba wende.",
   "offers.kind": "Tshidi ba client bapeta",
@@ -1424,5 +1424,11 @@
   "ops.cardBusyOn": "Bantu badi bamona +{minutes} min ku dilomba dionso.",
   "ops.cardPauseOver": "Too ne dîba disungula",
   "ops.cardPause": "Imanyika malomba",
-  "ops.cardPauseBody": "Kuena umueneka mu app too ne pa dîba adi."
+  "ops.cardPauseBody": "Kuena umueneka mu app too ne pa dîba adi.",
+  "offers.customersSee": "Bantu nebamone:",
+  "offers.youPayNote": "Udi ufuta dikepesha; didi diumbushibua ku relevé wa lumingu.",
+  "offers.moreRules": "Mikenji mikuabo: minimum, mêba, mikalu",
+  "offers.sendToTastyLife": "Tuma kudi TastyLife",
+  "offers.tileFreeDelivery": "Dituma dia patupu",
+  "offers.until": "too ne {date}"
 }

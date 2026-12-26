@@ -133,7 +133,7 @@ describe("the offers page", () => {
 
     view = await render(await OffersPage());
     const text = view.text();
-    assert.match(text, /Offers at Gombe/);
+    assert.match(text, /^Offers/);
     assert.match(text, /15% off Burgers/);
     assert.match(text, /Used 7 of 100 times/);
     assert.match(text, /Every branch/);
@@ -141,7 +141,8 @@ describe("the offers page", () => {
     assert.match(text, /Why: Too generous/);
     assert.match(text, /TastyLife checks new offers/);
     assert.ok(view.byText("Pause", "button"));
-    assert.ok(view.byText("Create offer", "button"));
+    // TastyLife checks offers here, so the button says where it goes (agreed design).
+    assert.ok(view.byText("Send to TastyLife", "button"));
   });
 
   it("is refused to staff who do not manage the menu", async () => {

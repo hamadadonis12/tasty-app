@@ -703,7 +703,7 @@
   "offers.new": "New offer",
   "offers.yours": "Your offers",
   "offers.none": "No offers yet",
-  "offers.noneDetail": "Create one above: customers see it as soon as it starts.",
+  "offers.noneDetail": "Create one with New offer: customers see it as soon as it starts.",
   "offers.name": "Name (only you see it)",
   "offers.nameHint": "For example \"Lunch week\". Customers read the text in the preview instead.",
   "offers.kind": "What customers get",
@@ -1424,5 +1424,11 @@
   "ops.cardBusyOn": "Customers see +{minutes} min on every order.",
   "ops.cardPauseOver": "Until a time you pick",
   "ops.cardPause": "Pause orders",
-  "ops.cardPauseBody": "You disappear from the app until then."
+  "ops.cardPauseBody": "You disappear from the app until then.",
+  "offers.customersSee": "Customers see:",
+  "offers.youPayNote": "You pay the discount; it comes off your weekly statement.",
+  "offers.moreRules": "More rules: minimum, times, limits",
+  "offers.sendToTastyLife": "Send to TastyLife",
+  "offers.tileFreeDelivery": "Free delivery",
+  "offers.until": "until {date}"
 }
