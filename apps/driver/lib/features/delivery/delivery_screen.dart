@@ -543,13 +543,12 @@ class _QuickActions extends StatelessWidget {
           tooltip: toCustomer ? l.callCustomer : l.callRestaurant,
           onPressed: () => callNumber(context, number!),
         ),
-      // Messages with the customer, beside the call (package "After
-      // ordering"), with the number unread. Only while the server allows it.
-      // Before the pickup: messages with the restaurant (either side writes first).
+      // Before the pickup: messages with the restaurant (either side writes
+      // first). Beside it, never instead of it: the customer's messages.
       if (!toCustomer)
         DriverQuickAction(
           key: const Key('restaurant-chat'),
-          icon: Icons.chat_bubble_outline,
+          icon: Icons.storefront_outlined,
           label: l.chatMessage,
           tooltip: l.chatWithRestaurant,
           onPressed: () async {
@@ -558,8 +557,11 @@ class _QuickActions extends StatelessWidget {
             );
             unawaited(session.refreshFromPush());
           },
-        )
-      else if (delivery.chatAvailable)
+        ),
+      // Messages with the customer, beside the call (package "After
+      // ordering"), with the number unread, before and after the pickup,
+      // while the server allows it.
+      if (delivery.chatAvailable)
         DriverQuickAction(
           key: const Key('delivery-chat'),
           icon: Icons.chat_bubble_outline,
@@ -574,15 +576,15 @@ class _QuickActions extends StatelessWidget {
           },
         )
       // A message, for "I am outside" without a call. When in-app chat is not
-      // available (closed, or a restaurant), this opens the phone's own
-      // messages app with a ready sentence. Only with a number to write to.
-      else if ((number ?? '').isNotEmpty)
+      // available, this opens the phone's own messages app with a ready
+      // sentence. Only with a number to write to.
+      else if (toCustomer && (number ?? '').isNotEmpty)
         DriverQuickAction(
-          key: Key(toCustomer ? 'message-customer' : 'message-restaurant'),
+          key: const Key('message-customer'),
           icon: Icons.chat_bubble_outline,
           label: l.message,
-          tooltip: toCustomer ? l.messageCustomer : l.messageRestaurant,
-          onPressed: () => showQuickMessages(context, number: number!, toCustomer: toCustomer),
+          tooltip: l.messageCustomer,
+          onPressed: () => showQuickMessages(context, number: number!, toCustomer: true),
         ),
       DriverQuickAction(
         key: const Key('delivery-help'),

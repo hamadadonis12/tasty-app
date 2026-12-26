@@ -78,6 +78,7 @@ ActiveDelivery deliveryFixture({
   Map<String, dynamic>? proof,
   int tipCentimes = 0,
   int cashToCollectCentimes = 0,
+  bool chatAvailable = false,
 }) {
   final parsed = DeliveryStage.fromWire(stage);
 
@@ -106,6 +107,7 @@ ActiveDelivery deliveryFixture({
   final action = actions[stage];
 
   return ActiveDelivery.fromJson({
+    if (chatAvailable) 'chat': {'available': true, 'unread': 0},
     'id': 'delivery-1',
     'stage': stage,
     'stage_label': labels[stage] ?? stage,

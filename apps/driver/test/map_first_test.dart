@@ -27,8 +27,8 @@ import 'support/harness.dart';
 /// The map-first layout: the map, the sheet over it, and what the sheet
 /// shows at each step. See docs/map-first.md.
 void main() {
-  Future<(FakeDriverRepository, DriverSession)> onDelivery(String stage) async {
-    final delivery = deliveryFixture(stage: stage);
+  Future<(FakeDriverRepository, DriverSession)> onDelivery(String stage, {bool chat = false}) async {
+    final delivery = deliveryFixture(stage: stage, chatAvailable: chat);
     final repository = FakeDriverRepository()
       ..profileResult = Success(profileFixture(activeDelivery: true))
       ..activityResult = Success(activityFixture(stage: stage, delivery: delivery));
@@ -189,6 +189,17 @@ void main() {
       // Messages with the restaurant, in the app (owner request, Dec 2026).
       expect(find.byKey(const Key('restaurant-chat')), findsOneWidget);
       expect(find.byKey(const Key('delivery-help')), findsOneWidget);
+    });
+
+    testWidgets('before pickup: the customer can still be messaged, beside the restaurant', (tester) async {
+      final (_, session) = await onDelivery('toRestaurant', chat: true);
+
+      await mount(tester, DeliveryScreen(delivery: session.delivery!), session: session);
+      await tester.pumpAndSettle();
+
+      // Driver and customer keep their messages; the restaurant's are added, never instead.
+      expect(find.byKey(const Key('delivery-chat')), findsOneWidget);
+      expect(find.byKey(const Key('restaurant-chat')), findsOneWidget);
     });
 
     testWidgets('after pickup: the customer', (tester) async {
