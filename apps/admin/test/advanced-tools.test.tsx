@@ -93,6 +93,22 @@ describe("the live operations map", () => {
     assert.ok(view.get(`a[href="/deliveries/${DELIVERY}"]`));
   });
 
+  it("opens a driver's card from the map and says what TastyLife does next by itself", async () => {
+    const until = new Date(Date.now() + 40_000).toISOString();
+    apiAnswers((call) => {
+      if (call.path.startsWith("/admin/live-operations/extras")) {
+        return { body: { data: { nearest: { [DELIVERY]: [] }, companies: [], pickup_wait_minutes: null, orders_per_driver: null, busy_fee: null, auto: { [DELIVERY]: { state: "offered", driver: "David K.", until } }, heat: [] } } };
+      }
+      return call.path.startsWith("/admin/live-operations") ? { body: { data: board } } : { body: { data: [] } };
+    });
+    view = await render(await LiveMapPage({ searchParams: Promise.resolve({ driver: DRIVER }) }));
+    const card = view.get('[data-testid="driver-card"]');
+    assert.match(card.textContent ?? "", /Patrick/);
+    assert.match(card.textContent ?? "", /Call/);
+    assert.match(view.text(), /Offered to David K\., answer within/);
+    assert.ok(view.get('a[href*="show=heat"]'));
+  });
+
   it("gives the order to the chosen driver with a reason and protection against a double click", async () => {
     apiAnswers(() => ({ body: { data: { delivery_id: DELIVERY } } }));
     const result = await actions.offerToDriver(null, form({ delivery: DELIVERY, driver_id: DRIVER, reason: "Closest to the restaurant" }));
@@ -217,6 +233,13 @@ describe("live support chat", () => {
     const call = apiCalls.find((c) => c.path === `/admin/orders/${ORDER}/cancel`);
     assert.deepEqual(call?.body, { reason_code: "item_unavailable", who_pays: "restaurant", note: "Out of chicken" });
     assert.ok(call && key(call));
+
+    // Part of an order: an amount to the wallet, no cancel.
+    assert.equal((await actions.cancelOrder(null, form({ order: ORDER, reason_code: "item_unavailable", who_pays: "tastylife", note: "Fries missing", how_much: "part", amount_minor: "0" }))).ok, false);
+    const part = await actions.cancelOrder(null, form({ order: ORDER, reason_code: "item_unavailable", who_pays: "tastylife", note: "Fries missing", how_much: "part", amount_minor: "300000" }));
+    assert.equal(part.ok, true);
+    assert.match(part.message, /wallet/);
+    assert.deepEqual(apiCalls.filter((c) => c.path === `/admin/orders/${ORDER}/cancel`).at(-1)?.body, { reason_code: "item_unavailable", who_pays: "tastylife", note: "Fries missing", how_much: "part", amount_minor: 300000 });
   });
 });
 

@@ -162,3 +162,27 @@ export async function resumeBroadcast(_state: SupportResult | null, form: FormDa
 
   return { ok: true, message: t("messages.resumed") };
 }
+
+/**
+ * Support writes first to a customer (customers page, portal redesign:
+ * "Chat"). Their open chat if they have one, otherwise a new one with this
+ * agent; the reply goes on in the support inbox.
+ */
+export async function startCustomerChat(_state: SupportResult | null, form: FormData): Promise<SupportResult> {
+  const t = await getT();
+  const customer = String(form.get("customer") ?? "");
+  const body = String(form.get("body") ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(customer)) return { ok: false, message: t("ops.failed") };
+  if (body.length < 2) return { ok: false, message: t("cus.chatNeeded") };
+  try {
+    await api("/admin/support/chats/start", { method: "POST", body: { customer_id: customer, body: body.slice(0, 2000) } });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const fields = Object.values(error.fieldErrors).flat();
+      return { ok: false, message: fields.length > 0 ? fields.join(" ") : error.message };
+    }
+    return { ok: false, message: t("ops.failed") };
+  }
+  revalidatePath("/support/chats");
+  return { ok: true, message: t("cus.chatSent") };
+}

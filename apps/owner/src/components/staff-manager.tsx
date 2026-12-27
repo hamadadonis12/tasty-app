@@ -2,10 +2,11 @@
 
 import { useState, useTransition } from "react";
 
-import { addStaff, removeStaff, setStaffBranches } from "@/lib/actions";
+import { addStaff, removeStaff, resendStaffInvitation, setStaffBranches } from "@/lib/actions";
+import { shortDateTime } from "@/lib/format";
 import type { StaffMember } from "@/lib/types";
 import { ErrorPanel, Pill } from "@/components/ui";
-import { useT } from "@/components/i18n-provider";
+import { useLocale, useT } from "@/components/i18n-provider";
 
 type Branch = { id: string; name: string };
 
@@ -50,6 +51,8 @@ function BranchPicker({
 
 function MemberRow({ restaurantId, branches, member }: { restaurantId: string; branches: Branch[]; member: StaffMember }) {
   const t = useT();
+  const locale = useLocale();
+  const [resent, setResent] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState(member.branches.map((b) => b.id));
@@ -86,8 +89,28 @@ function MemberRow({ restaurantId, branches, member }: { restaurantId: string; b
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-extrabold text-ink">{member.name}</span>
-          <span className="block truncate text-xs text-ink-muted">{member.email}</span>
+          <span className="block truncate text-xs text-ink-muted">
+            {member.signed_in
+              ? [member.email, member.last_active_at ? t("staff.lastActive", { when: shortDateTime(member.last_active_at, locale) }) : null].filter(Boolean).join(" · ")
+              : [member.email, t("staff.notSignedIn")].join(" · ")}
+          </span>
         </span>
+        {!isOwner && !member.signed_in && !member.suspended && (
+          <button
+            type="button"
+            disabled={pending || resent}
+            onClick={() =>
+              run(async () => {
+                const result = await resendStaffInvitation(restaurantId, member.id);
+                if (result.ok) setResent(true);
+                return result;
+              })
+            }
+            className="min-h-9 rounded-control border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-muted disabled:opacity-60"
+          >
+            {resent ? t("staff.resent") : t("staff.resend")}
+          </button>
+        )}
         {member.suspended && <Pill tone="bad">{t("staff.suspended")}</Pill>}
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${isOwner ? "bg-[#141414] text-snow" : "bg-muted text-ink"}`}

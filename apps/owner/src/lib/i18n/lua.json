@@ -1357,7 +1357,7 @@
   "order.youReceive": "Udi upeta",
   "order.youReceiveAfter": "Udi upeta (panyima pa {percent}% wa commission)",
   "order.ranOut": "Tshintu tshimue tshiapuile?",
-  "order.ranOutBody": "Umbusha anyi shintulula tshintu; muntu udi webejibua kumpala.",
+  "order.ranOutBody": "Umbusha tshintu tshidi katshiyi. Bikuabu bidi biya anu ne mulondi neamanye.",
   "order.nthOrder": "Dilomba dia {count} apa",
   "order.firstOrder": "Dilomba dia kumpala apa",
   "order.areaOnly": "Udi umona tshitupa patupu. Mutambuishi udi upeta adresse yonso.",
@@ -1518,5 +1518,14 @@
   "call.noMicrophone": "Anyisha micro mu navigateur bua kubikila.",
   "call.declined": "Bakabengela dibikila.",
   "call.noAnswer": "Kakuena diandamuna.",
-  "call.dismiss": "Imanyika"
+  "call.dismiss": "Imanyika",
+  "integrations.developerIntro": "Société webe wa caisse udi wenza diakaja ne API wetu ne ba clés ya kutuma nayi. Batumine lien wa développeur: bionso bidi muaba au.",
+  "integrations.copyDeveloperLink": "Kopia lien wa développeur",
+  "integrations.linkCopied": "Lien mukopia",
+  "integrations.openGuide": "Bulula guide",
+  "offers.editResend": "Shintulula ne tuma kabidi",
+  "staff.lastActive": "wakabuela ku ndekelu {when}",
+  "staff.notSignedIn": "Dibikila diatumibua · kakadi mubuele",
+  "staff.resend": "Tuma kabidi",
+  "staff.resent": "Mutuma kabidi"
 }

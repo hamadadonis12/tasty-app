@@ -40,11 +40,11 @@ type Board = {
 };
 
 const NOW: Record<string, string> = {
-  open: "bg-[#e4f3e8] text-[#1b6b34]",
-  busy: "bg-[#fff0dd] text-[#9a4d00]",
-  offline_rush: "bg-[#fce8e6] text-[#b3261e]",
-  paused: "bg-[#fce8e6] text-[#b3261e]",
-  closed: "bg-[#efebe6] text-[#4a4540]",
+  open: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  busy: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  offline_rush: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  paused: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  closed: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
 };
 
 /**
@@ -134,7 +134,7 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
       <section aria-label={t("rst.pipeline")} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {(
           [
-            ["rst.applications", board.pipeline.applications, "bg-[#141414]", "/applications"],
+            ["rst.applications", board.pipeline.applications, "bg-[var(--kit-dark)]", "/applications"],
             ["rst.documents", board.pipeline.documents, "bg-[#2f6fc4]", "/restaurant-kyc"],
             ["rst.menuPhotos", board.pipeline.menu, "bg-[#ff9930]", "/catalogue"],
             ["rst.readyLive", board.pipeline.ready, "bg-[#2da44e]", "/restaurants?status=pending"],
@@ -208,7 +208,7 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
                     <tr key={r.id} className="border-t border-[var(--kit-row)]">
                       <td className="px-3.5 py-2.5">
                         <span className="flex items-center gap-2.5">
-                          <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#fdf0e1] text-[11px] font-extrabold text-[#141414]">
+                          <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--k-warn-bg)] text-[11px] font-extrabold text-[#141414]">
                             {initialsOf(r.name)}
                           </span>
                           <span className="min-w-0">
@@ -222,7 +222,7 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
                         </span>
                       </td>
                       <td className="px-3.5 py-2.5">
-                        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-bold ${NOW[r.now] ?? "bg-[#efebe6] text-[#4a4540]"}`}>
+                        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-bold ${NOW[r.now] ?? "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]"}`}>
                           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                           {r.now === "busy" && r.busy_minutes ? t("rst.busyPlus", { minutes: r.busy_minutes }) : t(`rst.now_${r.now}` as MessageKey)}
                         </span>
@@ -241,7 +241,7 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
                       </td>
                       <td className="px-3.5 py-2.5 tabular-nums">{r.rating === null ? "—" : `★ ${r.rating}`}</td>
                       <td className="whitespace-nowrap px-3.5 py-2.5 font-extrabold tabular-nums">{money(r.sales_today_minor, r.currency)}</td>
-                      <td className={`px-3.5 py-2.5 font-bold tabular-nums ${r.cancelled_percent !== null && r.cancelled_percent >= 2.5 ? "text-[#b3261e]" : ""}`}>
+                      <td className={`px-3.5 py-2.5 font-bold tabular-nums ${r.cancelled_percent !== null && r.cancelled_percent >= 2.5 ? "text-[var(--k-bad-text)]" : ""}`}>
                         {r.cancelled_percent === null ? "—" : `${r.cancelled_percent.toLocaleString(locale === "en" ? "en-GB" : "fr-FR")}%`}
                       </td>
                       <td className="px-3.5 py-2.5">

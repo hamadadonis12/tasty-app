@@ -125,6 +125,8 @@ describe("POS integrations", () => {
     assert.match(text, /tried again up to 10 times/);
     assert.ok(view.get('a[href="/restaurants/r-1"]'), "back to the restaurant");
     assert.ok(view.get('input[type="checkbox"][form="webhook-form"][value="order.created"]'));
+    assert.ok(view.get('input[name="action"][value="revoke_key"]'), "a key can be stopped");
+    assert.ok(view.get('input[name="action"][value="rotate_secret"]'), "the secret can be renewed");
   });
 
   it("connects a branch, and asks for a provider and a branch first", async () => {

@@ -35,11 +35,11 @@ type Company = { id: string | null; name: string | null; status: string; drivers
 type Meta = { counts: Record<"all" | (typeof VIEWS)[number], number>; companies: Company[]; documents_to_check: number; currency: string };
 
 const NOW: Record<BoardRow["now"], string> = {
-  delivering: "bg-[#fff0dd] text-[#9a4d00]",
-  at_restaurant: "bg-[#e6effc] text-[#1d4f8c]",
-  free: "bg-[#e4f3e8] text-[#1b6b34]",
-  offline: "bg-[#efebe6] text-[#4a4540]",
-  suspended: "bg-[#fce8e6] text-[#b3261e]",
+  delivering: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  at_restaurant: "bg-[var(--k-info-bg)] text-[var(--k-info-text)]",
+  free: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  offline: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
+  suspended: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
 };
 
 /**
@@ -141,7 +141,7 @@ export default async function DriversPage({
               className={`flex flex-col gap-3 rounded-2xl border bg-surface px-[18px] py-4 hover:bg-[var(--kit-row)] ${kept.company === id ? "outline outline-2 outline-ink" : ""}`}
             >
               <span className="flex items-start gap-3">
-                <span aria-hidden="true" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#141414] text-[13px] font-extrabold text-white">
+                <span aria-hidden="true" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--kit-dark)] text-[13px] font-extrabold text-white">
                   {initialsOf(name)}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -149,7 +149,7 @@ export default async function DriversPage({
                   <span className="block text-xs text-ink-muted">{t("drv.driversOnline", { drivers: c.drivers, online: c.online })}</span>
                 </span>
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${active ? "bg-[#e4f3e8] text-[#1b6b34]" : "bg-[#fff0dd] text-[#9a4d00]"}`}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${active ? "bg-[var(--k-good-bg)] text-[var(--k-good-text)]" : "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]"}`}
                 >
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                   {t(active ? "drv.active" : c.status === "suspended" ? "drv.suspendedCompany" : "drv.underReview")}
@@ -218,7 +218,7 @@ export default async function DriversPage({
                   <tr key={d.id} className="border-t border-[var(--kit-row)]">
                     <td className="px-3.5 py-2.5">
                       <span className="flex items-center gap-2.5">
-                        <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#e6effc] text-[11px] font-extrabold text-[#141414]">
+                        <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--k-info-bg)] text-[11px] font-extrabold text-[#141414]">
                           {initialsOf(d.name)}
                         </span>
                         <span className="min-w-0">
@@ -233,11 +233,11 @@ export default async function DriversPage({
                         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                         {t(`drv.now_${d.now}` as MessageKey)}
                       </span>
-                      {d.kyc_status === "pending" && <span className="mt-1 block text-xs text-[#9a4d00]">{t("drv.papersToCheck")}</span>}
+                      {d.kyc_status === "pending" && <span className="mt-1 block text-xs text-[var(--k-warn-text)]">{t("drv.papersToCheck")}</span>}
                     </td>
                     <td className="px-3.5 py-2.5 tabular-nums">{d.rating === null ? "—" : `★ ${d.rating}`}</td>
                     <td className="whitespace-nowrap px-3.5 py-2.5 tabular-nums">{money(d.earned_month_minor, meta.currency)}</td>
-                    <td className={`whitespace-nowrap px-3.5 py-2.5 font-extrabold tabular-nums ${d.cash_over_limit ? "text-[#b3261e]" : ""}`}>{money(d.cash_minor, meta.currency)}</td>
+                    <td className={`whitespace-nowrap px-3.5 py-2.5 font-extrabold tabular-nums ${d.cash_over_limit ? "text-[var(--k-bad-text)]" : ""}`}>{money(d.cash_minor, meta.currency)}</td>
                     <td className="px-3.5 py-2.5">
                       <span className="flex justify-end gap-2">
                         <Link href={`/drivers/${d.id}`} className="tl-btn-quiet !h-9 !rounded-[10px]">

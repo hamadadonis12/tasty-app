@@ -1,6 +1,9 @@
 import Link from "next/link";
 
+import { AccountActions } from "@/components/account-actions";
+import { ActionForm } from "@/components/action-form";
 import { ExportForm, mayExport } from "@/components/export-form";
+import { GoodwillForm } from "@/components/goodwill-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Popover } from "@/components/menus";
 import { ActionPanel, PageHeader } from "@/components/page";
@@ -12,7 +15,10 @@ import { mayRevealPhone } from "@/lib/contact";
 import { BUSINESS_TIME_ZONE, intlTag, shortMoney } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { allowed } from "@/lib/menu";
 import { currentUser } from "@/lib/session";
+import { startCustomerChat } from "@/lib/support-actions";
+import type { CustomerProfile } from "@/lib/support-types";
 
 export const dynamic = "force-dynamic";
 
@@ -43,18 +49,18 @@ function isBoard(x: unknown): x is Board {
 }
 
 const TAG: Record<string, string> = {
-  good: "bg-[#e4f3e8] text-[#1b6b34]",
-  vip: "bg-[#e6effc] text-[#1d4f8c]",
-  new: "bg-[#efebe6] text-[#4a4540]",
-  watch: "bg-[#fce8e6] text-[#b3261e]",
-  blocked: "bg-[#fce8e6] text-[#b3261e]",
-  deleted: "bg-[#efebe6] text-[#4a4540]",
-  no_orders: "bg-[#efebe6] text-[#4a4540]",
+  good: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  vip: "bg-[var(--k-info-bg)] text-[var(--k-info-text)]",
+  new: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
+  watch: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  blocked: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  deleted: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
+  no_orders: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
 };
 const ORDER_PILL: Record<string, string> = {
-  delivered: "bg-[#e4f3e8] text-[#1b6b34]",
-  cancelled: "bg-[#fce8e6] text-[#b3261e]",
-  ready: "bg-[#fff0dd] text-[#9a4d00]",
+  delivered: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  cancelled: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  ready: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
 };
 const PANEL = "rounded-2xl border bg-surface";
 const QUIET = "tl-btn-quiet !h-10 !rounded-xl inline-flex w-full items-center justify-start";
@@ -90,6 +96,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     return <LoadFailure what={t("customers.what")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
+  // The opened customer's account and points, for the actions in the panel.
+  const profile = selectedId ? await api<CustomerProfile>(`/admin/customers/${selectedId}`).then((p) => (p && p.loyalty ? p : null), () => null) : null;
   const me = await currentUser();
   const permissions = me?.permissions ?? null;
   const reveal = mayRevealPhone(permissions);
@@ -169,7 +177,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     <tr key={r.id} className={`border-b border-line last:border-b-0 ${r.id === selectedId ? "bg-[var(--kit-field)]" : ""}`}>
                       <td className="py-2.5 pl-4 pr-3">
                         <Link href={link({ c: r.id })} className="flex items-center gap-3" aria-current={r.id === selectedId ? "true" : undefined}>
-                          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#efe6dc] text-[11px] font-extrabold">
+                          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--k-avatar-bg)] text-[11px] font-extrabold">
                             {initials(r.name)}
                           </span>
                           <span className="min-w-0">
@@ -236,9 +244,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                         <b>{o.reference}</b> · {o.restaurant}
                       </Link>
                       {o.refunded_minor !== null ? (
-                        <Dot className="bg-[#e6effc] text-[#1d4f8c]">{t("cus.refunded", { amount: money(o.refunded_minor, cur) })}</Dot>
+                        <Dot className="bg-[var(--k-info-bg)] text-[var(--k-info-text)]">{t("cus.refunded", { amount: money(o.refunded_minor, cur) })}</Dot>
                       ) : (
-                        <Dot className={ORDER_PILL[o.status] ?? "bg-[#efebe6] text-[#4a4540]"}>{STATUSES.includes(o.status) ? t(`cus.status_${o.status}` as MessageKey) : o.status}</Dot>
+                        <Dot className={ORDER_PILL[o.status] ?? "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]"}>{STATUSES.includes(o.status) ? t(`cus.status_${o.status}` as MessageKey) : o.status}</Dot>
                       )}
                     </li>
                   ))}
@@ -268,14 +276,46 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     <RevealPhone masked={s.phone} target="customer" id={s.id} allowed={reveal} />
                   </div>
                 </Popover>
-                <Link href={`/customers/${s.id}`} className={QUIET}>
+                {allowed("admin.support.manage", permissions) && s.tag !== "deleted" ? (
+                  <Popover label={t("cus.chat")} width="w-80" buttonClassName={QUIET} button={t("cus.chat")}>
+                    <ActionForm action={startCustomerChat} submitLabel={t("cus.chatSend")} className="grid gap-2 p-1 text-sm">
+                      <input type="hidden" name="customer" value={s.id} />
+                      <label className="grid gap-1 text-[13px] font-bold">
+                        {t("cus.chatFirst")}
+                        <textarea name="body" required minLength={2} maxLength={2000} rows={4} className="rounded-[10px] border px-3 py-2 font-normal" />
+                      </label>
+                      <p className="m-0 text-xs text-ink-muted">{t("cus.chatHelp")}</p>
+                    </ActionForm>
+                  </Popover>
+                ) : (
+                  <Link href={`/customers/${s.id}`} className={QUIET}>
+                    {t("cus.openPage")}
+                  </Link>
+                )}
+                {profile && !profile.account?.deleted && allowed("admin.customer.credit", permissions) ? (
+                  <Popover label={t("cus.giveCredit")} width="w-96" align="left" up buttonClassName={QUIET} button={t("cus.giveCredit")}>
+                    <div className="p-2">
+                      <GoodwillForm
+                        customerId={s.id}
+                        maxPerGrant={profile.loyalty.goodwill_max_per_grant}
+                        left={Math.max(0, profile.loyalty.goodwill_max_per_30_days - profile.loyalty.goodwill_last_30_days)}
+                      />
+                    </div>
+                  </Popover>
+                ) : (
+                  <Link href={`/customers/${s.id}#points`} className={QUIET}>
+                    {t("cus.giveCredit")}
+                  </Link>
+                )}
+                {profile?.account && !profile.account.deleted ? (
+                  <Popover label={s.tag === "blocked" ? t("cus.unblock") : t("cus.block")} width="w-96" up buttonClassName={QUIET} button={profile.account.suspended ? t("cus.unblock") : t("cus.block")}>
+                    <div className="p-2">
+                      <AccountActions userId={profile.account.id} suspended={profile.account.suspended} />
+                    </div>
+                  </Popover>
+                ) : null}
+                <Link href={`/customers/${s.id}`} className={`${QUIET} col-span-2 !justify-center`}>
                   {t("cus.openPage")}
-                </Link>
-                <Link href={`/customers/${s.id}#points`} className={QUIET}>
-                  {t("cus.giveCredit")}
-                </Link>
-                <Link href={`/customers/${s.id}#details`} className={QUIET}>
-                  {s.tag === "blocked" ? t("cus.unblock") : t("cus.block")}
                 </Link>
               </div>
             </div>

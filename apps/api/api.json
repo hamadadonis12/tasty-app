@@ -62864,6 +62864,200 @@
                 }
             }
         },
+        "/admin/integrations/connections/{connection}/keys/{key}/revoke": {
+            "post": {
+                "operationId": "admin.integrations.connections.keys.revoke",
+                "summary": "Stop one of the till's keys at once (a leaked or lost key). The\nrestaurant makes a new one in its portal",
+                "tags": [
+                    "Integration"
+                ],
+                "parameters": [
+                    {
+                        "name": "connection",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/integrations/connections/{connection}/rotate-secret": {
+            "post": {
+                "operationId": "admin.integrations.connections.rotate-secret",
+                "summary": "A new signing secret for the till's webhook. Shown in this answer only;\nthe old one stops at once, so the till must be given the new one",
+                "tags": [
+                    "Integration"
+                ],
+                "parameters": [
+                    {
+                        "name": "connection",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "secret": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "secret"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
         "/admin/integrations/connections/{connection}/test": {
             "post": {
                 "operationId": "admin.integrations.connections.test",
@@ -64044,6 +64238,98 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "auto": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "anyOf": [
+                                                                            {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "state": {
+                                                                                        "type": "string",
+                                                                                        "const": "retry"
+                                                                                    },
+                                                                                    "driver": {
+                                                                                        "type": "null"
+                                                                                    },
+                                                                                    "until": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "state",
+                                                                                    "driver",
+                                                                                    "until"
+                                                                                ]
+                                                                            },
+                                                                            {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "state": {
+                                                                                        "type": "string",
+                                                                                        "const": "yours"
+                                                                                    },
+                                                                                    "driver": {
+                                                                                        "type": "null"
+                                                                                    },
+                                                                                    "until": {
+                                                                                        "type": "null"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "state",
+                                                                                    "driver",
+                                                                                    "until"
+                                                                                ]
+                                                                            },
+                                                                            {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "state": {
+                                                                                        "type": "string",
+                                                                                        "const": "offered"
+                                                                                    },
+                                                                                    "driver": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "until": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "state",
+                                                                                    "driver",
+                                                                                    "until"
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "heat": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "lat": {
+                                                                                "type": "number"
+                                                                            },
+                                                                            "lng": {
+                                                                                "type": "number"
+                                                                            },
+                                                                            "orders": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "lat",
+                                                                            "lng",
+                                                                            "orders"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "companies": {
                                                                     "type": "string"
                                                                 },
@@ -64088,6 +64374,8 @@
                                                             },
                                                             "required": [
                                                                 "nearest",
+                                                                "auto",
+                                                                "heat",
                                                                 "companies",
                                                                 "pickup_wait_minutes",
                                                                 "orders_per_driver",
@@ -87417,6 +87705,151 @@
                                                         {
                                                             "type": "object",
                                                             "properties": {
+                                                                "id": {},
+                                                                "reference": {},
+                                                                "status": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "scheduled",
+                                                                        "placed",
+                                                                        "accepted",
+                                                                        "preparing",
+                                                                        "ready",
+                                                                        "dispatched",
+                                                                        "picked_up",
+                                                                        "delivered",
+                                                                        "cancelled"
+                                                                    ]
+                                                                },
+                                                                "status_label": {
+                                                                    "type": "string",
+                                                                    "description": "The shared status words (report P9, R8).",
+                                                                    "enum": [
+                                                                        "Pour plus tard",
+                                                                        "Pass\u00e9e",
+                                                                        "Accept\u00e9e",
+                                                                        "En pr\u00e9paration",
+                                                                        "Pr\u00eate",
+                                                                        "Livreur attribu\u00e9",
+                                                                        "En route",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "Chez le client"
+                                                                    ]
+                                                                },
+                                                                "restaurant": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "branch": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "customer_name": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "item_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "total_centimes": {},
+                                                                "currency": {},
+                                                                "placed_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "scheduled_for": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Ordered for later (G-124): the time the customer chose."
+                                                                },
+                                                                "zone": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "payment_method": {
+                                                                    "type": "string",
+                                                                    "description": "Chosen at checkout (CA-14); a mobile-money order waits for its\npayment until payment_due_at (RM-21)."
+                                                                },
+                                                                "stage": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "progress": {
+                                                                    "type": "integer",
+                                                                    "enum": [
+                                                                        0,
+                                                                        8,
+                                                                        20,
+                                                                        35,
+                                                                        50,
+                                                                        58,
+                                                                        66,
+                                                                        75,
+                                                                        82,
+                                                                        92,
+                                                                        78,
+                                                                        100
+                                                                    ]
+                                                                },
+                                                                "driver": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "company": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "company"
+                                                                    ]
+                                                                },
+                                                                "flag": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "kind": {
+                                                                            "type": "string",
+                                                                            "const": "refund"
+                                                                        },
+                                                                        "amount_minor": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "refunded": {
+                                                                            "type": "boolean"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "kind",
+                                                                        "amount_minor",
+                                                                        "refunded"
+                                                                    ]
+                                                                },
                                                                 "customer": {
                                                                     "type": [
                                                                         "object",
@@ -87444,10 +87877,6 @@
                                                                 },
                                                                 "payment_state": {
                                                                     "type": "string"
-                                                                },
-                                                                "payment_method": {
-                                                                    "type": "string",
-                                                                    "description": "Chosen at checkout (CA-14); a mobile-money order waits for its\npayment until payment_due_at (RM-21)."
                                                                 },
                                                                 "payment_due_at": {
                                                                     "type": "string"
@@ -88077,10 +88506,27 @@
                                                                 }
                                                             },
                                                             "required": [
+                                                                "id",
+                                                                "reference",
+                                                                "status",
+                                                                "status_label",
+                                                                "restaurant",
+                                                                "branch",
+                                                                "customer_name",
+                                                                "item_count",
+                                                                "total_centimes",
+                                                                "currency",
+                                                                "placed_at",
+                                                                "scheduled_for",
+                                                                "zone",
+                                                                "payment_method",
+                                                                "stage",
+                                                                "progress",
+                                                                "driver",
+                                                                "flag",
                                                                 "customer",
                                                                 "delivery_area",
                                                                 "payment_state",
-                                                                "payment_method",
                                                                 "payment_due_at",
                                                                 "paid_at",
                                                                 "subtotal_centimes",
@@ -88112,8 +88558,7 @@
                                                                 "items",
                                                                 "events",
                                                                 "deliveries"
-                                                            ],
-                                                            "additionalProperties": {}
+                                                            ]
                                                         }
                                                     ]
                                                 },
@@ -88270,6 +88715,25 @@
                                         "type": "string",
                                         "minLength": 5,
                                         "maxLength": 500
+                                    },
+                                    "how_much": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Whole order (cancelled, the payment goes back the way it came)\nor part of it (to the TastyLife wallet; the order stays).",
+                                        "enum": [
+                                            "whole",
+                                            "part",
+                                            null
+                                        ]
+                                    },
+                                    "amount_minor": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1
                                     }
                                 },
                                 "required": [
@@ -88364,6 +88828,65 @@
                                                 "data",
                                                 "meta"
                                             ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "scheduled",
+                                                                        "placed",
+                                                                        "accepted",
+                                                                        "preparing",
+                                                                        "ready",
+                                                                        "dispatched",
+                                                                        "picked_up",
+                                                                        "delivered",
+                                                                        "cancelled"
+                                                                    ]
+                                                                },
+                                                                "refunded_minor": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "refund_to": {
+                                                                    "type": "string",
+                                                                    "const": "wallet"
+                                                                },
+                                                                "pending_approval": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "status",
+                                                                "refunded_minor",
+                                                                "refund_to",
+                                                                "pending_approval"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
                                         }
                                     ]
                                 }
@@ -88427,6 +88950,60 @@
                                                     "additionalProperties": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "scheduled",
+                                                                        "placed",
+                                                                        "accepted",
+                                                                        "preparing",
+                                                                        "ready",
+                                                                        "dispatched",
+                                                                        "picked_up",
+                                                                        "delivered",
+                                                                        "cancelled"
+                                                                    ]
+                                                                },
+                                                                "pending_approval": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "request_id": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "status",
+                                                                "pending_approval",
+                                                                "request_id"
+                                                            ]
+                                                        }
+                                                    ]
                                                 },
                                                 "meta": {
                                                     "type": "array",
@@ -89480,6 +90057,14 @@
                                                                         "needs_approval": {
                                                                             "type": "boolean"
                                                                         },
+                                                                        "may_approve": {
+                                                                            "type": "boolean",
+                                                                            "description": "Gives back above the limit without a second admin."
+                                                                        },
+                                                                        "parts_given_minor": {
+                                                                            "type": "integer",
+                                                                            "description": "Already given back in parts, to the wallet."
+                                                                        },
                                                                         "waiting": {
                                                                             "type": [
                                                                                 "object",
@@ -89511,6 +90096,8 @@
                                                                     "required": [
                                                                         "limit_minor",
                                                                         "needs_approval",
+                                                                        "may_approve",
+                                                                        "parts_given_minor",
                                                                         "waiting"
                                                                     ]
                                                                 },
@@ -93774,7 +94361,7 @@
                                                                             "type": "integer"
                                                                         },
                                                                         "no_driver_cancel_minutes": {
-                                                                            "type": "integer"
+                                                                            "type": "string"
                                                                         },
                                                                         "driver_cash_limit_minor": {
                                                                             "type": [
@@ -93873,6 +94460,137 @@
                                                 "meta"
                                             ]
                                         }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/admin/platform/rules": {
+            "put": {
+                "operationId": "admin.platform.rules",
+                "summary": "Change the rules every portal follows (the page's \"Edit\"). The refund\nlimit also needs the finance permission. Audited with the old values",
+                "tags": [
+                    "PlatformBoard"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "refund_limit_minor": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 100000000000
+                                    },
+                                    "no_driver_cancel_minutes": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 10,
+                                        "maximum": 240
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "refund_approval_minor": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "no_driver_cancel_minutes": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "refund_approval_minor",
+                                                                "no_driver_cancel_minutes"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -105455,6 +106173,537 @@
                 }
             }
         },
+        "/admin/restaurants/{restaurant}/details/{part}": {
+            "get": {
+                "operationId": "admin.restaurants.details",
+                "tags": [
+                    "RestaurantDetails"
+                ],
+                "parameters": [
+                    {
+                        "name": "restaurant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "part",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "currency": {
+                                                                    "type": "string"
+                                                                },
+                                                                "categories": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "items": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "id": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "name": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "price_minor": {
+                                                                                            "type": "integer"
+                                                                                        },
+                                                                                        "photo": {
+                                                                                            "type": "boolean"
+                                                                                        },
+                                                                                        "sold_out_at": {
+                                                                                            "anyOf": [
+                                                                                                {
+                                                                                                    "type": "string"
+                                                                                                },
+                                                                                                {
+                                                                                                    "type": "array",
+                                                                                                    "items": {
+                                                                                                        "type": "string"
+                                                                                                    },
+                                                                                                    "minItems": 0,
+                                                                                                    "maxItems": 0
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "id",
+                                                                                        "name",
+                                                                                        "price_minor",
+                                                                                        "photo",
+                                                                                        "sold_out_at"
+                                                                                    ]
+                                                                                }
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "name",
+                                                                            "items"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "currency",
+                                                                "categories"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "statements": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "number": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "from": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "to": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "sales_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "commission_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "adjustments_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "net_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "status": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "paid_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "number",
+                                                                            "from",
+                                                                            "to",
+                                                                            "sales_minor",
+                                                                            "commission_minor",
+                                                                            "adjustments_minor",
+                                                                            "net_minor",
+                                                                            "status",
+                                                                            "paid_at",
+                                                                            "currency"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "next_statement": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "amount_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "reason": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "note": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "amount_minor",
+                                                                            "reason",
+                                                                            "note",
+                                                                            "at",
+                                                                            "currency"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "statements",
+                                                                "next_statement"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "average": {
+                                                                    "type": [
+                                                                        "number",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "rows": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "stars": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "comment": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "customer": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "First name and initial only (as the restaurant sees it)."
+                                                                            },
+                                                                            "branch": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "status": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "reply": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "reported": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "stars",
+                                                                            "comment",
+                                                                            "customer",
+                                                                            "branch",
+                                                                            "status",
+                                                                            "reply",
+                                                                            "reported",
+                                                                            "at"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "average",
+                                                                "count",
+                                                                "rows"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "rows": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "action": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "actor": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "reason": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "on_branch": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "action",
+                                                                            "actor",
+                                                                            "reason",
+                                                                            "on_branch",
+                                                                            "at"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "rows"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/restaurants/{restaurant}/branches": {
+            "post": {
+                "operationId": "admin.restaurants.branches.store",
+                "summary": "A branch added by TastyLife, as the owner would add it in onboarding",
+                "tags": [
+                    "RestaurantDetails"
+                ],
+                "parameters": [
+                    {
+                        "name": "restaurant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "address": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "lat": {
+                                        "type": "number",
+                                        "minimum": -90,
+                                        "maximum": 90
+                                    },
+                                    "lng": {
+                                        "type": "number",
+                                        "minimum": -180,
+                                        "maximum": 180
+                                    },
+                                    "public_phone": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 32
+                                    },
+                                    "preparation_minutes": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 5,
+                                        "maximum": 180
+                                    }
+                                },
+                                "required": [
+                                    "name",
+                                    "address",
+                                    "lat",
+                                    "lng"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
         "/owner/restaurants/{restaurant}/images": {
             "get": {
                 "operationId": "owner.restaurants.images.show",
@@ -110733,6 +111982,16 @@
                                                                     "suspended": {
                                                                         "type": "boolean"
                                                                     },
+                                                                    "signed_in": {
+                                                                        "type": "boolean",
+                                                                        "description": "Whether they ever signed in, and when last: an invitation not\nyet taken up can be sent again from the Staff page."
+                                                                    },
+                                                                    "last_active_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
                                                                     "branches": {
                                                                         "type": "array",
                                                                         "items": {
@@ -110762,6 +112021,8 @@
                                                                     "email",
                                                                     "role",
                                                                     "suspended",
+                                                                    "signed_in",
+                                                                    "last_active_at",
                                                                     "branches",
                                                                     "covers_every_branch"
                                                                 ]
@@ -111037,6 +112298,16 @@
                                                                     "suspended": {
                                                                         "type": "boolean"
                                                                     },
+                                                                    "signed_in": {
+                                                                        "type": "boolean",
+                                                                        "description": "Whether they ever signed in, and when last: an invitation not\nyet taken up can be sent again from the Staff page."
+                                                                    },
+                                                                    "last_active_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
                                                                     "branches": {
                                                                         "type": "array",
                                                                         "items": {
@@ -111066,6 +112337,8 @@
                                                                     "email",
                                                                     "role",
                                                                     "suspended",
+                                                                    "signed_in",
+                                                                    "last_active_at",
                                                                     "branches",
                                                                     "covers_every_branch"
                                                                 ]
@@ -111147,6 +112420,107 @@
                 "responses": {
                     "204": {
                         "description": "No content"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/owner/restaurants/{restaurant}/staff/{member}/resend-invitation": {
+            "post": {
+                "operationId": "owner.staff.resend-invitation",
+                "summary": "Send a staff member's invitation again, when they have not signed in\nyet (design: \"Invitation sent \u00b7 not signed in yet\", Resend). The old\nlink stops working. Owners' invitations are TastyLife's to resend",
+                "tags": [
+                    "Staff"
+                ],
+                "parameters": [
+                    {
+                        "name": "restaurant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "member",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {},
+                                                                "invitation_sent": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "invitation_sent"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
@@ -114108,6 +115482,138 @@
                 }
             }
         },
+        "/admin/support/chats/start": {
+            "post": {
+                "operationId": "admin.support.chats.start",
+                "summary": "Support writes first to a customer (customers page: \"Chat\")",
+                "tags": [
+                    "SupportChat"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "customer_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    },
+                                    "body": {
+                                        "type": "string",
+                                        "minLength": 2,
+                                        "maxLength": 2000
+                                    }
+                                },
+                                "required": [
+                                    "customer_id",
+                                    "body"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "reference": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "reference"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
         "/admin/support/chats/{chat}": {
             "get": {
                 "operationId": "admin.support.chats.show",
@@ -114189,7 +115695,6 @@
         "/admin/support/chats/{chat}/assign": {
             "post": {
                 "operationId": "admin.support.chats.assign",
-                "summary": "Take the chat, or give it to a colleague who handles support",
                 "tags": [
                     "SupportChat"
                 ],

@@ -45,9 +45,9 @@ function isBoard(x: unknown): x is Board {
 
 const PANEL = "rounded-2xl border bg-surface p-[18px]";
 const STATE: Record<string, string> = {
-  working: "bg-[#e4f3e8] text-[#1b6b34]",
-  some_failures: "bg-[#fff0dd] text-[#9a4d00]",
-  failing: "bg-[#fce8e6] text-[#b3261e]",
+  working: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  some_failures: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  failing: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
 };
 const METHODS = ["mpesa", "airtel_money", "orange_money", "card"];
 
@@ -71,7 +71,7 @@ function DayBars({ days, labels, sales, owed }: { days: Board["by_day"]; labels:
         const ho = Math.max(d.owed_minor > 0 ? 2 : 0, (Math.max(0, d.owed_minor) / max) * height);
         return (
           <g key={d.date}>
-            <rect x={x - bar - 1} y={height - hs} width={bar} height={hs} rx={4} fill="#141414" />
+            <rect x={x - bar - 1} y={height - hs} width={bar} height={hs} rx={4} fill="var(--tl-text)" />
             <rect x={x + 1} y={height - ho} width={bar} height={ho} rx={4} fill="#ff9930" />
             <text x={x} y={height + 16} textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.6">
               {labels[i]}
@@ -139,7 +139,7 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
                 </Link>
               ))}
             </nav>
-            <a href={`/downloads/finance-overview?${exportQuery}`} className="inline-flex h-10 items-center rounded-xl bg-[#141414] px-4 text-[13px] font-bold text-white hover:bg-black">
+            <a href={`/downloads/finance-overview?${exportQuery}`} className="inline-flex h-10 items-center rounded-xl bg-[var(--kit-dark)] px-4 text-[13px] font-bold text-white hover:opacity-90">
               {t("fb.export")}
             </a>
           </>
@@ -207,7 +207,7 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
               <h2 className="m-0 text-base font-extrabold">{t("fb.chart")}</h2>
               <p className="m-0 flex items-center gap-3 text-xs text-ink-muted">
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[#141414]" />
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[var(--tl-text)]" />
                   {t("fb.sales")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -243,7 +243,7 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
                       <td className="py-3 pr-3 font-bold tabular-nums">{shortMoney(r.amount_minor, cur, locale)}</td>
                       <td className="py-3 pr-3">{nextRun}</td>
                       <td className="py-3 pr-3">
-                        {r.statements > 0 ? <Dot className="bg-[#fff0dd] text-[#9a4d00]">{t("fb.ready")}</Dot> : <Dot className="bg-[#efebe6] text-[#4a4540]">{t("fb.nothing")}</Dot>}
+                        {r.statements > 0 ? <Dot className="bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]">{t("fb.ready")}</Dot> : <Dot className="bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]">{t("fb.nothing")}</Dot>}
                       </td>
                       <td className="py-3 pr-[18px] text-right">
                         <Link href="/finance?status=issued" className="tl-btn-quiet !h-9 !rounded-xl inline-flex items-center">
@@ -260,7 +260,7 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
                     <td className="py-3 pr-3 font-bold tabular-nums">{money(b.refund_charges.amount_minor, cur)}</td>
                     <td className="py-3 pr-3">{t("fb.withNext")}</td>
                     <td className="py-3 pr-3">
-                      <Dot className="bg-[#efebe6] text-[#4a4540]">{b.refund_charges.count > 0 ? t("fb.added") : t("fb.nothing")}</Dot>
+                      <Dot className="bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]">{b.refund_charges.count > 0 ? t("fb.added") : t("fb.nothing")}</Dot>
                     </td>
                     <td className="py-3 pr-[18px] text-right">
                       <Link href="/refunds" className="tl-btn-quiet !h-9 !rounded-xl inline-flex items-center">
@@ -287,7 +287,7 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
                 const old = c.since !== null && minutesSince(c.since) > b.cash.hours * 60;
                 return (
                   <li key={c.driver_id ?? i} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e6effc] text-[11px] font-extrabold text-[#1d4f8c]">
+                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--k-info-bg)] text-[11px] font-extrabold text-[var(--k-info-text)]">
                       {initials(c.name ?? "?")}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -300,7 +300,7 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
                       )}
                       {c.since && <span className="text-xs text-ink-muted">{t("fb.holding", { duration: heldFor(c.since)! })}</span>}
                     </span>
-                    <b className={`text-[13px] tabular-nums ${old ? "text-[#b3261e]" : ""}`}>{money(c.held_minor, cur)}</b>
+                    <b className={`text-[13px] tabular-nums ${old ? "text-[var(--k-bad-text)]" : ""}`}>{money(c.held_minor, cur)}</b>
                   </li>
                 );
               })}

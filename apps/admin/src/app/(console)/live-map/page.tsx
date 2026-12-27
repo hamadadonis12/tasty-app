@@ -6,7 +6,10 @@ import { Popover } from "@/components/menus";
 import { LiveMapView } from "@/components/live-map-view";
 import { LoadFailure } from "@/components/load-failure";
 import { FilterBar, FilterField, PageHeader, filterControl } from "@/components/page";
-import { Card } from "@/components/ui";
+import { RevealPhone } from "@/components/reveal-phone";
+import { Card, initials } from "@/components/ui";
+import { mayRevealPhone } from "@/lib/contact";
+import { currentUser } from "@/lib/session";
 import { offerToDriver } from "@/lib/advanced-actions";
 import type { LiveDriver, LiveOperations, LiveOrder } from "@/lib/advanced-types";
 import { ApiError, ago, api, shortTime } from "@/lib/api";
@@ -34,7 +37,7 @@ const VEHICLES = ["", "moto", "bicycle", "car"] as const;
 export default async function LiveMapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ city?: string; stage?: string; late?: string; vehicle?: string; order?: string; show?: string }>;
+  searchParams: Promise<{ city?: string; stage?: string; late?: string; vehicle?: string; order?: string; show?: string; driver?: string }>;
 }) {
   const t = await getT();
   const locale = await getLocale();
@@ -81,10 +84,15 @@ export default async function LiveMapPage({
     pickup_wait_minutes: number | null;
     orders_per_driver: number | null;
     busy_fee: { name: string; type: string; value: number; currency: string } | null;
+    auto?: Record<string, { state: "offered" | "retry" | "yours"; driver: string | null; until: string | null }>;
+    heat?: { lat: number; lng: number; orders: number }[];
   };
   const extras = await api<Extras>(`/admin/live-operations/extras${filters.city ? `?city=${encodeURIComponent(filters.city)}` : ""}`)
     .then((e) => (e && Array.isArray(e.companies) && e.nearest ? e : null), () => null);
-  const show = filters.show === "drivers" || filters.show === "orders" ? filters.show : "all";
+  const show = filters.show === "drivers" || filters.show === "orders" || filters.show === "heat" ? filters.show : "all";
+  const pickedDriver = drivers.find((d) => d.driver_id === filters.driver) ?? null;
+  const pickedOrder = pickedDriver ? (board.orders.find((o) => o.driver?.id === pickedDriver.driver_id) ?? null) : null;
+  const reveal = mayRevealPhone((await currentUser())?.permissions ?? null);
   const waitingOrders = board.orders.filter((o) => o.stage_group === "waiting");
   const counts = {
     free: drivers.filter((d) => d.live_deliveries === 0).length,
@@ -110,8 +118,9 @@ export default async function LiveMapPage({
                 centre={centreOf(board.orders, drivers)}
                 fitKey={`${filters.city ?? "all"}-${show}`}
                 label={t("lmap.mapTitle")}
+                heat={show === "heat" ? (extras?.heat ?? []) : []}
                 orders={
-                  show === "drivers"
+                  show === "drivers" || show === "heat"
                     ? []
                     : board.orders.map((o) => ({
                         id: o.delivery_id,
@@ -127,7 +136,7 @@ export default async function LiveMapPage({
                       }))
                 }
                 drivers={
-                  show === "orders"
+                  show === "orders" || show === "heat"
                     ? []
                     : drivers.flatMap((d) =>
                         d.location
@@ -139,6 +148,8 @@ export default async function LiveMapPage({
                                 busy: d.live_deliveries > 0,
                                 fresh: d.location.is_fresh,
                                 label: !d.location.is_fresh ? t("lmap.legendStale") : d.live_deliveries > 0 ? t("lmap.busy") : t("lmap.free"),
+                                href: keep({ driver: d.driver_id, order: undefined }),
+                                selected: d.driver_id === pickedDriver?.driver_id,
                               },
                             ]
                           : [],
@@ -165,7 +176,7 @@ export default async function LiveMapPage({
             ))}
           </ul>
           <nav className="tl-seg absolute right-3.5 top-3.5 z-[500] !bg-[var(--kit-field)] shadow-md [&>a]:!px-3 [&>a]:!py-1.5 [&>a]:!text-[13px]" aria-label={t("lmap.whatToShow")}>
-            {(["all", "drivers", "orders"] as const).map((v) => (
+            {(["all", "drivers", "orders", "heat"] as const).map((v) => (
               <Link key={v} href={keep({ show: v === "all" ? undefined : v })} aria-current={show === v ? "page" : undefined}>
                 {t(`lmap.show_${v}`)}
               </Link>
@@ -189,6 +200,52 @@ export default async function LiveMapPage({
             ))}
           </dl>
 
+          {pickedDriver && !selected && (
+            <div className="absolute bottom-24 left-1/2 z-[500] w-[min(340px,calc(100%-2rem))] -translate-x-1/2 rounded-2xl border bg-[var(--kit-field)] p-4 shadow-xl" data-testid="driver-card">
+              <div className="flex items-start gap-3">
+                <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--k-info-bg)] text-xs font-extrabold text-[var(--k-info-text)]">
+                  {initials(pickedDriver.name ?? "?")}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-sm font-extrabold">{pickedDriver.name ?? "—"}</p>
+                  <p className="m-0 text-xs text-ink-muted">
+                    {pickedDriver.vehicle_type ? codeLabel(t, "vehicle", pickedDriver.vehicle_type) : "—"}
+                  </p>
+                </div>
+                {pickedOrder?.late ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--k-bad-bg)] px-2.5 py-[3px] text-xs font-bold text-[var(--k-bad-text)]">{t("lmap.lateTag")}</span>
+                ) : (
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-xs font-bold ${pickedDriver.live_deliveries > 0 ? "bg-[var(--k-info-bg)] text-[var(--k-info-text)]" : "bg-[var(--k-good-bg)] text-[var(--k-good-text)]"}`}>
+                    {pickedDriver.live_deliveries > 0 ? t("lmap.busy") : t("lmap.free")}
+                  </span>
+                )}
+              </div>
+              <p className="m-0 mt-2 text-xs text-ink-muted">
+                {[
+                  pickedOrder?.order_reference ?? null,
+                  pickedDriver.location ? t("lmap.seenAgo", { duration: waitLength(pickedDriver.location.age_seconds / 60, locale) }) : t("lmap.noPosition"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Popover label={t("lmap.call")} width="w-72" align="left" buttonClassName="tl-btn-quiet !h-9 !rounded-[10px]" button={t("lmap.call")}>
+                  <div className="space-y-2 p-2 text-[13px]">
+                    <p className="m-0 font-bold">{pickedDriver.name}</p>
+                    <RevealPhone masked={null} target="driver" id={pickedDriver.driver_id} allowed={reveal} />
+                  </div>
+                </Popover>
+                {pickedOrder && (
+                  <Link href={`/deliveries/${pickedOrder.delivery_id}#actions`} className="inline-flex h-9 items-center rounded-[10px] bg-[var(--kit-dark)] px-3.5 text-[13px] font-bold text-white hover:opacity-90">
+                    {t("lmap.reassign")}
+                  </Link>
+                )}
+                <Link href={keep({ driver: undefined })} className="ml-auto inline-flex h-9 items-center text-[13px] font-bold text-ink-muted hover:text-ink">
+                  {t("lmap.closeCard")}
+                </Link>
+              </div>
+            </div>
+          )}
           {selected && (
             <div className="absolute bottom-24 left-1/2 z-[500] w-[min(360px,calc(100%-2rem))] -translate-x-1/2">
               <SelectedOrder order={selected} freeDrivers={freeDrivers} locale={locale} />
@@ -204,7 +261,7 @@ export default async function LiveMapPage({
                 {t("lmap.waitingTitle")}
               </h2>
               {waitingOrders.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fce8e6] px-2.5 py-[3px] text-xs font-bold text-[#b3261e]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--k-bad-bg)] px-2.5 py-[3px] text-xs font-bold text-[var(--k-bad-text)]">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                   {waitingOrders.length}
                 </span>
@@ -223,7 +280,7 @@ export default async function LiveMapPage({
                           {o.order_reference}
                         </Link>
                         {minutes !== null && (
-                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${o.late ? "bg-[#fce8e6] text-[#b3261e]" : "bg-[#fff0dd] text-[#9a4d00]"}`}>
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${o.late ? "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]" : "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]"}`}>
                             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                             {t("lmap.waitingFor", { duration: waitLength(minutes, locale) })}
                           </span>
@@ -250,6 +307,7 @@ export default async function LiveMapPage({
                           </Popover>
                         ))}
                         {(extras?.nearest[o.delivery_id] ?? []).length === 0 && <span className="text-xs text-ink-muted">{t("lmap.noFreeDriverNear")}</span>}
+                        <AutoAssign auto={extras?.auto?.[o.delivery_id] ?? null} locale={locale} />
                       </div>
                     </li>
                   );
@@ -272,7 +330,7 @@ export default async function LiveMapPage({
                 <li key={c.name ?? "own"} className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2.5 first:border-t-0">
                   <span className="min-w-0 flex-1 truncate font-bold">{c.name ?? t("lmap.tastylifeOwn")}</span>
                   <span className="text-ink-muted tabular-nums">{t("lmap.onlineOf", { online: c.online, total: c.drivers })}</span>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${c.short > 0 ? "bg-[#fce8e6] text-[#b3261e]" : "bg-[#e4f3e8] text-[#1b6b34]"}`}>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-xs font-bold ${c.short > 0 ? "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]" : "bg-[var(--k-good-bg)] text-[var(--k-good-text)]"}`}>
                     <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                     {c.short > 0 ? t("lmap.short", { count: c.short }) : t("lmap.ok")}
                   </span>
@@ -352,7 +410,7 @@ export default async function LiveMapPage({
                     <td className="px-3 py-2.5">
                       {t(`lmap.stage_${o.stage_group === "other" ? "waiting" : o.stage_group}`)}
                       {o.late && (
-                        <span className="mt-1 block w-fit rounded-full bg-[#fce8e6] px-2 py-[2px] text-xs font-bold text-[#b3261e]">
+                        <span className="mt-1 block w-fit rounded-full bg-[var(--k-bad-bg)] px-2 py-[2px] text-xs font-bold text-[var(--k-bad-text)]">
                           {t(`lmap.late_${o.late_reason ?? "stuck"}`, { duration: waitLength(o.minutes_late, locale) })}
                         </span>
                       )}
@@ -437,4 +495,29 @@ function branchPoint(o: LiveOrder) {
 
 function dropoffPoint(o: LiveOrder) {
   return o.dropoff.lat !== null && o.dropoff.lng !== null ? { lat: o.dropoff.lat, lng: o.dropoff.lng } : null;
+}
+
+/** What TastyLife does next by itself for an order waiting for a driver. */
+async function AutoAssign({ auto, locale }: { auto: { state: "offered" | "retry" | "yours"; driver: string | null; until: string | null } | null; locale: Locale }) {
+  if (!auto) return null;
+  const t = await getT();
+  const left = auto.until ? Math.max(0, (new Date(auto.until).getTime() - serverNow()) / 60000) : 0;
+  const text =
+    auto.state === "offered"
+      ? t("lmap.offeredTo", { name: auto.driver ?? "—", duration: waitLength(left, locale) })
+      : auto.state === "retry"
+        ? left < 1
+          ? t("lmap.autoSoon")
+          : t("lmap.autoIn", { duration: waitLength(left, locale) })
+        : t("lmap.autoStopped");
+  return (
+    <span className={`inline-flex h-8 items-center rounded-[10px] border px-2.5 text-xs font-bold ${auto.state === "yours" ? "border-[var(--k-bad-text)] text-[var(--k-bad-text)]" : "border-[var(--kit-field-line)]"}`}>
+      {text}
+    </span>
+  );
+}
+
+/** The time on the server, once per request (not during render of client parts). */
+function serverNow(): number {
+  return Date.now();
 }

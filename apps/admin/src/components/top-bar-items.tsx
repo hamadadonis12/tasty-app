@@ -9,11 +9,11 @@ import { chooseCity } from "@/lib/shell-actions";
 type Overall = "operational" | "degraded" | "partial_outage" | "major_outage" | "maintenance" | string;
 
 const STATUS: Record<string, { box: string; dot: string; key: "status.running" | "status.degraded" | "status.outage" | "status.maintenance" }> = {
-  operational: { box: "bg-[#e4f3e8] text-[#1b6b34]", dot: "bg-[#2da44e] shadow-[0_0_0_3px_rgba(45,164,78,0.25)]", key: "status.running" },
-  degraded: { box: "bg-[#fdf1dc] text-[#8a5a00]", dot: "bg-[#e0a100] shadow-[0_0_0_3px_rgba(224,161,0,0.25)]", key: "status.degraded" },
-  partial_outage: { box: "bg-[#fbe4e2] text-[#8c1d18]", dot: "bg-[#b3261e] shadow-[0_0_0_3px_rgba(179,38,30,0.25)]", key: "status.outage" },
-  major_outage: { box: "bg-[#fbe4e2] text-[#8c1d18]", dot: "bg-[#b3261e] shadow-[0_0_0_3px_rgba(179,38,30,0.25)]", key: "status.outage" },
-  maintenance: { box: "bg-[#e3eefb] text-[#1d4f8c]", dot: "bg-[#2f6fc4] shadow-[0_0_0_3px_rgba(47,111,196,0.25)]", key: "status.maintenance" },
+  operational: { box: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]", dot: "bg-[#2da44e] shadow-[0_0_0_3px_rgba(45,164,78,0.25)]", key: "status.running" },
+  degraded: { box: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]", dot: "bg-[#e0a100] shadow-[0_0_0_3px_rgba(224,161,0,0.25)]", key: "status.degraded" },
+  partial_outage: { box: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]", dot: "bg-[#b3261e] shadow-[0_0_0_3px_rgba(179,38,30,0.25)]", key: "status.outage" },
+  major_outage: { box: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]", dot: "bg-[#b3261e] shadow-[0_0_0_3px_rgba(179,38,30,0.25)]", key: "status.outage" },
+  maintenance: { box: "bg-[#e3eefb] text-[var(--k-info-text)]", dot: "bg-[#2f6fc4] shadow-[0_0_0_3px_rgba(47,111,196,0.25)]", key: "status.maintenance" },
 };
 
 /** "All systems running", or what is not, from the status page. Links to it for those who may open it. */

@@ -287,7 +287,11 @@ export type Hours = Omit<
 export type Report = Corrected<ResponseData<"owner.branches.reports">, { revenue_by_currency: Record<string, number> }>;
 
 /** A member of staff, with the branches they may work at (audit NF-125). */
-export type StaffMember = Corrected<ResponseItem<"owner.staff.index">, { id: string }>;
+export type StaffMember = Corrected<ResponseItem<"owner.staff.index">, { id: string }> & {
+  // Added Dec 2026 (Resend on the Staff page); not yet in the exported API document.
+  signed_in: boolean;
+  last_active_at: string | null;
+};
 
 /** 0 = Monday, the same numbering as the API (branch_hours.weekday). */
 export const WEEKDAYS = [

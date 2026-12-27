@@ -222,8 +222,10 @@ describe("a customer's page (G-129)", () => {
   it("asks for a search instead of listing everyone, and opens one customer beside the list", async () => {
     apiAnswers((call) =>
       call.path.startsWith("/auth/me")
-        ? me(["admin.order.view", "admin.contact.reveal"])
-        : { body: { data: {
+        ? me(["admin.order.view", "admin.contact.reveal", "admin.support.manage", "admin.customer.credit"])
+        : call.path === `/admin/customers/${CUSTOMER}`
+          ? { body: { data: { id: CUSTOMER, name: "Ruth Mbuyi", account: { id: "u-9", suspended: false, deleted: false }, loyalty: { goodwill_last_30_days: 0, goodwill_max_per_grant: 500, goodwill_max_per_30_days: 2000 } } } }
+          : { body: { data: {
             counts: { all: 3, week: 1, vip: 1, watch: 0, blocked: 0 },
             needs_search: true,
             rows: [],
@@ -245,7 +247,10 @@ describe("a customer's page (G-129)", () => {
     assert.match(text, /12 500 FC/);
     assert.match(text, /TL-8502 · Pizza Kin/);
     assert.match(text, /Refunded 6 000 FC/);
-    assert.ok(view.get(`a[href="/customers/${CUSTOMER}#points"]`));
+    // Chat, Give points and Block account act in the panel itself.
+    const buttons = [...view.container.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    for (const label of ["Chat", "Give points", "Block account"]) assert.ok(buttons.includes(label), label);
+    assert.ok(view.get(`a[href="/customers/${CUSTOMER}"]`));
   });
 
   it("offers phone numbers and emails in the download to an administrator allowed them (NF-169)", async () => {

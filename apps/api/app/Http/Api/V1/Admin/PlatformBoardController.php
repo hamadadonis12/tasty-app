@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Settings\PlatformRules;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -26,6 +27,33 @@ use Illuminate\Support\Facades\DB;
 final class PlatformBoardController extends Controller
 {
     use RequiresPermission;
+
+    /**
+     * Change the rules every portal follows (the page's "Edit"). The refund
+     * limit also needs the finance permission. Audited with the old values.
+     */
+    public function rules(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFeatureManage);
+        $validated = $request->validate([
+            'refund_limit_minor' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
+            'no_driver_cancel_minutes' => ['nullable', 'integer', 'min:10', 'max:240'],
+        ]);
+        $changes = [];
+        if (isset($validated['refund_limit_minor'])) {
+            $this->requirePermission($request, Permission::AdminFinanceManage);
+            $changes['refund_limit_minor'] = ['CDF' => (int) $validated['refund_limit_minor']];
+        }
+        if (isset($validated['no_driver_cancel_minutes'])) {
+            $changes['no_driver_cancel_minutes'] = (int) $validated['no_driver_cancel_minutes'];
+        }
+        if ($changes === []) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['rules' => [__('Change at least one rule.')]]);
+        }
+        $rules = app(PlatformRules::class)->change($changes, $request->user());
+
+        return ApiResponse::data(['refund_approval_minor' => (int) ($rules['refund_limit_minor']['CDF'] ?? 0), 'no_driver_cancel_minutes' => $rules['no_driver_cancel_minutes']]);
+    }
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -66,7 +94,7 @@ final class PlatformBoardController extends Controller
             'busy_fee' => $busyNow === null ? null : ['name' => (string) $busyNow->name, 'type' => (string) $busyNow->surcharge_type, 'value' => (int) $busyNow->surcharge_value],
             'rules' => [
                 'refund_approval_minor' => OrderCancelController::limitFor('CDF'),
-                'no_driver_cancel_minutes' => (int) config('dispatch.starved_cancel_after_minutes', 45),
+                'no_driver_cancel_minutes' => app(PlatformRules::class)->noDriverCancelMinutes(),
                 'driver_cash_limit_minor' => $limit === null ? null : (int) $limit,
                 'wallet_topups' => (bool) config('wallet.topups_enabled', false),
                 'settlement_weekday' => (int) config('settlements.weekday', 1),

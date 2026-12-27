@@ -82,6 +82,15 @@ final class LiveOperationsTest extends TestCase
         $this->assertSame(['name' => 'Kin Express', 'online' => 0, 'drivers' => 0, 'needed' => 3, 'short' => 3], $kin);
         $this->assertNull(end($data['companies'])['name'], 'TastyLife\'s own drivers come last');
         $this->assertNull($data['busy_fee']);
+        // Nothing offered yet: TastyLife tries again by itself.
+        $this->assertSame('retry', $data['auto'][$waiting->public_id]['state']);
+        $this->assertIsArray($data['heat']);
+
+        // Offered to a driver now: who, and until when.
+        DB::table('dispatch_offers')->insert(['public_id' => (string) Str::uuid(), 'delivery_id' => $waiting->id, 'driver_id' => $near->id, 'rank' => 1, 'score' => 1,
+            'status' => 'offered', 'offered_at' => now(), 'expires_at' => now()->addSeconds(40), 'created_at' => now(), 'updated_at' => now()]);
+        $auto = $this->actingAs($this->admin)->getJson('/api/v1/admin/live-operations/extras')->json('data.auto.'.$waiting->public_id);
+        $this->assertSame(['offered', 'David K.'], [$auto['state'], $auto['driver']]);
     }
 
     #[Test]

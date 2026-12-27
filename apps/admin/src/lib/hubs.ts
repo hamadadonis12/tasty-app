@@ -46,6 +46,7 @@ export const HUBS: HubSection[] = [
           { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
           { href: "/deliveries", label: "src_layout.deliveries", needs: "admin.delivery.view" },
           { href: "/delivery-failures", label: "nav.failures", needs: "admin.delivery.view" },
+          { href: "/pricing", label: "nav.zonesSurge", needs: "admin.pricing.manage" },
         ],
       },
       {
@@ -104,7 +105,6 @@ export const HUBS: HubSection[] = [
           { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
           { href: "/finance/overview", label: "nav.financeOverview", needs: "admin.finance.manage" },
           { href: "/analytics", label: "nav.analytics", needs: "admin.report.view" },
-          { href: "/pricing", label: "nav.pricing", needs: "admin.pricing.manage" },
         ],
       },
       {

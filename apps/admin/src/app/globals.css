@@ -390,6 +390,23 @@
   --kit-muted: #6b655f;
   --kit-dark: #141414;
   --kit-row: rgba(20, 20, 20, 0.06);
+  /* Tone colours of pills, notes and avatars (portal redesign): a pale
+     background with dark text in light, a dark tinted one with light text in
+     dark. Pages use them as bg-[var(--k-good-bg)] text-[var(--k-good-text)]. */
+  --k-good-bg: #e4f3e8;
+  --k-good-text: #1b6b34;
+  --k-good-strong: #1b7a3a;
+  --k-warn-bg: #fff0dd;
+  --k-warn-text: #9a4d00;
+  --k-warn-line: #f3c98f;
+  --k-bad-bg: #fce8e6;
+  --k-bad-text: #b3261e;
+  --k-info-bg: #e6effc;
+  --k-info-text: #1d4f8c;
+  --k-neutral-bg: #efebe6;
+  --k-neutral-text: #4a4540;
+  --k-avatar-bg: #efe6dc;
+  --k-warm-bg: #ffe6cc;
 }
 :root[data-theme="dark"] {
   --kit-ground: radial-gradient(900px 620px at 88% -8%, rgba(255, 153, 48, 0.14), transparent 62%),
@@ -402,6 +419,20 @@
   --kit-muted: #a89e93;
   --kit-dark: #2a2016;
   --kit-row: rgba(255, 255, 255, 0.07);
+  --k-good-bg: #10301f;
+  --k-good-text: #75e0a7;
+  --k-good-strong: #3dd68c;
+  --k-warn-bg: #33260e;
+  --k-warn-text: #fec84b;
+  --k-warn-line: #6b4710;
+  --k-bad-bg: #3a1517;
+  --k-bad-text: #ff8a8f;
+  --k-info-bg: #10243f;
+  --k-info-text: #84caff;
+  --k-neutral-bg: #26231f;
+  --k-neutral-text: #cfc6bc;
+  --k-avatar-bg: #2b2722;
+  --k-warm-bg: #33240f;
 }
 html {
   background-color: #ece6df;

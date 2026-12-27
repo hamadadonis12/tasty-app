@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { ActionForm, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
+import { Popover } from "@/components/menus";
 import { PageHeader } from "@/components/page";
 import { Dot } from "@/components/restaurant-head";
 import { initials } from "@/components/ui";
@@ -10,6 +12,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { codeLabel } from "@/lib/labels";
 import { allowed } from "@/lib/menu";
+import { saveRules } from "@/lib/platform-actions";
 import { currentUser } from "@/lib/session";
 import type { AuditEntry } from "@/lib/types";
 
@@ -31,13 +34,13 @@ function isBoard(x: unknown): x is Board {
 
 const PANEL = "rounded-2xl border bg-surface p-[18px]";
 const SERVICE: Record<string, string> = {
-  working: "bg-[#e4f3e8] text-[#1b6b34]",
-  failing: "bg-[#fce8e6] text-[#b3261e]",
-  quiet: "bg-[#efebe6] text-[#4a4540]",
-  not_set_up: "bg-[#fff0dd] text-[#9a4d00]",
-  test_mode: "bg-[#fff0dd] text-[#9a4d00]",
+  working: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  failing: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  quiet: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
+  not_set_up: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  test_mode: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
 };
-const ROLE_TONES = ["bg-[#e4f3e8] text-[#1b6b34]", "bg-[#e6effc] text-[#1d4f8c]", "bg-[#fff0dd] text-[#9a4d00]", "bg-[#efebe6] text-[#4a4540]"];
+const ROLE_TONES = ["bg-[var(--k-good-bg)] text-[var(--k-good-text)]", "bg-[var(--k-info-bg)] text-[var(--k-info-text)]", "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]", "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]"];
 
 /** "Aline T.": a first name and the next initial, as a short log reads. */
 function shortName(name: string): string {
@@ -135,7 +138,7 @@ export default async function PlatformPage() {
                         <Dot className={z.active ? SERVICE.working! : SERVICE.quiet!}>{z.active ? t("pb.live") : t("pb.off")}</Dot>
                       </td>
                       <td className="py-2.5 pr-2 tabular-nums">{z.fee_minor === null ? "—" : money(z.fee_minor, "CDF")}</td>
-                      <td className={`py-2.5 ${busy && z.active ? "font-bold text-[#9a4d00]" : ""}`}>{busy && z.active ? t("pb.busyNow", { value: busy }) : "—"}</td>
+                      <td className={`py-2.5 ${busy && z.active ? "font-bold text-[var(--k-warn-text)]" : ""}`}>{busy && z.active ? t("pb.busyNow", { value: busy }) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -154,7 +157,7 @@ export default async function PlatformPage() {
               <ul className="m-0 mt-2 list-none p-0">
                 {members.slice(0, 8).map((m) => (
                   <li key={m.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#efe6dc] text-[11px] font-extrabold">
+                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--k-avatar-bg)] text-[11px] font-extrabold">
                       {initials(m.name)}
                     </span>
                     <b className="min-w-0 flex-1 truncate text-[13px]">{m.name}</b>
@@ -171,9 +174,15 @@ export default async function PlatformPage() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="m-0 text-base font-extrabold">{t("pb.rules")}</h2>
             {may("admin.feature.manage") && (
-              <Link href="/app-settings" className="text-[13px] font-bold hover:underline">
-                {t("pb.edit")}
-              </Link>
+              <Popover label={t("pb.edit")} width="w-80" buttonClassName="tl-btn-quiet !h-9 !rounded-xl" button={t("pb.edit")}>
+                <ActionForm action={saveRules} submitLabel={t("pb.save")} className="grid gap-3 p-1 text-sm">
+                  {may("admin.finance.manage") && (
+                    <Field label={t("pb.refundLimitFc")} name="refund_fc" defaultValue={String(Math.round(b.rules.refund_approval_minor / 100))} />
+                  )}
+                  <Field label={t("pb.noDriverMinutes")} name="minutes" defaultValue={String(b.rules.no_driver_cancel_minutes)} />
+                  <p className="m-0 text-xs text-ink-muted">{t("pb.rulesEditHelp")}</p>
+                </ActionForm>
+              </Popover>
             )}
           </div>
           <div className="mt-1">
@@ -183,7 +192,12 @@ export default async function PlatformPage() {
             <Rule label={t("pb.topups")} hint={`${t("pb.server")}: ${b.rules.environment}`} value={b.rules.wallet_topups ? t("pb.on") : t("pb.offShort")} />
             <Rule label={t("pb.statementsDay")} hint={t("pb.server")} value={t("pb.everyDay", { day: weekday })} />
           </div>
-          <p className="m-0 mt-3 text-xs text-ink-muted">{t("pb.rulesNote")}</p>
+          <p className="m-0 mt-3 text-xs text-ink-muted">
+            {t("pb.rulesNote2")}{" "}
+            <Link href="/cities" className="font-bold hover:underline">
+              {t("pb.cashPerCity")}
+            </Link>
+          </p>
         </section>
 
         <section className={PANEL}>

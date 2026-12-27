@@ -25,14 +25,14 @@ const UUID = /^[0-9a-f-]{36}$/i;
 /** The pill and bar colour for where an order stands. */
 function look(order: AdminOrderRow): { pill: string; bar: string } {
   const stage = order.stage ?? "";
-  if (order.status === "cancelled") return { pill: "bg-[#fce8e6] text-[#b3261e]", bar: "bg-[#b3261e]" };
-  if (order.status === "delivered") return { pill: "bg-[#e4f3e8] text-[#1b6b34]", bar: "bg-[#2da44e]" };
+  if (order.status === "cancelled") return { pill: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]", bar: "bg-[#b3261e]" };
+  if (order.status === "delivered") return { pill: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]", bar: "bg-[#2da44e]" };
   if (order.flag?.kind === "no_driver" || (order.status === "ready" && (stage === "" || stage === "offerPending")))
-    return { pill: "bg-[#fce8e6] text-[#b3261e]", bar: "bg-[#b3261e]" };
+    return { pill: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]", bar: "bg-[#b3261e]" };
   if (["pickedUp", "toCustomer", "arrived", "handover"].includes(stage) || order.status === "picked_up")
-    return { pill: "bg-[#fff0dd] text-[#9a4d00]", bar: "bg-[#ff9930]" };
-  if (order.status === "placed" || order.status === "scheduled") return { pill: "bg-[#efebe6] text-[#4a4540]", bar: "bg-[#c9c1b8]" };
-  return { pill: "bg-[#e6effc] text-[#1d4f8c]", bar: "bg-[#2f6fc4]" };
+    return { pill: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]", bar: "bg-[#ff9930]" };
+  if (order.status === "placed" || order.status === "scheduled") return { pill: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]", bar: "bg-[#c9c1b8]" };
+  return { pill: "bg-[var(--k-info-bg)] text-[var(--k-info-text)]", bar: "bg-[#2f6fc4]" };
 }
 
 /** 1846 as "1 846", with an ordinary space. */
@@ -270,7 +270,7 @@ export default async function OrdersPage({
                       <td className="px-3.5 py-2.5">
                         {order.restaurant ? (
                           <span className="flex items-center gap-2.5">
-                            <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#efe6dc] text-[11px] font-extrabold text-[#141414]">
+                            <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--k-avatar-bg)] text-[11px] font-extrabold text-[#141414]">
                               {initialsOf(order.restaurant)}
                             </span>
                             <span className="min-w-0">
@@ -286,7 +286,7 @@ export default async function OrdersPage({
                       <td className="px-3.5 py-2.5">
                         {order.driver?.name ? (
                           <span className="flex items-center gap-2.5">
-                            <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#e6effc] text-[11px] font-extrabold text-[#141414]">
+                            <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--k-info-bg)] text-[11px] font-extrabold text-[#141414]">
                               {initialsOf(order.driver.name)}
                             </span>
                             <span className="min-w-0">
@@ -315,7 +315,7 @@ export default async function OrdersPage({
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-2.5 font-extrabold tabular-nums">{money(order.total_centimes, order.currency)}</td>
-                      <td className="whitespace-nowrap px-3.5 py-2.5 text-xs font-bold text-[#b3261e]">
+                      <td className="whitespace-nowrap px-3.5 py-2.5 text-xs font-bold text-[var(--k-bad-text)]">
                         {order.flag?.kind === "late" && t("orders.flagLate", { duration: waitLength(order.flag.minutes, locale) })}
                         {order.flag?.kind === "no_driver" && t("orders.flagNoDriver", { duration: waitLength(order.flag.minutes, locale) })}
                         {order.flag?.kind === "refund" && (

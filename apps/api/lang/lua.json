@@ -1233,5 +1233,11 @@
     "You no longer work for :fleet.": "Kuena wenzela :fleet mudimu kabidi to.",
     "Your company recorded :amount :currency handed in.": "Kompanyi webe mufunde ne wakapesha :amount :currency.",
     ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet mukuela bu muambuluishi wa bintu mu TastyLife. Teka application wa TastyLife Driver ne udifundishe ne nimero eyi: :link",
-    "Choose a period of at most three months, starting before it ends.": "Sungula tshikondo tshia ngondo isatu anyi mishadile, tshidi tshibanga kumpala kua kujika."
+    "Choose a period of at most three months, starting before it ends.": "Sungula tshikondo tshia ngondo isatu anyi mishadile, tshidi tshibanga kumpala kua kujika.",
+    "A part must be less than what is left of the order: :left.": "Tshitupa tshidi ne bua kuikala tshikese kupita tshidi tshishale tshia commande: :left.",
+    "This order has no customer account to give money back to.": "Commande eu kayi ne compte wa muena kusumba bua kupingaja makuta.",
+    "Part of order :reference given back: :note": "Tshitupa tshia commande :reference tshipingajibue: :note",
+    "This customer has no account to write to.": "Muena kusumba eu kayi ne compte wa kumufundila.",
+    "Change at least one rule.": "Shintulula nansha mukenji umue.",
+    "This till has no webhook address yet.": "Caisse eu kayi ne adresse wa webhook to."
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\Admin;
 
 use App\Application\Cities\CityDirectory;
+use App\Http\Api\V1\Admin\OrderCancelController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -38,5 +39,12 @@ final class PlatformBoardTest extends TestCase
         $this->assertSame('test_mode', $data['services']['mobile_money']);
 
         $this->actingAs(User::factory()->create())->getJson('/api/v1/admin/platform/board')->assertForbidden();
+
+        // The rules can be changed from the page, audited, and are used at once.
+        $this->actingAs($admin)->putJson('/api/v1/admin/platform/rules', ['refund_limit_minor' => 3_000_000, 'no_driver_cancel_minutes' => 30])
+            ->assertOk()->assertJsonPath('data.refund_approval_minor', 3_000_000)->assertJsonPath('data.no_driver_cancel_minutes', 30);
+        $this->assertSame(3_000_000, OrderCancelController::limitFor('CDF'));
+        $this->assertSame(30, $this->actingAs($admin)->getJson('/api/v1/admin/platform/board')->json('data.rules.no_driver_cancel_minutes'));
+        $this->actingAs($admin)->putJson('/api/v1/admin/platform/rules', ['no_driver_cancel_minutes' => 2])->assertUnprocessable();
     }
 }

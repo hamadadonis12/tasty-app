@@ -104,4 +104,12 @@ final class SupportChatCustomers implements ChatCustomerDirectory
             'paid_online_minor' => $paid instanceof Payment ? (int) $paid->getAttribute('amount_centimes') : 0,
         ];
     }
+
+    public function loginOf(string $customerPublicId): ?int
+    {
+        $customer = Customer::query()->where('public_id', $customerPublicId)->with('user')->first();
+        $user = $customer?->getRelationValue('user');
+
+        return $user === null || $user->isDeleted() ? null : (int) $user->id;
+    }
 }

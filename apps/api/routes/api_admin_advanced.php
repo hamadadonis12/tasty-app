@@ -48,6 +48,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('finance/board', FinanceBoardController::class)->middleware('read-replica')->name('finance.board');
         Route::get('growth/board', GrowthBoardController::class)->middleware('read-replica')->name('growth.board');
         Route::get('platform/board', PlatformBoardController::class)->name('platform.board');
+        Route::put('platform/rules', [PlatformBoardController::class, 'rules'])->middleware('throttle:account-actions')->name('platform.rules');
         Route::get('finance/overview.csv', [AdminFinanceOverviewController::class, 'download'])->middleware(['read-replica', 'throttle:exports'])->name('finance.overview.download');
 
         // Live support chat: the queue, answering, ready answers.
@@ -55,6 +56,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('support/inbox', SupportInboxController::class)->name('support.inbox');
         Route::prefix('support/chats')->name('support.chats.')->group(function (): void {
             Route::get('/', [AdminSupportChatController::class, 'index'])->name('index');
+            Route::post('start', [AdminSupportChatController::class, 'start'])->middleware('throttle:account-actions')->name('start');
             Route::get('{chat}', [AdminSupportChatController::class, 'show'])->whereUuid('chat')->name('show');
             Route::post('{chat}/assign', [AdminSupportChatController::class, 'assign'])->whereUuid('chat')->name('assign');
             Route::post('{chat}/messages', [AdminSupportChatController::class, 'reply'])->whereUuid('chat')->name('reply');

@@ -292,7 +292,9 @@ final class OrderController extends Controller
             'placed_at' => self::iso($order->getAttribute('created_at')),
             // Ordered for later (G-124): the time the customer chose.
             'scheduled_for' => self::iso($order->getAttribute('scheduled_for')),
-        ] + self::listExtras($order);
+            // Spread, not "+", so the API document can see these fields.
+            ...self::listExtras($order),
+        ];
     }
 
     /**
@@ -300,7 +302,7 @@ final class OrderController extends Controller
      * the zone, the driver and their company, how far along it is, and
      * what is wrong with it if anything (late, no driver, refund).
      *
-     * @return array<string, mixed>
+     * @return array{zone: string|null, payment_method: string|null, stage: string|null, progress: int, driver: array{name: string|null, company: string|null}|null, flag: array<string, mixed>|null}
      */
     private static function listExtras(Order $order): array
     {

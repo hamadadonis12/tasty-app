@@ -2,11 +2,11 @@ import Link from "next/link";
 
 import { codeLabel } from "@/lib/labels";
 
-import { ActionForm } from "@/components/action-form";
+import { ActionForm, Field } from "@/components/action-form";
 import { FigureCard } from "@/components/figure-card";
 import { Dot, NOW_PILL, RestaurantHead, isOverview, type Overview } from "@/components/restaurant-head";
 import { OwnerInvite } from "@/components/owner-invite";
-import { PageHeader } from "@/components/page";
+import { ActionPanel, PageHeader } from "@/components/page";
 import { RestaurantPictures } from "@/components/restaurant-pictures";
 import { RestaurantStatusForm } from "@/components/restaurant-status";
 import { Tabs } from "@/components/tabs";
@@ -22,9 +22,19 @@ import type { RestaurantPictures as Pictures } from "@/lib/ad-types";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { resendInvitation } from "@/lib/invitation-actions";
+import { addBranch } from "@/lib/restaurant-admin-actions";
 import { setBranchAutoAccept } from "@/lib/review-actions";
 
 export const dynamic = "force-dynamic";
+
+
+type MenuPart = { currency: string; categories: { name: string; items: { id: string; name: string; price_minor: number; photo: boolean; sold_out_at: string[] }[] }[] };
+type MoneyPart = {
+  statements: { id: string; number: string; from: string; to: string; sales_minor: number; commission_minor: number; adjustments_minor: number; net_minor: number; status: string; paid_at: string | null; currency: string }[];
+  next_statement: { amount_minor: number; reason: string; note: string | null; at: string; currency: string }[];
+};
+type ReviewsPart = { average: number | null; count: number; rows: { id: string; stars: number; comment: string | null; customer: string | null; branch: string | null; status: string; reply: string | null; reported: boolean; at: string }[] };
+type AuditPart = { rows: { id: string; action: string; actor: string | null; reason: string | null; on_branch: boolean; at: string }[] };
 
 const PANEL = "rounded-2xl border bg-surface p-[18px]";
 
@@ -56,15 +66,23 @@ export default async function RestaurantPage({
   let restaurant: Restaurant;
   let pictures: Pictures | null = null;
   let overview: Overview | null = null;
+  let menuPart: MenuPart | null = null;
+  let moneyPart: MoneyPart | null = null;
+  let reviewsPart: ReviewsPart | null = null;
+  let auditPart: AuditPart | null = null;
 
   try {
     restaurant = await api<Restaurant>(`/admin/restaurants/${id}`);
     // The pictures and the overview are extra: if they cannot load, the rest of the page still works.
-    [pictures, overview] = await Promise.all([
+    [pictures, overview, menuPart, moneyPart, reviewsPart, auditPart] = await Promise.all([
       api<Pictures>(`/admin/restaurants/${id}/images`).catch(() => null),
       api<unknown>(`/admin/restaurants/${id}/overview`)
         .then((x) => (isOverview(x) ? x : null))
         .catch(() => null),
+      api<MenuPart>(`/admin/restaurants/${id}/details/menu`).then((x) => (Array.isArray(x?.categories) ? x : null), () => null),
+      api<MoneyPart>(`/admin/restaurants/${id}/details/money`).then((x) => (Array.isArray(x?.statements) ? x : null), () => null),
+      api<ReviewsPart>(`/admin/restaurants/${id}/details/reviews`).then((x) => (Array.isArray(x?.rows) ? x : null), () => null),
+      api<AuditPart>(`/admin/restaurants/${id}/details/audit`).then((x) => (Array.isArray(x?.rows) ? x : null), () => null),
     ]);
   } catch (error) {
     return (
@@ -248,7 +266,7 @@ export default async function RestaurantPage({
                           ) : (
                             <ul className="m-0 mt-2 list-none space-y-2 p-0">
                               {overview.watch.map((item, i) => (
-                                <li key={`${item.kind}-${i}`} className="rounded-xl bg-[#fff4e5] px-3 py-2 text-[13px] text-[#8a4a00]">
+                                <li key={`${item.kind}-${i}`} className="rounded-xl bg-[var(--k-warn-bg)] px-3 py-2 text-[13px] text-[var(--k-warn-text)]">
                                   {t(`rsd.w_${item.kind}` as MessageKey, {
                                     doc: docName(item.type),
                                     date: item.date ? date(item.date, { day: "numeric", month: "long" }) : "",
@@ -286,6 +304,21 @@ export default async function RestaurantPage({
             count: restaurant.branches.length,
             content: (
               <>
+                <div className="flex justify-end">
+                  <ActionPanel kit label={t("rsd.addBranch")} title={t("rsd.addBranch")}>
+                    <ActionForm action={addBranch} submitLabel={t("rsd.addBranch")} className="grid gap-3 text-sm sm:grid-cols-2">
+                      <input type="hidden" name="restaurant" value={restaurant.id} />
+                      <Field label={t("rsd.branchName")} name="name" required placeholder="Limete" />
+                      <Field label={t("rsd.branchPhone")} name="public_phone" placeholder="+243…" />
+                      <div className="sm:col-span-2">
+                        <Field label={t("rsd.branchAddress")} name="address" required />
+                      </div>
+                      <Field label={t("rsd.lat")} name="lat" required placeholder="-4.3250" />
+                      <Field label={t("rsd.lng")} name="lng" required placeholder="15.3222" />
+                      <p className="m-0 text-xs text-ink-muted sm:col-span-2">{t("rsd.branchHelp")}</p>
+                    </ActionForm>
+                  </ActionPanel>
+                </div>
                 <Card title={t("src_restaurants_page.branches")}>
                   {restaurant.branches.length === 0 ? (
                     <Empty title={t("autoAccept.noBranches")} />
@@ -421,6 +454,178 @@ export default async function RestaurantPage({
               </>
             ),
           },
+          ...(menuPart
+            ? [
+                {
+                  id: "menu",
+                  label: t("rsd.menu"),
+                  content: (
+                    <div className="space-y-3">
+                      {menuPart.categories.length === 0 && <Empty title={t("rsd.noMenu")} />}
+                      {menuPart.categories.map((c) => (
+                        <section key={c.name} className={PANEL}>
+                          <h2 className="m-0 text-base font-extrabold">{c.name}</h2>
+                          <ul className="m-0 mt-2 list-none p-0">
+                            {c.items.map((i) => (
+                              <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-2.5 text-[13px] last:border-b-0">
+                                <span className="min-w-0 font-bold">{i.name}</span>
+                                <span className="flex flex-wrap items-center gap-2">
+                                  {!i.photo && <Dot className={NOW_PILL.busy!}>{t("rsd.noPhoto")}</Dot>}
+                                  {i.sold_out_at.length > 0 && <Dot className={NOW_PILL.paused!}>{t("rsd.soldOutAt", { branches: i.sold_out_at.join(", ") })}</Dot>}
+                                  <b className="tabular-nums">{money(i.price_minor, menuPart!.currency)}</b>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      ))}
+                      <p className="m-0 text-xs text-ink-muted">{t("rsd.menuNote")}</p>
+                    </div>
+                  ),
+                },
+              ]
+            : []),
+          ...(moneyPart
+            ? [
+                {
+                  id: "money",
+                  label: t("rsd.money"),
+                  content: (
+                    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                      <section className={`${PANEL} !px-0`}>
+                        <h2 className="m-0 px-[18px] text-base font-extrabold">{t("rsd.statements")}</h2>
+                        {moneyPart.statements.length === 0 ? (
+                          <p className="m-0 mt-3 px-[18px] text-[13px] text-ink-muted">{t("rsd.noStatements")}</p>
+                        ) : (
+                          <div className="mt-2 overflow-x-auto">
+                            <table className="w-full text-[13px]">
+                              <thead>
+                                <tr className="border-b border-line text-left text-xs text-ink-muted">
+                                  <th className="py-2 pl-[18px] pr-3 font-semibold">{t("rsd.stPeriod")}</th>
+                                  <th className="py-2 pr-3 font-semibold">{t("rsd.stSales")}</th>
+                                  <th className="py-2 pr-3 font-semibold">{t("rsd.commission")}</th>
+                                  <th className="py-2 pr-3 font-semibold">{t("rsd.stNet")}</th>
+                                  <th className="py-2 pr-[18px] font-semibold">{t("rsd.stStatus")}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {moneyPart.statements.map((st) => (
+                                  <tr key={st.id} className="border-b border-line last:border-b-0">
+                                    <td className="py-2.5 pl-[18px] pr-3">
+                                      <b className="block">{st.number}</b>
+                                      <span className="text-xs text-ink-muted">
+                                        {date(st.from, { day: "numeric", month: "short" })} – {date(st.to, { day: "numeric", month: "short" })}
+                                      </span>
+                                    </td>
+                                    <td className="py-2.5 pr-3 tabular-nums">{money(st.sales_minor, st.currency)}</td>
+                                    <td className="py-2.5 pr-3 tabular-nums">{money(st.commission_minor, st.currency)}</td>
+                                    <td className="py-2.5 pr-3 font-bold tabular-nums">{money(st.net_minor, st.currency)}</td>
+                                    <td className="py-2.5 pr-[18px]">
+                                      <Dot className={st.status === "paid" ? NOW_PILL.open! : st.status === "issued" ? NOW_PILL.busy! : NOW_PILL.closed!}>
+                                        {st.status === "paid" ? t("rsd.stPaid") : st.status === "issued" ? t("rsd.stToPay") : st.status}
+                                      </Dot>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </section>
+                      <section className={PANEL}>
+                        <h2 className="m-0 text-base font-extrabold">{t("rsd.onNext")}</h2>
+                        {moneyPart.next_statement.length === 0 ? (
+                          <p className="m-0 mt-3 text-[13px] text-ink-muted">{t("rsd.nothingNext")}</p>
+                        ) : (
+                          <ul className="m-0 mt-2 list-none p-0">
+                            {moneyPart.next_statement.map((a, i) => (
+                              <li key={i} className="flex items-start justify-between gap-3 border-b border-line py-2.5 text-[13px] last:border-b-0">
+                                <span className="min-w-0 text-ink-muted">{a.note ?? a.reason}</span>
+                                <b className={`shrink-0 tabular-nums ${a.amount_minor < 0 ? "text-[var(--k-bad-text)]" : ""}`}>{money(a.amount_minor, a.currency)}</b>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <Link href="/finance?status=issued" className="mt-3 inline-block text-[13px] font-bold hover:underline">
+                          {t("rsd.allStatements")}
+                        </Link>
+                      </section>
+                    </div>
+                  ),
+                },
+              ]
+            : []),
+          ...(reviewsPart
+            ? [
+                {
+                  id: "reviews",
+                  label: t("rsd.reviews"),
+                  content: (
+                    <section className={PANEL}>
+                      <h2 className="m-0 text-base font-extrabold">
+                        {reviewsPart.average === null ? t("rsd.reviews") : t("rsd.ratingOf", { rating: reviewsPart.average, count: reviewsPart.count })}
+                      </h2>
+                      {reviewsPart.rows.length === 0 ? (
+                        <p className="m-0 mt-3 text-[13px] text-ink-muted">{t("rsd.noReviews")}</p>
+                      ) : (
+                        <ul className="m-0 mt-2 list-none p-0">
+                          {reviewsPart.rows.map((r) => (
+                            <li key={r.id} className="border-b border-line py-3 text-[13px] last:border-b-0">
+                              <p className="m-0 flex flex-wrap items-center gap-2">
+                                <b aria-label={t("rsd.stars", { count: r.stars })} className="tracking-[1px] text-[var(--k-warn-text)]">
+                                  {"★".repeat(r.stars)}
+                                  <span className="text-ink-muted opacity-40">{"★".repeat(Math.max(0, 5 - r.stars))}</span>
+                                </b>
+                                <span className="font-bold">{r.customer ?? "—"}</span>
+                                <span className="text-xs text-ink-muted">
+                                  {[r.branch, date(r.at, { day: "numeric", month: "short" })].filter(Boolean).join(" · ")}
+                                </span>
+                                {r.reported && <Dot className={NOW_PILL.paused!}>{t("rsd.reported")}</Dot>}
+                                {r.status === "hidden" && <Dot className={NOW_PILL.closed!}>{t("rsd.hidden")}</Dot>}
+                              </p>
+                              {r.comment && <p className="m-0 mt-1">{r.comment}</p>}
+                              {r.reply && <p className="m-0 mt-1.5 rounded-[10px] bg-[var(--kit-field)] px-3 py-2 text-xs text-ink-muted">{t("rsd.replied", { reply: r.reply })}</p>}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <Link href="/reviews" className="mt-3 inline-block text-[13px] font-bold hover:underline">
+                        {t("rsd.reportedReviews")}
+                      </Link>
+                    </section>
+                  ),
+                },
+              ]
+            : []),
+          ...(auditPart
+            ? [
+                {
+                  id: "audit",
+                  label: t("rsd.auditLog"),
+                  content: (
+                    <section className={PANEL}>
+                      {auditPart.rows.length === 0 ? (
+                        <p className="m-0 text-[13px] text-ink-muted">{t("rsd.noAudit")}</p>
+                      ) : (
+                        <ul className="m-0 list-none p-0">
+                          {auditPart.rows.map((a) => (
+                            <li key={a.id} className="grid grid-cols-[120px_minmax(0,0.7fr)_minmax(0,1.6fr)] gap-3 border-b border-line py-2.5 text-[13px] last:border-b-0">
+                              <span className="text-xs tabular-nums text-ink-muted">{shortDateTime(a.at, locale)}</span>
+                              <b className="truncate">{a.actor ?? t("rsd.system")}</b>
+                              <span className="min-w-0">
+                                {codeLabel(t, "audit", a.action)}
+                                {a.on_branch && <span className="text-ink-muted"> · {t("rsd.onBranch")}</span>}
+                                {a.reason && <span className="block text-xs text-ink-muted">{a.reason}</span>}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  ),
+                },
+              ]
+            : []),
           ...(restaurant.setup
             ? [
                 {

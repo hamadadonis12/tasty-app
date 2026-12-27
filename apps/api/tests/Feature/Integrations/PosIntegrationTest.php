@@ -526,6 +526,16 @@ final class PosIntegrationTest extends TestCase
         $this->assertSame([['id' => $connection->public_id, 'branch' => (string) $this->branch->name]], $health['siblings']);
         $this->assertArrayHasKey('average_ms', $health['health']);
         $this->assertSame(0, $health['health']['retried_ok']);
+
+        // Admin stops a key at once, and gives the till a new signing secret (shown once).
+        $key = $health['keys'][0]['id'] ?? null;
+        if ($key !== null) {
+            $after = $this->actingAs($this->admin)->postJson("/api/v1/admin/integrations/connections/{$connection->public_id}/keys/{$key}/revoke")->assertOk()->json('data');
+            $this->assertFalse($after['keys'][0]['active']);
+        }
+        $secret = $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/integrations/connections/{$connection->public_id}/rotate-secret")->assertOk()->json('data.secret');
+        $this->assertStringStartsWith('whsec_', $secret);
         $this->actingAs($this->admin)->getJson('/api/v1/admin/integrations')->assertOk()
             ->assertJsonPath('data.providers.0.name', 'Kitchen POS')->assertJsonPath('data.providers.0.connections', 1);
     }

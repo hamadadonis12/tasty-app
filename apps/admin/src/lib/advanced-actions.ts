@@ -312,7 +312,10 @@ export async function cancelOrder(_s: OperationResult | null, form: FormData): P
   if (!["tastylife", "restaurant", "driver"].includes(whoPays)) return refuse("cancel.whoPaysNeeded");
 
   const t = await getT();
-  const body = { reason_code: reason, who_pays: whoPays, note };
+  const part = text(form, "how_much") === "part";
+  const amount = Number(text(form, "amount_minor"));
+  if (part && !(Number.isInteger(amount) && amount > 0)) return refuse("cancel.partNeeded");
+  const body = part ? { reason_code: reason, who_pays: whoPays, note, how_much: "part", amount_minor: amount } : { reason_code: reason, who_pays: whoPays, note };
   const path = `/admin/orders/${order}/cancel`;
   let answer: { pending_approval?: boolean } | null;
   try {
@@ -326,7 +329,7 @@ export async function cancelOrder(_s: OperationResult | null, form: FormData): P
   }
   for (const p of [`/orders/${order}`, "/orders", "/refunds"]) revalidatePath(p);
   // Above the limit: waiting for a second administrator on the Refunds page.
-  return { ok: true, message: t(answer?.pending_approval ? "cancel.sentForApproval" : "cancel.done") };
+  return { ok: true, message: t(answer?.pending_approval ? "cancel.sentForApproval" : part ? "cancel.partDone" : "cancel.done") };
 }
 
 /** A second administrator approves a cancel above the limit: the order is cancelled and refunded. */

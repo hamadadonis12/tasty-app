@@ -115,6 +115,22 @@ final class SupportChatController extends Controller
     }
 
     /** Take the chat, or give it to a colleague who handles support. */
+    /** Support writes first to a customer (customers page: "Chat"). */
+    public function start(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminSupportManage);
+        $validated = $request->validate([
+            'customer_id' => ['required', 'uuid'],
+            'body' => ['required', 'string', 'min:2', 'max:2000'],
+        ]);
+        $login = app(ChatCustomerDirectory::class)->loginOf((string) $validated['customer_id'])
+            ?? throw DomainException::of(ErrorCode::ValidationFailed, ['customer_id' => [__('This customer has no account to write to.')]]);
+        $user = User::query()->findOrFail($login);
+        $chat = $this->chats->agentStarts($user, $request->user(), (string) $validated['body']);
+
+        return ApiResponse::data(['id' => (string) $chat->public_id, 'reference' => (string) $chat->reference], status: 201);
+    }
+
     public function assign(Request $request, string $chat): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminSupportManage);

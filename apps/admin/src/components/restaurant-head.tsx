@@ -51,12 +51,12 @@ export function isOverview(x: unknown): x is Overview {
 }
 
 export const NOW_PILL: Record<string, string> = {
-  open: "bg-[#e4f3e8] text-[#1b6b34]",
-  busy: "bg-[#fff0dd] text-[#9a4d00]",
-  paused: "bg-[#fce8e6] text-[#b3261e]",
-  closed: "bg-[#efebe6] text-[#4a4540]",
-  pending: "bg-[#fff0dd] text-[#9a4d00]",
-  suspended: "bg-[#fce8e6] text-[#b3261e]",
+  open: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]",
+  busy: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  paused: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  closed: "bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]",
+  pending: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  suspended: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
 };
 export function Dot({ className, children }: { className: string; children: React.ReactNode }) {
   return (
@@ -113,7 +113,7 @@ export async function RestaurantHead({
         title={restaurant.name}
         breadcrumbs={[{ label: t("src_layout.restaurants"), href: "/restaurants" }, ...crumbs]}
         leading={
-          <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#ffe6cc] text-[22px] font-extrabold text-[#9a4d00]">
+          <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[var(--k-warm-bg)] text-[22px] font-extrabold text-[var(--k-warn-text)]">
             {initials(restaurant.name)}
           </span>
         }
@@ -121,7 +121,7 @@ export async function RestaurantHead({
           <>
             <Dot className={NOW_PILL[now] ?? NOW_PILL.closed!}>{nowLabel}</Dot>
             {overview?.health != null && (
-              <Dot className={overview.health >= 90 ? "bg-[#e6effc] text-[#1d4f8c]" : overview.health >= 80 ? "bg-[#fff0dd] text-[#9a4d00]" : "bg-[#fce8e6] text-[#b3261e]"}>
+              <Dot className={overview.health >= 90 ? "bg-[var(--k-info-bg)] text-[var(--k-info-text)]" : overview.health >= 80 ? "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]" : "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]"}>
                 {t("rst.health")} {overview.health}
               </Dot>
             )}

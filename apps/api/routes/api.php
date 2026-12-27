@@ -23,6 +23,7 @@ use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantApplicationController as AdminRestaurantApplicationController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
+use App\Http\Api\V1\Admin\RestaurantDetailsController;
 use App\Http\Api\V1\Admin\RestaurantOverviewController;
 use App\Http\Api\V1\Admin\RestaurantsBoardController;
 use App\Http\Api\V1\Admin\RiskController as AdminRiskController;
@@ -657,6 +658,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('restaurant')->name('staff.store');
         Route::patch('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'update'])
             ->whereUuid('restaurant')->whereUuid('member')->name('staff.update');
+        Route::post('restaurants/{restaurant}/staff/{member}/resend-invitation', [OwnerStaffController::class, 'resendInvitation'])
+            ->whereUuid('restaurant')->whereUuid('member')->name('staff.resend-invitation');
         Route::delete('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'destroy'])
             ->whereUuid('restaurant')->whereUuid('member')->name('staff.destroy');
     });
@@ -688,6 +691,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Restaurants as the portal redesign lists them.
         Route::get('restaurants/board', RestaurantsBoardController::class)->middleware('read-replica')->name('restaurants.board');
         Route::get('restaurants/{restaurant}/overview', RestaurantOverviewController::class)->whereUuid('restaurant')->middleware('read-replica')->name('restaurants.overview');
+        Route::get('restaurants/{restaurant}/details/{part}', [RestaurantDetailsController::class, 'show'])->whereUuid('restaurant')->where('part', 'menu|money|reviews|audit')->middleware('read-replica')->name('restaurants.details');
+        Route::post('restaurants/{restaurant}/branches', [RestaurantDetailsController::class, 'storeBranch'])->whereUuid('restaurant')->middleware('throttle:account-actions')->name('restaurants.branches.store');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
             ->whereUuid('restaurant')->name('restaurants.show');
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
@@ -867,6 +872,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('integrations/connections/{connection}/disable', [AdminIntegrationController::class, 'disable'])->whereUuid('connection')->name('integrations.connections.disable');
         Route::delete('integrations/connections/{connection}', [AdminIntegrationController::class, 'destroy'])->whereUuid('connection')->name('integrations.connections.destroy');
         Route::put('integrations/connections/{connection}/webhook', [AdminIntegrationController::class, 'webhook'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.webhook');
+        Route::post('integrations/connections/{connection}/keys/{key}/revoke', [AdminIntegrationController::class, 'revokeKey'])->whereUuid('connection')->whereUuid('key')->name('integrations.connections.keys.revoke');
+        Route::post('integrations/connections/{connection}/rotate-secret', [AdminIntegrationController::class, 'rotateSecret'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.rotate-secret');
         Route::post('integrations/connections/{connection}/test', [AdminIntegrationController::class, 'test'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.test');
         Route::post('integrations/connections/{connection}/simulate-order', [AdminIntegrationController::class, 'simulateOrder'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.simulate');
         Route::post('integrations/connections/{connection}/deliveries/{delivery}/resend', [AdminIntegrationController::class, 'resend'])->whereUuid('connection')->whereUuid('delivery')->middleware('idempotency')->name('integrations.connections.resend');

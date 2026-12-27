@@ -1233,5 +1233,11 @@
   "You no longer work for :fleet.": "Vous ne travaillez plus pour :fleet.",
   "Your company recorded :amount :currency handed in.": "Votre société a enregistré :amount :currency remis.",
   ":fleet added you as a driver on TastyLife. Install the TastyLife Driver app and sign up with this number: :link": ":fleet vous a ajouté comme livreur sur TastyLife. Installez l'application TastyLife Livreur et inscrivez-vous avec ce numéro : :link",
-  "Choose a period of at most three months, starting before it ends.": "Choisissez une période de trois mois au plus, qui commence avant de finir."
+  "Choose a period of at most three months, starting before it ends.": "Choisissez une période de trois mois au plus, qui commence avant de finir.",
+  "A part must be less than what is left of the order: :left.": "Une partie doit être inférieure à ce qui reste de la commande : :left.",
+  "This order has no customer account to give money back to.": "Cette commande n’a pas de compte client à qui rendre l’argent.",
+  "Part of order :reference given back: :note": "Partie de la commande :reference rendue : :note",
+  "This customer has no account to write to.": "Ce client n’a pas de compte auquel écrire.",
+  "Change at least one rule.": "Modifiez au moins une règle.",
+  "This till has no webhook address yet.": "Cette caisse n'a pas encore d'adresse webhook."
 }

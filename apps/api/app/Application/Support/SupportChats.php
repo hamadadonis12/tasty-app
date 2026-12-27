@@ -127,6 +127,31 @@ final class SupportChats
     }
 
     /** Support answers. Taking the chat first if nobody has it. */
+    /**
+     * Support writes first to a customer (customers page, portal redesign:
+     * "Chat"): their open chat if they have one, otherwise a new one already
+     * with this agent. The customer is told by push, as for any reply.
+     */
+    public function agentStarts(User $customer, User $agent, string $body, ?int $orderId = null): SupportChat
+    {
+        $chat = DB::transaction(function () use ($customer, $agent, $orderId): SupportChat {
+            $open = SupportChat::query()->where('user_id', $customer->id)->where('status', '!=', 'closed')->lockForUpdate()->first();
+
+            return $open ?? SupportChat::create([
+                'user_id' => $customer->id,
+                'order_id' => $orderId,
+                'language' => 'fr',
+                'status' => 'active',
+                'assigned_to' => $agent->id,
+                'assigned_at' => now(),
+                'first_response_due_at' => now(),
+            ]);
+        });
+        $this->agentReplies($chat, $agent, $body);
+
+        return $chat->fresh() ?? $chat;
+    }
+
     public function agentReplies(SupportChat $chat, User $agent, string $body, ?SupportCannedReply $canned = null): SupportChatMessage
     {
         $body = $this->clean($body);

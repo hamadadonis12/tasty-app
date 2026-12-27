@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Disputes\AutoResolution;
 use App\Application\Disputes\DisputePhotos;
 use App\Application\Disputes\Disputes;
+use App\Application\Settings\PlatformRules;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
@@ -207,7 +208,7 @@ final class DisputeController extends Controller
         }
 
         $currency = (string) ($dispute->getAttribute('currency') ?? 'CDF');
-        $limit = (int) (config('support.chat.refund_limit_minor')[$currency] ?? 0);
+        $limit = app(PlatformRules::class)->refundLimit($currency);
 
         if ($amount <= $limit || $request->user()->hasPermissionTo(Permission::AdminFinanceManage->value)) {
             return;

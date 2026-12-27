@@ -97,6 +97,19 @@ final class SupportChatTest extends TestCase
     }
 
     #[Test]
+    public function support_writes_first_to_a_customer_and_a_second_start_joins_the_open_chat(): void
+    {
+        $first = $this->actingAs($this->agent)->postJson('/api/v1/admin/support/chats/start', ['customer_id' => $this->customer->public_id, 'body' => 'Hello, about your refund'])
+            ->assertCreated()->json('data.id');
+        $this->assertSame($first, $this->actingAs($this->agent)->postJson('/api/v1/admin/support/chats/start', ['customer_id' => $this->customer->public_id, 'body' => 'It is on your wallet'])
+            ->assertCreated()->json('data.id'));
+        $chat = SupportChat::query()->where('public_id', $first)->firstOrFail();
+        $this->assertSame('active', $chat->getAttribute('status'));
+        $this->assertSame((int) $this->agent->id, (int) $chat->getAttribute('assigned_to'));
+        $this->assertSame(2, $chat->messages()->count());
+    }
+
+    #[Test]
     public function a_customer_chat_waits_in_the_queue_and_writing_again_adds_to_it(): void
     {
         $order = Order::factory()->create(['customer_id' => $this->customer->id]);

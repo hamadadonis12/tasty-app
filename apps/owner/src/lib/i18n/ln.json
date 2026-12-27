@@ -1357,7 +1357,7 @@
   "order.youReceive": "Okozwa",
   "order.youReceiveAfter": "Okozwa (sima ya {percent}% ya commission)",
   "order.ranOut": "Eloko moko esili?",
-  "order.ranOutBody": "Longola to bongola eloko; batuna mosombi liboso.",
+  "order.ranOutBody": "Longolá eloko oyo ezali te. Oyo etikali ekokende kaka mpe kiliya akoyebisama.",
   "order.nthOrder": "Commande ya {count} awa",
   "order.firstOrder": "Commande ya liboso awa",
   "order.areaOnly": "Ozali komona kartie kaka. Motambwisi azwi adresi mobimba.",
@@ -1518,5 +1518,14 @@
   "call.noMicrophone": "Pesa navigateur nzela ya micro mpo na kobenga.",
   "call.declined": "Baboyi appel.",
   "call.noAnswer": "Eyano te.",
-  "call.dismiss": "Kanga"
+  "call.dismiss": "Kanga",
+  "integrations.developerIntro": "Kompanyi ya caisse na yo esalaka boyokani na API na biso mpe ba clés ya komeka. Tindelá bango lien ya développeur: nyonso ezali wana.",
+  "integrations.copyDeveloperLink": "Kopia lien ya développeur",
+  "integrations.linkCopied": "Lien ekopiami",
+  "integrations.openGuide": "Fungola guide",
+  "offers.editResend": "Bongisa mpe tinda lisusu",
+  "staff.lastActive": "akotaki nsuka {when}",
+  "staff.notSignedIn": "Libyangi etindami · akoti naino te",
+  "staff.resend": "Tinda lisusu",
+  "staff.resent": "Etindami lisusu"
 }

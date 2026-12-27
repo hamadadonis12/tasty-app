@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Payments\PaymentService;
+use App\Application\Settings\PlatformRules;
 use App\Domain\Accounts\Permission;
 use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Shared\ErrorCode;
@@ -51,7 +52,7 @@ final class SupportRefundController extends Controller
         $paid = Payment::query()->where('order_id', $model->id)->where('purpose', Payment::FOR_ORDER)->where('status', 'succeeded')->first();
         $amount = (int) $paid?->getAttribute('amount_centimes');
         $currency = (string) ($paid?->getAttribute('currency') ?? 'CDF');
-        $limit = (int) (config('support.chat.refund_limit_minor')[$currency] ?? 0);
+        $limit = app(PlatformRules::class)->refundLimit($currency);
 
         if ($amount > $limit && ! $request->user()->hasPermissionTo(Permission::AdminFinanceManage->value)) {
             $this->audit->record('order.support_refund_refused', $model, $request->user(), trim($validated['reason']), null, [

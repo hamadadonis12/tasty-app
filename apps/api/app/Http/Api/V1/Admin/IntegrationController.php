@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Integrations\PosConnections;
 use App\Application\Integrations\PosPayloads;
 use App\Application\Integrations\PosSandbox;
+use App\Application\Partners\PartnerApps;
 use App\Application\Partners\PartnerScopes;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
@@ -15,6 +16,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\PartnerApiKey;
 use App\Models\PartnerApp;
 use App\Models\PosConnection;
 use Illuminate\Http\JsonResponse;
@@ -145,6 +147,36 @@ final class IntegrationController extends Controller
         $request->attributes->set('idempotency_redact', ['data.secret']);
 
         return ApiResponse::data(['url' => $made['model']->url, 'event_types' => $made['model']->event_types, 'secret' => $made['secret']]);
+    }
+
+    /**
+     * Stop one of the till's keys at once (a leaked or lost key). The
+     * restaurant makes a new one in its portal.
+     */
+    public function revokeKey(Request $request, string $connection, string $key): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminPartnerManage);
+        $model = $this->find($connection);
+        $found = PartnerApiKey::query()->where('pos_connection_id', $model->id)->where('public_id', $key)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        app(PartnerApps::class)->revokeKey($found, $request->user());
+
+        return ApiResponse::data($this->connections->describe($model->fresh() ?? $model));
+    }
+
+    /**
+     * A new signing secret for the till's webhook. Shown in this answer only;
+     * the old one stops at once, so the till must be given the new one.
+     */
+    public function rotateSecret(Request $request, string $connection): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminPartnerManage);
+        $endpoint = $this->find($connection)->endpoint()->first()
+            ?? throw DomainException::of(ErrorCode::ValidationFailed, ['webhook' => [__('This till has no webhook address yet.')]]);
+        $rotated = app(PartnerApps::class)->rotateSecret($endpoint, $request->user());
+        $request->attributes->set('idempotency_redact', ['data.secret']);
+
+        return ApiResponse::data(['secret' => $rotated['secret']]);
     }
 
     public function test(Request $request, string $connection): JsonResponse

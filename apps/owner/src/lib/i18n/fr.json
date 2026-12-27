@@ -1357,7 +1357,7 @@
   "order.youReceive": "Vous recevez",
   "order.youReceiveAfter": "Vous recevez (après {percent} % de commission)",
   "order.ranOut": "Un produit manque ?",
-  "order.ranOutBody": "Retirez ou remplacez un article ; le client est d'abord consulté.",
+  "order.ranOutBody": "Retirez l'article manquant. Le reste part quand même et le client est prévenu.",
   "order.nthOrder": "{count}e commande ici",
   "order.firstOrder": "Première commande ici",
   "order.areaOnly": "Vous voyez le quartier seulement. Le livreur reçoit l'adresse complète.",
@@ -1518,5 +1518,14 @@
   "call.noMicrophone": "Autorisez le micro dans votre navigateur pour appeler.",
   "call.declined": "L'appel a été refusé.",
   "call.noAnswer": "Pas de réponse.",
-  "call.dismiss": "Fermer"
+  "call.dismiss": "Fermer",
+  "integrations.developerIntro": "Votre fournisseur de caisse construit la connexion avec notre API et des clés de test. Envoyez-lui le lien développeur : tout y est.",
+  "integrations.copyDeveloperLink": "Copier le lien développeur",
+  "integrations.linkCopied": "Lien copié",
+  "integrations.openGuide": "Ouvrir le guide",
+  "offers.editResend": "Modifier et renvoyer",
+  "staff.lastActive": "dernière connexion {when}",
+  "staff.notSignedIn": "Invitation envoyée · pas encore connecté",
+  "staff.resend": "Renvoyer",
+  "staff.resent": "Renvoyée"
 }

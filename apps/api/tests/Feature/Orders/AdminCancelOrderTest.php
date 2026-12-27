@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Orders;
 
+use App\Application\Wallet\WalletLedger;
 use App\Domain\Accounts\AdminRole;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
@@ -51,7 +52,7 @@ final class AdminCancelOrderTest extends TestCase
         ]);
     }
 
-    /** @param  array<string, string>  $body */
+    /** @param  array<string, string|int>  $body */
     private function cancel(User $as, array $body): TestResponse
     {
         $this->forgetAuthenticatedUser();
@@ -136,5 +137,43 @@ final class AdminCancelOrderTest extends TestCase
 
         $this->cancel($super, ['reason_code' => 'operations', 'who_pays' => 'driver', 'note' => 'Driver went the wrong way'])->assertOk();
         $this->assertSame('driver', SettlementAdjustment::sole()->getAttribute('party_type'));
+    }
+
+    #[Test]
+    public function part_of_an_order_goes_to_the_wallet_and_the_order_stays(): void
+    {
+        $agent = User::factory()->adminWith(AdminRole::SupportAgent)->create();
+
+        $this->cancel($agent, ['how_much' => 'part', 'amount_minor' => 300000, 'reason_code' => 'item_unavailable', 'who_pays' => 'restaurant', 'note' => 'Fries were missing from the bag'])
+            ->assertOk()->assertJsonPath('data.refunded_minor', 300000)->assertJsonPath('data.refund_to', 'wallet');
+
+        $this->assertSame(OrderStatus::Accepted, $this->order->fresh()->status, 'a part does not cancel the order');
+        Queue::assertNotPushed(RefundPayment::class);
+        $this->assertSame(300000, app(WalletLedger::class)->balanceFor((int) $this->customer->id));
+        $this->assertSame(-300000, (int) SettlementAdjustment::sole()->getAttribute('amount_minor'));
+
+        // Never more than the order, with what was already given back.
+        $this->cancel($agent, ['how_much' => 'part', 'amount_minor' => 900001, 'reason_code' => 'item_unavailable', 'who_pays' => 'tastylife', 'note' => 'Trying to give too much'])
+            ->assertUnprocessable();
+        $this->cancel($agent, ['how_much' => 'part', 'reason_code' => 'item_unavailable', 'who_pays' => 'tastylife', 'note' => 'No amount given'])
+            ->assertUnprocessable();
+    }
+
+    #[Test]
+    public function a_part_above_the_limit_waits_for_finance(): void
+    {
+        $agent = User::factory()->adminWith(AdminRole::SupportAgent)->create();
+        config(['support.chat.refund_limit_minor' => ['CDF' => 100000]]);
+
+        $id = $this->cancel($agent, ['how_much' => 'part', 'amount_minor' => 500000, 'reason_code' => 'item_unavailable', 'who_pays' => 'tastylife', 'note' => 'Half the order was cold'])
+            ->assertStatus(202)->json('data.request_id');
+        $this->assertSame(0, app(WalletLedger::class)->balanceFor((int) $this->customer->id));
+
+        $finance = User::factory()->admin()->create();
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($finance)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/cancel-requests/{$id}/approve")->assertOk();
+        $this->assertSame(500000, app(WalletLedger::class)->balanceFor((int) $this->customer->id));
+        $this->assertSame(OrderStatus::Accepted, $this->order->fresh()->status);
     }
 }

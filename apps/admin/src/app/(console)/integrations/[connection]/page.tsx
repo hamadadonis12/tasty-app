@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 const PANEL = "rounded-2xl border bg-surface p-[18px]";
 const FIELD = "flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-[var(--kit-field)] px-3 py-2";
 const QUIET = "tl-btn-quiet !h-10 !rounded-xl";
-const DARK = "inline-flex h-10 items-center rounded-xl bg-[#141414] px-4 text-[13px] font-bold text-white hover:bg-black disabled:opacity-60";
+const DARK = "inline-flex h-10 items-center rounded-xl bg-[var(--kit-dark)] px-4 text-[13px] font-bold text-white hover:opacity-90 disabled:opacity-60";
 const box = "mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm";
 
 /**
@@ -137,30 +137,42 @@ export default async function ConnectionPage({
                 </span>
               </label>
             </DecisionForm>
-            {h.disabled_reason && <p className="m-0 mt-1 text-xs text-[#b3261e]">{h.disabled_reason}</p>}
+            {h.disabled_reason && <p className="m-0 mt-1 text-xs text-[var(--k-bad-text)]">{h.disabled_reason}</p>}
 
             <p className="m-0 mt-3 text-[13px] font-bold">{t("int.secret")}</p>
             <div className={`${FIELD} mt-1.5`}>
               <span className="font-mono text-[13px]">whsec_••••••••••••••••</span>
-              <span className="text-xs text-ink-muted">{t("int.secretHidden")}</span>
+              {c.webhook && !placeholder ? (
+                <DecisionForm action={changeConnection} label={t("int.rotate")} confirm buttonClassName="tl-btn-quiet !h-8 !rounded-[10px] !text-xs" className="space-y-1">
+                  {hidden("rotate_secret")}
+                </DecisionForm>
+              ) : (
+                <span className="text-xs text-ink-muted">{t("int.secretHidden")}</span>
+              )}
             </div>
-            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.secretHelp")}</p>
+            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.secretHelp")} {t("int.rotateHelp")}</p>
 
             <p className="m-0 mt-3 text-[13px] font-bold">{t("int.key")}</p>
             <div className={`${FIELD} mt-1.5`}>
               {key ? (
-                <span className="font-mono text-[13px]">
-                  {key.prefix}••••••••{key.last_four}
-                  <span className="font-sans text-xs text-ink-muted">
-                    {" · "}
-                    {key.last_used_at ? t("int.keyUsed", { date: shortDateTime(key.last_used_at, locale) }) : t("int.keyUnused")}
+                <>
+                  <span className="font-mono text-[13px]">
+                    {key.prefix}••••••••{key.last_four}
+                    <span className="font-sans text-xs text-ink-muted">
+                      {" · "}
+                      {key.last_used_at ? t("int.keyUsed", { date: shortDateTime(key.last_used_at, locale) }) : t("int.keyUnused")}
+                    </span>
                   </span>
-                </span>
+                  <DecisionForm action={changeConnection} label={t("int.revoke")} confirm danger buttonClassName="inline-flex h-8 items-center rounded-[10px] bg-[var(--k-bad-bg)] px-3 text-xs font-bold text-[var(--k-bad-text)]" className="space-y-1">
+                    {hidden("revoke_key")}
+                    <input type="hidden" name="key" value={key.id} />
+                  </DecisionForm>
+                </>
               ) : (
                 <span className="text-[13px] text-ink-muted">{t("int.noKey")}</span>
               )}
             </div>
-            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.keysInPortal")}</p>
+            <p className="m-0 mt-1.5 text-xs text-ink-muted">{t("int.revokeHelp")}</p>
 
             <div className="mt-4 flex flex-wrap items-start gap-2">
               {c.webhook && (
@@ -230,7 +242,7 @@ export default async function ConnectionPage({
             <div>
               <p className="m-0 text-[13px] font-semibold text-ink-muted">{t("int.delivered")}</p>
               <p className="m-0 mt-1 text-[26px] font-extrabold leading-tight tracking-[-0.6px] tabular-nums">{deliveredPct === null ? "—" : `${deliveredPct}%`}</p>
-              <p className="m-0 mt-0.5 text-xs font-bold text-[#1b7a3a]">
+              <p className="m-0 mt-0.5 text-xs font-bold text-[var(--k-good-strong)]">
                 {(h.retried_ok ?? 0) > 0 ? t("int.retryWorked", { count: h.retried_ok ?? 0 }) : t("int.noRetries")}
               </p>
             </div>
@@ -238,13 +250,13 @@ export default async function ConnectionPage({
               <p className="m-0 text-[13px] font-semibold text-ink-muted">{t("int.average")}</p>
               <p className="m-0 mt-1 text-[26px] font-extrabold leading-tight tracking-[-0.6px] tabular-nums">{h.average_ms == null ? "—" : took(h.average_ms)}</p>
               {h.average_ms != null && (
-                <p className={`m-0 mt-0.5 text-xs font-bold ${h.average_ms <= 800 ? "text-[#1b7a3a]" : "text-[#9a4d00]"}`}>{h.average_ms <= 800 ? t("int.fast") : t("int.slow")}</p>
+                <p className={`m-0 mt-0.5 text-xs font-bold ${h.average_ms <= 800 ? "text-[var(--k-good-strong)]" : "text-[var(--k-warn-text)]"}`}>{h.average_ms <= 800 ? t("int.fast") : t("int.slow")}</p>
               )}
             </div>
             <div>
               <p className="m-0 text-[13px] font-semibold text-ink-muted">{t("int.failedNow")}</p>
-              <p className={`m-0 mt-1 text-[26px] font-extrabold leading-tight tracking-[-0.6px] tabular-nums ${failedNow > 0 ? "text-[#b3261e]" : ""}`}>{failedNow}</p>
-              <p className={`m-0 mt-0.5 text-xs font-bold ${h.dead > 0 ? "text-[#b3261e]" : h.pending > 0 ? "text-[#9a4d00]" : "text-[#1b7a3a]"}`}>
+              <p className={`m-0 mt-1 text-[26px] font-extrabold leading-tight tracking-[-0.6px] tabular-nums ${failedNow > 0 ? "text-[var(--k-bad-text)]" : ""}`}>{failedNow}</p>
+              <p className={`m-0 mt-0.5 text-xs font-bold ${h.dead > 0 ? "text-[var(--k-bad-text)]" : h.pending > 0 ? "text-[var(--k-warn-text)]" : "text-[var(--k-good-strong)]"}`}>
                 {h.dead > 0 ? t("int.gaveUp", { count: h.dead }) : h.pending > 0 ? t("int.waitingRetry", { count: h.pending }) : t("int.nothingWaiting")}
               </p>
             </div>
@@ -293,7 +305,7 @@ export default async function ConnectionPage({
                             ) : (
                               <Dot className={NOW_PILL.paused!}>{t("partners.delivery.failed")}</Dot>
                             )}
-                            {bad && d.error && <span className="mt-0.5 block max-w-56 truncate text-xs text-[#b3261e]" title={d.error}>{d.error}</span>}
+                            {bad && d.error && <span className="mt-0.5 block max-w-56 truncate text-xs text-[var(--k-bad-text)]" title={d.error}>{d.error}</span>}
                           </td>
                           <td className="py-2.5 pr-3 tabular-nums">{took(d.duration_ms)}</td>
                           <td className="py-2.5 pr-[18px] text-right">

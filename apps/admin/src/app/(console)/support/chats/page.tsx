@@ -129,20 +129,20 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
                 const current = picked?.kind === i.kind && picked.id === i.id;
                 const tag =
                   i.status === "solved"
-                    ? { text: t("inbox.solved"), look: "bg-[#e4f3e8] text-[#1b6b34]" }
+                    ? { text: t("inbox.solved"), look: "bg-[var(--k-good-bg)] text-[var(--k-good-text)]" }
                     : i.order?.late_minutes
-                      ? { text: t("od.late", { duration: waitLength(i.order.late_minutes, locale) }), look: "bg-[#fce8e6] text-[#b3261e]" }
+                      ? { text: t("od.late", { duration: waitLength(i.order.late_minutes, locale) }), look: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]" }
                       : i.party === "driver"
-                        ? { text: "", look: "bg-[#e6effc] text-[#1d4f8c]" }
-                        : { text: "", look: "bg-[#fff0dd] text-[#9a4d00]" };
+                        ? { text: "", look: "bg-[var(--k-info-bg)] text-[var(--k-info-text)]" }
+                        : { text: "", look: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]" };
                 return (
                   <li key={`${i.kind}-${i.id}`}>
                     <Link
                       href={link({ item: `${i.kind}:${i.id}` })}
                       aria-current={current ? "true" : undefined}
-                      className={`flex gap-3 rounded-[14px] border px-3 py-2.5 ${current ? "border-[#f3c98f] bg-[#fff6ea] dark:bg-white/5" : "border-transparent hover:bg-[var(--kit-row)]"}`}
+                      className={`flex gap-3 rounded-[14px] border px-3 py-2.5 ${current ? "border-[var(--k-warn-line)] bg-[var(--k-warn-bg)] dark:bg-white/5" : "border-transparent hover:bg-[var(--kit-row)]"}`}
                     >
-                      <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#efe6dc] text-[11px] font-extrabold text-[#141414]">
+                      <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--k-avatar-bg)] text-[11px] font-extrabold text-[#141414]">
                         {initialsOf(i.name ?? "?")}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -176,7 +176,7 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
           ) : (
             <>
               <header className="flex flex-wrap items-center gap-3 border-b border-[var(--kit-row)] px-[18px] py-3">
-                <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#efe6dc] text-xs font-extrabold text-[#141414]">
+                <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--k-avatar-bg)] text-xs font-extrabold text-[#141414]">
                   {initialsOf(title)}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -315,12 +315,12 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
               <div>
                 <h2 className="m-0 text-base font-extrabold">{t("od.title", { reference: order.reference })}</h2>
                 <p className="m-0 mt-1.5 flex flex-wrap gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff0dd] px-2 py-[2px] text-xs font-bold text-[#9a4d00]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--k-warn-bg)] px-2 py-[2px] text-xs font-bold text-[var(--k-warn-text)]">
                     <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                     {order.status_label}
                   </span>
                   {late !== null && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fce8e6] px-2 py-[2px] text-xs font-bold text-[#b3261e]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--k-bad-bg)] px-2 py-[2px] text-xs font-bold text-[var(--k-bad-text)]">
                       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                       {t("od.late", { duration: waitLength(late, locale) })}
                     </span>

@@ -95,6 +95,13 @@ export async function changeConnection(_state: OpsResult | null, form: FormData)
         });
         return done(answer.secret ? t("integrations.secretShownOnce", { secret: answer.secret }) : t("integrations.saved"), id);
       }
+      case "revoke_key":
+        await api(`${path}/keys/${text(form, "key")}/revoke`, { method: "POST", body: {} });
+        return done(t("int.keyRevoked"), id);
+      case "rotate_secret": {
+        const answer = await api<{ secret: string }>(`${path}/rotate-secret`, { method: "POST", body: {}, idempotencyKey: keyFor(form, `${path}/rotate-secret`) });
+        return done(t("integrations.secretShownOnce", { secret: answer.secret }), id);
+      }
       default:
         return { ok: false, message: t("ops.failed") };
     }

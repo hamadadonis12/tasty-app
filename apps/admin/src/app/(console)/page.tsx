@@ -18,9 +18,9 @@ export const dynamic = "force-dynamic";
 
 const PANEL = "rounded-2xl border bg-surface p-[18px]";
 const TAG = {
-  red: "bg-[#fce8e6] text-[#b3261e]",
-  orange: "bg-[#fff0dd] text-[#9a4d00]",
-  blue: "bg-[#e6effc] text-[#1d4f8c]",
+  red: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
+  orange: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
+  blue: "bg-[var(--k-info-bg)] text-[var(--k-info-text)]",
 } as const;
 
 /**
@@ -339,7 +339,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <ul className="m-0 list-none p-0">
                   {(summary.top_restaurants ?? []).map((r) => (
                     <li key={r.name} className="flex items-center gap-2.5 border-t border-[var(--kit-row)] py-2">
-                      <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#efe6dc] text-[11px] font-extrabold text-[#141414]">
+                      <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--k-avatar-bg)] text-[11px] font-extrabold text-[#141414]">
                         {initialsOf(r.name)}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -392,7 +392,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           )}
           {needs.length > 7 && <p className="m-0 pt-1 text-xs text-ink-muted">{t("ov.more", { count: needs.length - 7 })}</p>}
           <div className="min-h-3 flex-1" />
-          <dl className="m-0 grid grid-cols-3 gap-2 rounded-[14px] bg-[#141414] px-4 py-3.5 text-center text-white">
+          <dl className="m-0 grid grid-cols-3 gap-2 rounded-[14px] bg-[var(--kit-dark)] px-4 py-3.5 text-center text-white">
             {(
               [
                 ["ov.liveOrders", summary.live.active_orders, "/live-map"],

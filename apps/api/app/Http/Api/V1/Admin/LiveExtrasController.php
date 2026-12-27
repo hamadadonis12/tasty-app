@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Cities\CityDirectory;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Providers\H3Index;
 use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -76,6 +77,46 @@ final class LiveExtrasController extends Controller
             return [(string) $d->public_id => $list];
         });
 
+        // What TastyLife does next by itself for each waiting order: the
+        // driver it is offered to now and until when, or when it offers it
+        // again after a miss (dispatch.expired_retry_after_seconds), or
+        // nothing once the turns are used up and operations must choose.
+        $offers = DB::table('dispatch_offers')->whereIn('delivery_id', $waiting->pluck('id'))
+            ->orderBy('id')->get(['delivery_id', 'driver_id', 'status', 'expires_at', 'responded_at'])->groupBy('delivery_id');
+        $offeredTo = Driver::query()->whereIn('id', $offers->flatten(1)->where('status', 'offered')->pluck('driver_id'))->with('user:id,name')->get()->keyBy('id');
+        $retry = max(30, (int) config('dispatch.expired_retry_after_seconds', 120));
+        $turns = max(1, (int) config('dispatch.expired_retry_max_turns', 3));
+        $auto = $waiting->mapWithKeys(function (Delivery $d) use ($offers, $offeredTo, $retry, $turns): array {
+            $list = $offers->get($d->id, collect());
+            $open = $list->first(fn ($o) => $o->status === 'offered' && $o->expires_at !== null && CarbonImmutable::parse($o->expires_at)->isFuture());
+            if ($open !== null) {
+                return [(string) $d->public_id => ['state' => 'offered', 'driver' => self::short((string) $offeredTo->get($open->driver_id)?->user?->name), 'until' => CarbonImmutable::parse($open->expires_at)->toIso8601String()]];
+            }
+            $missed = $list->whereIn('status', ['expired', 'declined']);
+            if ($missed->count() >= $turns) {
+                return [(string) $d->public_id => ['state' => 'yours', 'driver' => null, 'until' => null]];
+            }
+            $last = $missed->last();
+            $from = $last === null ? CarbonImmutable::parse($d->created_at) : CarbonImmutable::parse($last->responded_at ?? $last->expires_at);
+
+            return [(string) $d->public_id => ['state' => 'retry', 'driver' => null, 'until' => $from->addSeconds($retry)->toIso8601String()]];
+        });
+
+        // Where orders came from in the last two hours, for the heat view:
+        // the delivery cells, counted.
+        $heat = Delivery::query()->where('deliveries.created_at', '>=', $now->subHours(2)->utc())->whereNotNull('customer_h3')
+            ->whereHas('order.branch', fn ($b) => $inCity($b))
+            ->groupBy('customer_h3')->selectRaw('customer_h3, count(*) as n')->orderByDesc('n')->limit(200)->toBase()->get()
+            ->map(function ($row): ?array {
+                try {
+                    [$lat, $lng] = app(H3Index::class)->cellToLatLng((string) $row->customer_h3);
+                } catch (\Throwable) {
+                    return null;
+                }
+
+                return ['lat' => round((float) $lat, 5), 'lng' => round((float) $lng, 5), 'orders' => (int) $row->n];
+            })->filter()->values()->all();
+
         // Each delivery company: online, all its drivers, and what it planned for this hour.
         $weekday = (int) $now->dayOfWeekIso;
         $companies = $inCity(FleetPartner::query())->where('status', 'active')->orderBy('name')->get(['id', 'name'])
@@ -113,6 +154,8 @@ final class LiveExtrasController extends Controller
 
         return ApiResponse::data([
             'nearest' => $nearest,
+            'auto' => $auto,
+            'heat' => $heat,
             'companies' => $companies,
             'pickup_wait_minutes' => $pickup === null ? null : (int) round(((float) $pickup) / 60),
             'orders_per_driver' => $onlineCount === 0 ? null : round($activeOrders / $onlineCount, 1),
