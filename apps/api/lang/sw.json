@@ -1239,5 +1239,12 @@
     "Part of order :reference given back: :note": "Sehemu ya oda :reference imerejeshwa: :note",
     "This customer has no account to write to.": "Mteja huyu hana akaunti ya kumwandikia.",
     "Change at least one rule.": "Badilisha angalau sheria moja.",
-    "This till has no webhook address yet.": "Mashine hii ya POS bado haina anwani ya webhook."
+    "This till has no webhook address yet.": "Mashine hii ya POS bado haina anwani ya webhook.",
+    "This order has no driver on the way to change.": "Agizo hili halina dereva njiani wa kubadilisha.",
+    "The restaurant asks for another driver: :reason": "Mgahawa unaomba dereva mwingine: :reason",
+    "the driver is late": "dereva amechelewa",
+    "the driver cannot be reached": "dereva hapatikani",
+    "the driver is going the wrong way": "dereva anaenda njia isiyo sahihi",
+    "the driver's behaviour": "tabia ya dereva",
+    "another reason": "sababu nyingine"
 }

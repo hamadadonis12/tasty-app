@@ -89,7 +89,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
   return (
     <main className="main">
       <PageHead title={t("drivers.title")} intro={t("drivers.intro")}>
-        {renew > 0 && (
+        {list.drivers.length > 0 && (
           <Link href={href({ filter: "papers", driver: null })} className="btn-quiet h40">
             {t("drivers.papersToRenew", { count: renew })}
           </Link>
@@ -107,9 +107,9 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
 
       {waiting.length > 0 && <WaitingDrivers invites={waiting} />}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="panel overflow-x-auto">
-          <table className="tbl min-w-[760px]">
+          <table className="tbl min-w-[600px]">
             <thead>
               <tr>
                 <th scope="col">{t("drivers.colDriver")}</th>

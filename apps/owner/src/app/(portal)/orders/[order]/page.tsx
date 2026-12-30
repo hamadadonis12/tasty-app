@@ -9,11 +9,12 @@ import { StageActions } from "@/components/stage-actions";
 import { AdjustOrder } from "@/components/adjust-order";
 import { KitchenTicket } from "@/components/kitchen-ticket";
 import { ticketQr } from "@/lib/ticket-qr";
-import { AutoPrintToggle, PrintTicketButton } from "@/components/print-ticket";
+import { PrintTicketButton } from "@/components/print-ticket";
 import { SetCrumbs } from "@/components/app-shell";
 import { OrderHelp } from "@/components/order-help";
 import { ApproachMap } from "@/components/approach-map";
 import { CallButton, MessageButton, OrderContact } from "@/components/order-contact";
+import { ChangeDriver } from "@/components/change-driver";
 import { mapTiles } from "@/lib/map-tiles";
 
 /** The time this page is drawn. Server-only; awaited so it reads as one input. */
@@ -65,6 +66,8 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
   const detail = extra && typeof extra === "object" && "restaurant_money" in extra ? extra : null;
   const isPickup = order.fulfilment === "pickup";
   const driver = order.driver;
+  // "Change" asks TastyLife for another driver while one is on the way.
+  const driverChangeable = !isPickup && !!driver && !["delivered", "cancelled", "completed"].includes(order.status);
   const pickupCode = detail?.driver?.pickup_code ?? null;
   const ordersHere = detail?.customer_orders_here ?? 0;
   const methodLabel = order.payment_method ? t(`order.method.${order.payment_method}` as MessageKey) : null;
@@ -215,13 +218,14 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             )}
 
             {!isPickup && driver?.display_name && (
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <CallButton orderId={order.id} who="driver" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-[#1E9E5A] text-sm font-bold text-snow disabled:opacity-50">
+              <div className={`mt-4 grid gap-2 ${driverChangeable ? "grid-cols-[1fr_1fr_auto]" : "grid-cols-2"}`}>
+                <CallButton orderId={order.id} who="driver" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-[#FF9930] text-sm font-bold text-[#141414] disabled:opacity-50">
                   {t("contact.callDriver")}
                 </CallButton>
                 <MessageButton thread="driver" className="inline-flex min-h-11 items-center justify-center rounded-control bg-snow/10 text-sm font-bold text-snow hover:bg-snow/15">
                   {t("contact.message")}
                 </MessageButton>
+                {driverChangeable && <ChangeDriver orderId={order.id} />}
               </div>
             )}
             <p className="mt-3 text-xs text-snow/55">{t("contact.noNumbers")}</p>
@@ -534,10 +538,6 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               </div>
             </section>
 
-            <section className={PANEL} aria-labelledby="ticket-title">
-              <h2 id="ticket-title" className="mb-2 text-[0.9375rem] font-extrabold">{t("ticket.title")}</h2>
-              <AutoPrintToggle branchId={order.branch?.id ?? null} />
-            </section>
           </div>
         </div>
       </div>

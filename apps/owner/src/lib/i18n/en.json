@@ -1523,5 +1523,19 @@
   "staff.lastActive": "last signed in {when}",
   "staff.notSignedIn": "Invitation sent · not signed in yet",
   "staff.resend": "Resend",
-  "staff.resent": "Sent again"
+  "staff.resent": "Sent again",
+  "order.change": "Change",
+  "order.changeDriver": "Ask for another driver",
+  "order.changeHelp": "TastyLife sends another driver. Tell us why so the team can act fast.",
+  "order.changeWhy": "Why",
+  "order.changeNote": "A word for the team (optional)",
+  "order.changeSend": "Ask TastyLife",
+  "order.changeAsked": "TastyLife has been asked",
+  "order.changeAskedDetail": "The team is finding another driver. The new driver shows here when assigned.",
+  "order.changeClose": "Close",
+  "order.changeReason.late": "Late",
+  "order.changeReason.unreachable": "Cannot be reached",
+  "order.changeReason.wrong_way": "Going the wrong way",
+  "order.changeReason.behaviour": "Behaviour",
+  "order.changeReason.other": "Other"
 }

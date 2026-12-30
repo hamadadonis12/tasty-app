@@ -1239,5 +1239,12 @@
     "Part of order :reference given back: :note": "Tshitupa tshia commande :reference tshipingajibue: :note",
     "This customer has no account to write to.": "Muena kusumba eu kayi ne compte wa kumufundila.",
     "Change at least one rule.": "Shintulula nansha mukenji umue.",
-    "This till has no webhook address yet.": "Caisse eu kayi ne adresse wa webhook to."
+    "This till has no webhook address yet.": "Caisse eu kayi ne adresse wa webhook to.",
+    "This order has no driver on the way to change.": "Commande eu kayi ne livreur mu njila wa kushintulula.",
+    "The restaurant asks for another driver: :reason": "Restaurant udi ulomba livreur mukuabu: :reason",
+    "the driver is late": "livreur udi mushale",
+    "the driver cannot be reached": "livreur kayi upetangana",
+    "the driver is going the wrong way": "livreur udi ulonda njila mibi",
+    "the driver's behaviour": "bikadilu bia livreur",
+    "another reason": "bualu bukuabu"
 }

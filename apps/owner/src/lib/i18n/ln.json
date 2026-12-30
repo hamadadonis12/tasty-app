@@ -1523,5 +1523,19 @@
   "staff.lastActive": "akotaki nsuka {when}",
   "staff.notSignedIn": "Libyangi etindami · akoti naino te",
   "staff.resend": "Tinda lisusu",
-  "staff.resent": "Etindami lisusu"
+  "staff.resent": "Etindami lisusu",
+  "order.change": "Bongola",
+  "order.changeDriver": "Senga livreur mosusu",
+  "order.changeHelp": "TastyLife ekotinda livreur mosusu. Yebisa biso ntina mpo équipe esala noki.",
+  "order.changeWhy": "Mpo na nini",
+  "order.changeNote": "Liloba mpo na équipe (soki olingi)",
+  "order.changeSend": "Senga TastyLife",
+  "order.changeAsked": "TastyLife ayebisami",
+  "order.changeAskedDetail": "Équipe ezali koluka livreur mosusu. Livreur ya sika akomonana awa soki apesami.",
+  "order.changeClose": "Kanga",
+  "order.changeReason.late": "Azali na retard",
+  "order.changeReason.unreachable": "Akoki kozwama te",
+  "order.changeReason.wrong_way": "Azali kolanda nzela ya mabe",
+  "order.changeReason.behaviour": "Bizaleli",
+  "order.changeReason.other": "Mosusu"
 }
