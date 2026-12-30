@@ -52,7 +52,7 @@ export default async function EmailsPage({
     <>
       <PageHeader title={t("emails.title")} description={t("emails.intro")} />
 
-      {mail && !mail.delivers && <ErrorPanel title={t("emails.noMailService")} detail={mail.warning ?? undefined} />}
+      {mail && !mail.delivers && <ErrorPanel title={t("emails.noMailService")} detail={t("emails.noMailServiceDetail")} />}
 
       <ViewTabs
         label={t("page.filters")}

@@ -636,19 +636,37 @@ body {
 .tl-seg > button:hover {
   background: var(--kit-row);
 }
+/* The chosen item is a raised white pill on the glass (portal redesign:
+   "All 1 846", "This week", "Live map"); .is-dark keeps the black pill the
+   map's own switches use. */
 .tl-seg > [aria-current="page"],
 .tl-seg > [aria-pressed="true"],
 .tl-seg > [aria-selected="true"] {
-  background: #141414;
-  color: #ffffff;
+  background: #ffffff;
+  color: #141414;
   font-weight: 700;
+  box-shadow: 0 1px 3px rgba(60, 40, 20, 0.12);
 }
 :root[data-theme="dark"] .tl-seg > [aria-current="page"],
 :root[data-theme="dark"] .tl-seg > [aria-pressed="true"],
 :root[data-theme="dark"] .tl-seg > [aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: none;
+}
+.tl-seg.is-dark > [aria-current="page"],
+.tl-seg.is-dark > [aria-pressed="true"],
+.tl-seg.is-dark > [aria-selected="true"] {
+  background: #141414;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .tl-seg.is-dark > [aria-current="page"],
+:root[data-theme="dark"] .tl-seg.is-dark > [aria-pressed="true"],
+:root[data-theme="dark"] .tl-seg.is-dark > [aria-selected="true"] {
   background: #ff9930;
   color: #141414;
 }
+.tl-seg > .relative > button { white-space: nowrap; }
 
 @media (min-width: 1024px) {
   .tl-menu-rail {
@@ -687,3 +705,8 @@ body {
   border-bottom-color: var(--tl-text);
 }
 
+
+/* A row that scrolls sideways on a narrow screen without drawing a
+   scrollbar (Windows drew arrows on every tab row). */
+.tl-noscroll { scrollbar-width: none; }
+.tl-noscroll::-webkit-scrollbar { display: none; }

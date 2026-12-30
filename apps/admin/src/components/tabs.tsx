@@ -10,6 +10,9 @@ export type TabItem = {
   content: React.ReactNode;
 };
 
+/** A tab that is a page of its own (a restaurant's orders): a link, in its place in the row. */
+export type TabLink = { id: string; label: string; href: string };
+
 /**
  * Tabs for a record page (admin design close-out).
  *
@@ -20,14 +23,17 @@ export type TabItem = {
  * (a restaurant's orders) can follow the tabs as plain links.
  */
 export function Tabs({
-  items,
+  items: row,
   label,
   links = [],
 }: {
-  items: TabItem[];
+  /** The tabs in order; a TabLink sits among them as a plain link. */
+  items: (TabItem | TabLink)[];
   label: string;
+  /** Links after the tabs. */
   links?: { href: string; label: string }[];
 }) {
+  const items = row.filter((item): item is TabItem => !("href" in item));
   const base = useId();
   const [current, setCurrent] = useState(items[0]?.id ?? "");
 
@@ -60,9 +66,22 @@ export function Tabs({
 
   return (
     <div>
-      <div className="flex gap-1 overflow-x-auto border-b border-line">
+      <div className="tl-noscroll flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--tl-border)]">
         <div role="tablist" aria-label={label} className="flex shrink-0 gap-1">
-          {items.map((item, index) => {
+          {row.map((entry) => {
+            if ("href" in entry) {
+              return (
+                <a
+                  key={entry.id}
+                  href={entry.href}
+                  className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-black/60 hover:border-line-strong hover:text-ink"
+                >
+                  {entry.label}
+                </a>
+              );
+            }
+            const item = entry;
+            const index = items.indexOf(item);
             const selected = item.id === current;
             return (
               <button
@@ -75,7 +94,7 @@ export function Tabs({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => choose(item.id)}
                 onKeyDown={(event) => onKey(event, index)}
-                className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors ${
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors ${
                   selected
                     ? "border-brand text-ink"
                     : "border-transparent text-black/60 hover:border-line-strong hover:text-ink"
@@ -98,7 +117,7 @@ export function Tabs({
           <a
             key={link.href}
             href={link.href}
-            className="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-black/60 hover:border-line-strong hover:text-ink"
+            className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-black/60 hover:border-line-strong hover:text-ink"
           >
             {link.label}
           </a>

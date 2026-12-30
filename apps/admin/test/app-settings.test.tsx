@@ -125,7 +125,7 @@ describe("status page", () => {
     assert.match(text, /PaymentFailures \(sev2\) Many failed payments/);
     assert.match(text, /Payments delayed/);
     assert.match(text, /Looking into it\./);
-    assert.match(text, /Alerts are not connected yet/);
+    assert.match(text, /Automatic alerts are not connected yet/);
   });
 
   it("publishes a note only in both languages and with a component", async () => {

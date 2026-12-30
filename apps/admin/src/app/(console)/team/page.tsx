@@ -1,6 +1,7 @@
 import { ActionForm } from "@/components/action-form";
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
+import { PageHeader } from "@/components/page";
 import { Card, Empty, Pill, Who } from "@/components/ui";
 import { ApiError, api, shortDateTime } from "@/lib/api";
 import type { Locale } from "@/lib/format";
@@ -40,8 +41,7 @@ export default async function TeamPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("team.title")}</h1>
-      <p className="text-sm text-black/65">{t("team.intro")}</p>
+      <PageHeader title={t("team.title")} description={t("team.intro")} />
 
       <Card title={t("team.membersTitle")}>
         {members.length === 0 ? (

@@ -175,7 +175,7 @@ export default async function LiveMapPage({
               </li>
             ))}
           </ul>
-          <nav className="tl-seg absolute right-3.5 top-3.5 z-[500] !bg-[var(--kit-field)] shadow-md [&>a]:!px-3 [&>a]:!py-1.5 [&>a]:!text-[13px]" aria-label={t("lmap.whatToShow")}>
+          <nav className="tl-seg is-dark absolute right-3.5 top-3.5 z-[500] !bg-[var(--kit-field)] shadow-md [&>a]:!px-3 [&>a]:!py-1.5 [&>a]:!text-[13px]" aria-label={t("lmap.whatToShow")}>
             {(["all", "drivers", "orders", "heat"] as const).map((v) => (
               <Link key={v} href={keep({ show: v === "all" ? undefined : v })} aria-current={show === v ? "page" : undefined}>
                 {t(`lmap.show_${v}`)}

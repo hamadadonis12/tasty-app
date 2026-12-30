@@ -176,23 +176,28 @@ export async function RestaurantHead({
  * till connection): the same order as on the restaurant's own page.
  */
 export function RestaurantLinks({ restaurantId, current, t }: { restaurantId: string; current: "integrations"; t: Translator }) {
+  const page = `/restaurants/${restaurantId}`;
   const items: { key: string; href: string; label: string }[] = [
-    { key: "overview", href: `/restaurants/${restaurantId}`, label: t("rsd.tabOverview") },
-    { key: "branches", href: `/restaurants/${restaurantId}#branches`, label: t("src_restaurants_page.branches") },
-    { key: "team", href: `/restaurants/${restaurantId}#people`, label: t("rsd.tabTeam") },
+    { key: "overview", href: page, label: t("rsd.tabOverview") },
+    { key: "branches", href: `${page}#branches`, label: t("src_restaurants_page.branches") },
+    { key: "menu", href: `${page}#menu`, label: t("rsd.menu") },
     { key: "orders", href: `/orders?restaurant=${restaurantId}`, label: t("rsd.tabOrders") },
+    { key: "money", href: `${page}#money`, label: t("rsd.money") },
     { key: "integrations", href: "", label: t("rsd.integrations") },
     { key: "documents", href: `/restaurant-kyc/${restaurantId}`, label: t("rsd.tabDocuments") },
+    { key: "team", href: `${page}#people`, label: t("rsd.tabTeam") },
+    { key: "reviews", href: `${page}#reviews`, label: t("rsd.reviews") },
+    { key: "audit", href: `${page}#audit`, label: t("rsd.auditLog") },
   ];
   return (
-    <nav aria-label={t("page.tabs")} className="flex gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label={t("page.tabs")} className="tl-noscroll flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--tl-border)]">
       {items.map((item) =>
         item.key === current ? (
-          <span key={item.key} aria-current="page" className="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 border-brand px-3 text-sm font-medium text-ink">
+          <span key={item.key} aria-current="page" className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-brand px-3 text-sm font-medium text-ink">
             {item.label}
           </span>
         ) : (
-          <a key={item.key} href={item.href} className="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-black/60 hover:border-line-strong hover:text-ink">
+          <a key={item.key} href={item.href} className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-medium text-black/60 hover:border-line-strong hover:text-ink">
             {item.label}
           </a>
         ),

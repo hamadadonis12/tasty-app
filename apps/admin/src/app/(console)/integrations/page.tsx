@@ -19,7 +19,8 @@ const box = "mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 
  * with the pos:integrate scope, made on the Partners page), the branches
  * connected to them, their health over 24 hours, and the sandbox.
  */
-export default async function IntegrationsPage() {
+export default async function IntegrationsPage({ searchParams }: { searchParams?: Promise<{ branch?: string }> }) {
+  const wanted = (await searchParams)?.branch ?? "";
   const t = await getT();
   let data: Integrations;
 
@@ -138,6 +139,7 @@ export default async function IntegrationsPage() {
 
       {data.providers.length > 0 && (
         <>
+          <div id="connect" className="scroll-mt-24" />
           <Card title={t("integrations.connectBranch")}>
             <DecisionForm action={createConnection} label={t("integrations.connect")} className="grid gap-3 sm:grid-cols-3">
               <label className="text-sm">
@@ -152,7 +154,7 @@ export default async function IntegrationsPage() {
               </label>
               <label className="text-sm">
                 {t("integrations.branch")}
-                <select name="branch_id" className={box}>
+                <select name="branch_id" className={box} defaultValue={data.branches.some((b) => b.id === wanted) ? wanted : undefined}>
                   {data.branches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.restaurant} · {b.name}

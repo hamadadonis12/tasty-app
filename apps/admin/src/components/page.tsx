@@ -1,4 +1,4 @@
-import { SetCrumbs } from "@/components/app-shell";
+import { HubSwitch, SetCrumbs } from "@/components/app-shell";
 import Link from "next/link";
 
 import { getT } from "@/lib/i18n/server";
@@ -46,7 +46,7 @@ export async function PageHeader({
           redesign): a deeper page adds its own name there. */}
       {breadcrumbs && breadcrumbs.length > 0 && typeof title === "string" && <SetCrumbs crumbs={[{ label: title }]} />}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-[min(100%,22rem)] flex-1 items-center gap-4">
+        <div className="flex min-w-[min(100%,18rem)] flex-1 items-center gap-4">
           {leading}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -56,7 +56,10 @@ export async function PageHeader({
             {description && <div className="mt-[3px] max-w-3xl text-sm text-ink-muted">{description}</div>}
           </div>
         </div>
-        {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+        <div className="flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden xl:flex-nowrap">
+          <HubSwitch />
+          {actions}
+        </div>
       </div>
     </header>
   );
