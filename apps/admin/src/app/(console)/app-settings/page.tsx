@@ -41,13 +41,13 @@ export default async function AppSettingsPage() {
 
         <Card title={t("appSettings.versionsTitle")}>
           <p className="mb-3 text-xs text-black/65">{t("appSettings.versionsHelp")}</p>
-          <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid gap-3 2xl:grid-cols-2 [&>*]:min-w-0">
             {APPS.map((app) =>
               PLATFORMS.map((platform) => {
                 const limits = settings.versions[app][platform];
                 const p = `${app}.${platform}`;
                 return (
-                  <fieldset key={p} className="space-y-2 rounded-xl border border-black/10 p-3">
+                  <fieldset key={p} className="min-w-0 space-y-2 rounded-xl border border-line p-3">
                     <legend className="px-1 font-medium">{t(`appSettings.app.${app}`)} · {t(`appSettings.platform.${platform}`)}</legend>
                     <div className="flex flex-wrap gap-2">
                       <Field label={t("appSettings.minimum")} name={`${p}.minimum`} defaultValue={limits.minimum} required placeholder="1.0.0" />
@@ -104,7 +104,8 @@ export default async function AppSettingsPage() {
                 <label className="flex items-start gap-2">
                   <input type="checkbox" name="flags" value={flag.name} defaultChecked={settings.flags.includes(flag.name)} />
                   <span>
-                    <code>{flag.name}</code> <span className="text-black/65">{flag.description}</span>
+                    <span className="font-semibold">{flag.name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase())}</span>
+                    <span className="block text-xs text-ink-muted">{flag.description}</span>
                   </span>
                 </label>
               </li>

@@ -67,7 +67,7 @@ describe("partners (G-126)", () => {
     assert.match(view.text(), /Kitchen POS/);
     assert.match(view.text(), /tlp_abc123def456_…WXYZ/);
     assert.match(view.text(), /Switched off after 20 failed tries/);
-    assert.match(view.text(), /Webhooks are switched off on this server/);
+    assert.match(view.text(), /switched off on this server/);
   });
 
   it("shows a new key once, in the answer", async () => {

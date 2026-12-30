@@ -73,7 +73,7 @@ describe("push health", () => {
     view = await render(await PushHealthPage());
 
     const text = view.text();
-    assert.match(text, /The push service has no Firebase key \(FCM_CREDENTIALS is empty\)/);
+    assert.match(text, /The push service has no Firebase key, so iPhone and Android notifications are not sent/);
     assert.match(text, /Apple refused Firebase for iPhone notifications/);
     assert.match(text, /1 of 4 phones have a working push token/);
     assert.match(text, /Apple key missing in Firebase: upload the \.p8 key/);

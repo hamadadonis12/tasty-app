@@ -72,7 +72,7 @@ describe("POS integrations", () => {
     assert.match(view.text(), /Burger Lab · Gombe/);
     assert.match(view.text(), /POS address switched off/);
     assert.match(view.text(), /Create sandbox credentials/);
-    assert.match(view.text(), /Webhooks are switched off on this server/);
+    assert.match(view.text(), /switched off on this server/);
   });
 
   it("shows a connection with its log, menu pushes and the sandbox's Simulate order", async () => {

@@ -9,7 +9,7 @@ import { OwnerInvite } from "@/components/owner-invite";
 import { ActionPanel, PageHeader } from "@/components/page";
 import { RestaurantPictures } from "@/components/restaurant-pictures";
 import { RestaurantStatusForm } from "@/components/restaurant-status";
-import { Tabs } from "@/components/tabs";
+import { Tabs, type TabItem, type TabLink } from "@/components/tabs";
 import { Card, Empty, Pill, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
@@ -126,12 +126,7 @@ export default async function RestaurantPage({
 
       <Tabs
         label={t("page.tabs")}
-        links={[
-          { href: `/orders?restaurant=${restaurant.id}`, label: t("rsd.tabOrders") },
-          ...(overview?.pos ? [{ href: `/integrations/${overview.pos.id}`, label: t("rsd.integrations") }] : []),
-          { href: `/restaurant-kyc/${restaurant.id}`, label: t("rsd.tabDocuments") },
-        ]}
-        items={[
+        items={inDesignOrder(t("rsd.tabOverview"), [
           ...(overview && w
             ? [
                 {
@@ -655,8 +650,63 @@ export default async function RestaurantPage({
             label: t("src_c_restaurant_status.status"),
             content: <RestaurantStatusForm restaurantId={restaurant.id} current={restaurant.status} allowed={restaurant.allowed_statuses} />,
           },
-        ]}
+          { id: "orders", label: t("rsd.tabOrders"), href: `/orders?restaurant=${restaurant.id}` },
+          overview?.pos
+            ? { id: "integrations", label: t("rsd.integrations"), href: `/integrations/${overview.pos.id}` }
+            : {
+                id: "integrations",
+                label: t("rsd.integrations"),
+                content: (
+                  <Card title={t("rsd.tillTitle")}>
+                    <p className="m-0 text-sm text-ink-muted">{t("rsd.tillNone")}</p>
+                    <ul className="m-0 mt-3 list-none divide-y divide-line p-0">
+                      {restaurant.branches.map((b) => (
+                        <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                          <span className="font-bold">{b.name}</span>
+                          <span className="flex items-center gap-3">
+                            <Pill tone="neutral">{t("rsd.notConnected")}</Pill>
+                            <Link href={`/integrations?branch=${b.id}#connect`} className="font-semibold underline underline-offset-2">
+                              {t("rsd.connectTill")}
+                            </Link>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                ),
+              },
+          { id: "documents", label: t("rsd.tabDocuments"), href: `/restaurant-kyc/${restaurant.id}` },
+        ])}
       />
     </>
   );
+}
+
+/**
+ * The restaurant's tabs in the order the portal redesign draws them:
+ * Overview, Branches, Menu, Orders, Money, Integrations, Documents, Team,
+ * Reviews, Audit log. The setup checklist and the status form sit at the
+ * end of Overview, and the cover photo and logo under Menu, so the row
+ * keeps the design's ten tabs.
+ */
+const DESIGN_ORDER = ["overview", "branches", "menu", "orders", "money", "integrations", "documents", "people", "reviews", "audit"];
+
+function inDesignOrder(overviewLabel: string, entries: (TabItem | TabLink)[]): (TabItem | TabLink)[] {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const folded = (id: string) => {
+    const e = byId.get(id);
+    return e && "content" in e ? e.content : null;
+  };
+  const extend = (id: string, extra: React.ReactNode[]) => {
+    const more = extra.filter(Boolean);
+    if (more.length === 0) return;
+    const e = byId.get(id);
+    const body = more.map((m, i) => <div key={i}>{m}</div>);
+    byId.set(id, e && "content" in e ? { ...e, content: <>{e.content}{body}</> } : { id, label: overviewLabel, content: <>{body}</> });
+  };
+  // The cover and logo go under Menu; without a menu they join Overview.
+  const pictures = folded("pictures");
+  if (byId.has("menu")) extend("menu", [pictures]);
+  extend("overview", [folded("setup"), folded("status"), byId.has("menu") ? null : pictures]);
+  return DESIGN_ORDER.map((id) => byId.get(id)).filter((e): e is TabItem | TabLink => e !== undefined);
 }
