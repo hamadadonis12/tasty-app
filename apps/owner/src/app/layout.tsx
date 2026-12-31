@@ -6,6 +6,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
+import { ImageFallback } from "@/components/image-fallback";
 
 export const metadata: Metadata = {
   title: "TastyLife Restaurant Portal",
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           item 18). */}
       <body className="flex min-h-dvh flex-col bg-paper print:block text-ink antialiased">
         <EnvironmentBanner />
+        <ImageFallback />
         <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>
     </html>

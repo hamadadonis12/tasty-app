@@ -6,6 +6,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
+import { ImageFallback } from "@/components/image-fallback";
 
 export const metadata: Metadata = {
   title: "TastyLife Admin",
@@ -22,6 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-paper text-ink antialiased">
+        <ImageFallback />
         <EnvironmentBanner />
         <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>

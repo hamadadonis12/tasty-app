@@ -65,12 +65,12 @@ export function StatementsTable({ rows }: { rows: StatementRow[] }) {
                 }}
               >
                 <td>
-                  <button type="button" onClick={() => setOpenId(row.id)} aria-haspopup="dialog" className="rounded-sm text-left font-semibold text-ink underline-offset-2 hover:underline">
+                  <button type="button" onClick={() => setOpenId(row.id)} aria-haspopup="dialog" className="whitespace-nowrap rounded-sm text-left font-semibold text-ink underline-offset-2 hover:underline">
                     {row.number}
                   </button>
                   {/* Older orders no earlier statement had are paid here too (QA S1). */}
                   {row.earlier && (
-                    <span className="mt-0.5 block max-w-xs text-[0.8125rem] text-ink-subtle" data-testid="statement-earlier">
+                    <span className="mt-0.5 block min-w-[14rem] max-w-xs text-[0.8125rem] text-ink-subtle" data-testid="statement-earlier">
                       {row.earlier}
                     </span>
                   )}
