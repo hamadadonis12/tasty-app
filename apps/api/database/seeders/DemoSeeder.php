@@ -689,6 +689,8 @@ final class DemoSeeder extends Seeder
             );
         }
 
+        $this->driversForEmptyFleets($city, $fleet);
+
         // Three drivers wanted from 18:00 to 22:00 every day: the board shows one short.
         for ($weekday = 1; $weekday <= 7; $weekday++) {
             foreach (range(0, 23) as $hour) {
@@ -697,6 +699,29 @@ final class DemoSeeder extends Seeder
                     ['drivers_needed' => $hour >= 18 && $hour < 22 ? 3 : 0],
                 );
             }
+        }
+    }
+
+    /**
+     * Any other delivery company in the demo city that has no drivers yet
+     * (one made by hand or by a test run) gets two offline demo drivers, so
+     * its logistics portal has a driver list to look at. Offline, so they
+     * never take an offer from the walkthrough. Re-running finds the same
+     * two by phone.
+     */
+    private function driversForEmptyFleets(City $city, FleetPartner $demo): void
+    {
+        $empty = FleetPartner::query()
+            ->where('city_id', $city->id)
+            ->whereKeyNot($demo->id)
+            ->where('id', '<', 10000)
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('drivers')->whereColumn('drivers.fleet_partner_id', 'fleet_partners.id'))
+            ->get();
+
+        foreach ($empty as $fleet) {
+            $n = str_pad((string) $fleet->id, 4, '0', STR_PAD_LEFT);
+            $this->driver('+243902'.$n.'1', 'Jonathan Ilunga', KycStatus::Approved, 'offline', [-4.3720, 15.3080], VehicleType::Moto, 'KN '.$n.'1', $fleet, 'fleet'.$n.'-1@drivers.tastylife.test');
+            $this->driver('+243902'.$n.'2', 'Grace Mwamba', KycStatus::Approved, 'offline', [-4.3410, 15.2960], VehicleType::Moto, 'KN '.$n.'2', $fleet, 'fleet'.$n.'-2@drivers.tastylife.test');
         }
     }
 
@@ -749,12 +774,13 @@ final class DemoSeeder extends Seeder
         VehicleType $vehicle,
         ?string $plate,
         ?FleetPartner $fleet = null,
+        ?string $email = null,
     ): Driver {
         // Found by the phone's fingerprint: the number is encrypted (G-71).
         $user = User::wherePhone($phone)->first() ?? new User(['phone' => $phone]);
         $user->forceFill([
             'name' => $name,
-            'email' => Str::slug($name).'@drivers.tastylife.test',
+            'email' => $email ?? Str::slug($name).'@drivers.tastylife.test',
             'password' => (string) config('demo.password'),
             'email_verified_at' => now(),
         ])->save();
