@@ -34,7 +34,7 @@ final class FleetMoney
     /** @return array<string, mixed> */
     public function summary(int $fleetId, int $cityId): array
     {
-        $drivers = Driver::query()->where('fleet_partner_id', $fleetId)->with('user:id,name')->orderBy('id')->get();
+        $drivers = Driver::query()->inFleet($fleetId)->with('user:id,name')->orderBy('id')->get();
         $ids = $drivers->pluck('id')->all();
         $currency = $this->limits->forCity($cityId)['currency'];
 

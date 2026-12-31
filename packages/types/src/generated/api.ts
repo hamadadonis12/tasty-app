@@ -26936,8 +26936,8 @@ export interface operations {
                              */
                             company: {
                                 name: string;
-                                phone: string;
-                                contact_name: string;
+                                phone: unknown;
+                                contact_name: unknown;
                                 paused: boolean;
                                 paused_reason: unknown;
                                 shifts_required: boolean;
@@ -27056,8 +27056,8 @@ export interface operations {
                              */
                             company: {
                                 name: string;
-                                phone: string;
-                                contact_name: string;
+                                phone: unknown;
+                                contact_name: unknown;
                                 paused: boolean;
                                 paused_reason: unknown;
                                 shifts_required: boolean;
@@ -27533,8 +27533,8 @@ export interface operations {
                                  */
                                 company: {
                                     name: string;
-                                    phone: string;
-                                    contact_name: string;
+                                    phone: unknown;
+                                    contact_name: unknown;
                                     paused: boolean;
                                     paused_reason: unknown;
                                     shifts_required: boolean;
@@ -31228,7 +31228,8 @@ export interface operations {
                                 id: string | null;
                                 name: string | null;
                                 require_shift: boolean;
-                                drivers: string | 0;
+                                is_tastylife: string | boolean;
+                                drivers: number;
                                 contact_name: string | null;
                                 contact_phone: string | null;
                                 contact_email: string | null;
@@ -32835,6 +32836,8 @@ export interface operations {
                             contact_name: string | null;
                             contact_phone: string | null;
                             contact_email: string | null;
+                            is_tastylife: boolean;
+                            /** @description TastyLife Logistics' drivers are TastyLife's own, not linked to it, so they are counted through the portal's rule. */
                             drivers: number;
                             online_drivers: number;
                             members: number;

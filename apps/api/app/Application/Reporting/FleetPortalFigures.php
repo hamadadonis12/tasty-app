@@ -48,7 +48,7 @@ final class FleetPortalFigures
     {
         $tz = $this->timezone($fleet);
         $now = CarbonImmutable::now($tz);
-        $drivers = Driver::query()->where('fleet_partner_id', $fleet->id)->with('user:id,name')->get();
+        $drivers = Driver::query()->inFleet($fleet)->with('user:id,name')->get();
         $ids = $drivers->pluck('id')->all();
 
         $onShift = $ids === [] ? collect() : DriverShift::query()->whereIn('driver_id', $ids)->where('status', 'booked')
@@ -110,7 +110,7 @@ final class FleetPortalFigures
     {
         $tz = $this->timezone($fleet);
         $now = CarbonImmutable::now($tz);
-        $drivers = Driver::query()->where('fleet_partner_id', $fleet->id)->get(['id', 'city_id']);
+        $drivers = Driver::query()->inFleet($fleet)->get(['id', 'city_id']);
         $ids = $drivers->pluck('id')->all();
 
         $planned = $ids === [] ? 0 : DriverShift::query()->whereIn('driver_id', $ids)->where('status', 'booked')
@@ -257,7 +257,7 @@ final class FleetPortalFigures
      */
     public function statements(FleetPartner $fleet): array
     {
-        $ids = Driver::query()->where('fleet_partner_id', $fleet->id)->pluck('id')->all();
+        $ids = Driver::query()->inFleet($fleet)->pluck('id')->all();
         if ($ids === []) {
             return [];
         }
@@ -357,7 +357,7 @@ final class FleetPortalFigures
     /** @return list<SettlementStatement> the drivers' statements of one week */
     public function weekStatements(FleetPartner $fleet, string $week): array
     {
-        $ids = Driver::query()->where('fleet_partner_id', $fleet->id)->pluck('id')->all();
+        $ids = Driver::query()->inFleet($fleet)->pluck('id')->all();
 
         return SettlementStatement::query()->where('party_type', 'driver')->whereIn('driver_id', $ids)
             ->whereDate('period_start', $week)->with('driver.user:id,name')->orderBy('id')->get()->all();
@@ -378,7 +378,7 @@ final class FleetPortalFigures
         $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
         $digits = preg_replace('/\D+/', '', $q) ?? '';
 
-        $drivers = Driver::query()->where('fleet_partner_id', $fleet->id)
+        $drivers = Driver::query()->inFleet($fleet)
             ->where(function ($w) use ($like, $digits): void {
                 $w->whereHas('user', fn ($u) => $u->where('name', 'ilike', $like)
                     ->when(mb_strlen($digits) >= 4, fn ($u2) => $u2->orWhere('phone', 'like', '%'.$digits.'%')))
@@ -386,7 +386,7 @@ final class FleetPortalFigures
             })
             ->with(['user:id,name', 'activeVehicle'])->limit(8)->get();
 
-        $deliveries = Delivery::query()->whereHas('driver', fn ($d) => $d->where('fleet_partner_id', $fleet->id))
+        $deliveries = Delivery::query()->whereHas('driver', fn ($d) => $d->inFleet($fleet))
             ->whereHas('order', fn ($o) => $o->where('reference', 'ilike', $like))
             ->with(['order:id,reference', 'driver.user:id,name'])->orderByDesc('id')->limit(8)->get();
 

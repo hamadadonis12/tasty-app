@@ -171,8 +171,10 @@ final class FleetPartnerController extends Controller
             'contact_name' => $f->contact_name,
             'contact_phone' => $f->contact_phone,
             'contact_email' => $f->contact_email,
-            'drivers' => (int) ($f->getAttribute('drivers_count') ?? 0),
-            'online_drivers' => (int) ($f->getAttribute('online_drivers_count') ?? 0),
+            'is_tastylife' => $f->isTastyLife(),
+            // TastyLife Logistics' drivers are TastyLife's own, not linked to it, so they are counted through the portal's rule.
+            'drivers' => $f->isTastyLife() ? Driver::query()->inFleet($f)->count() : (int) ($f->getAttribute('drivers_count') ?? 0),
+            'online_drivers' => $f->isTastyLife() ? Driver::query()->inFleet($f)->where('availability', 'online')->count() : (int) ($f->getAttribute('online_drivers_count') ?? 0),
             'members' => (int) ($f->getAttribute('members_count') ?? 0),
             'created_at' => $f->created_at?->toIso8601String(),
         ];
@@ -184,7 +186,7 @@ final class FleetPartnerController extends Controller
         $f->load(['city:id,public_id,name', 'members.user:id,name,email,last_login_at'])
             ->loadCount(['drivers', 'drivers as online_drivers_count' => fn ($q) => $q->where('availability', 'online'), 'members']);
 
-        $drivers = Driver::query()->where('fleet_partner_id', $f->id)->with(['user:id,name', 'activeVehicle'])->orderBy('id')->get();
+        $drivers = Driver::query()->inFleet($f)->with(['user:id,name', 'activeVehicle'])->orderBy('id')->get();
 
         return $this->summary($f) + [
             'suspended_reason' => $f->suspended_reason,

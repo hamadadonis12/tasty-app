@@ -192,8 +192,12 @@ final class FleetPortalRedesignTest extends TestCase
 
         $this->actingAs($otherOwner)->postJson("/api/v1/fleet/shift-requests/{$request}/decide", ['approve' => true])->assertNotFound();
 
+        // A TastyLife driver asks TastyLife Logistics; a driver let go by every company asks nobody.
         $own = Driver::factory()->readyInGombe()->create();
-        $this->actingAs($own->user)->postJson('/api/v1/driver/shift-requests', ['kind' => 'day_off', 'day' => '2026-12-18'])->assertForbidden();
+        $this->actingAs($own->user)->postJson('/api/v1/driver/shift-requests', ['kind' => 'day_off', 'day' => '2026-12-18'])->assertCreated();
+        $loose = Driver::factory()->readyInGombe()->create();
+        $loose->forceFill(['managed_by' => 'unassigned'])->save();
+        $this->actingAs($loose->user)->postJson('/api/v1/driver/shift-requests', ['kind' => 'day_off', 'day' => '2026-12-18'])->assertForbidden();
     }
 
     #[Test]

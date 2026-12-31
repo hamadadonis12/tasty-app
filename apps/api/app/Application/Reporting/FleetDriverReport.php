@@ -42,7 +42,7 @@ final class FleetDriverReport
     public function list(int $fleetId): array
     {
         $now = CarbonImmutable::now();
-        $drivers = Driver::query()->where('fleet_partner_id', $fleetId)
+        $drivers = Driver::query()->inFleet($fleetId)
             ->with(['user:id,name', 'activeVehicle', 'currentDelivery'])
             ->orderBy('id')->get();
 

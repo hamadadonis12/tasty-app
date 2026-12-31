@@ -9,6 +9,7 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Driver;
 use App\Models\FleetMember;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,8 @@ final class FleetAccountController extends Controller
                 'id' => $fleet?->public_id,
                 'name' => $fleet?->name,
                 'require_shift' => (bool) $fleet?->require_shift,
-                'drivers' => $fleet?->drivers()->count() ?? 0,
+                'is_tastylife' => $fleet?->isTastyLife() ?? false,
+                'drivers' => $fleet === null ? 0 : Driver::query()->inFleet($fleet)->count(),
                 'contact_name' => $fleet?->getAttribute('contact_name'),
                 'contact_phone' => $fleet?->getAttribute('contact_phone'),
                 'contact_email' => $fleet?->getAttribute('contact_email'),

@@ -101,7 +101,8 @@ final class FleetPartnersTest extends TestCase
             'owner_name' => 'X', 'owner_email' => 'x@kinexpress.test',
         ])->assertStatus(422);
 
-        $this->actingAs($this->admin)->getJson('/api/v1/admin/fleets')->assertOk()->assertJsonCount(1, 'data');
+        // The new company, and the city's TastyLife Logistics.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/fleets')->assertOk()->assertJsonCount(2, 'data');
         $this->actingAs($this->admin)->getJson('/api/v1/admin/fleets/'.$response->json('data.id'))->assertOk();
     }
 

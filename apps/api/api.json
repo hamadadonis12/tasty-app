@@ -41836,12 +41836,8 @@
                                                                         "name": {
                                                                             "type": "string"
                                                                         },
-                                                                        "phone": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "contact_name": {
-                                                                            "type": "string"
-                                                                        },
+                                                                        "phone": {},
+                                                                        "contact_name": {},
                                                                         "paused": {
                                                                             "type": "boolean"
                                                                         },
@@ -42138,12 +42134,8 @@
                                                                         "name": {
                                                                             "type": "string"
                                                                         },
-                                                                        "phone": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "contact_name": {
-                                                                            "type": "string"
-                                                                        },
+                                                                        "phone": {},
+                                                                        "contact_name": {},
                                                                         "paused": {
                                                                             "type": "boolean"
                                                                         },
@@ -43334,12 +43326,8 @@
                                                                                 "name": {
                                                                                     "type": "string"
                                                                                 },
-                                                                                "phone": {
-                                                                                    "type": "string"
-                                                                                },
-                                                                                "contact_name": {
-                                                                                    "type": "string"
-                                                                                },
+                                                                                "phone": {},
+                                                                                "contact_name": {},
                                                                                 "paused": {
                                                                                     "type": "boolean"
                                                                                 },
@@ -51286,18 +51274,14 @@
                                                                         "require_shift": {
                                                                             "type": "boolean"
                                                                         },
-                                                                        "drivers": {
-                                                                            "anyOf": [
-                                                                                {
-                                                                                    "type": "string"
-                                                                                },
-                                                                                {
-                                                                                    "type": "integer",
-                                                                                    "enum": [
-                                                                                        0
-                                                                                    ]
-                                                                                }
+                                                                        "is_tastylife": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "boolean"
                                                                             ]
+                                                                        },
+                                                                        "drivers": {
+                                                                            "type": "integer"
                                                                         },
                                                                         "contact_name": {
                                                                             "type": [
@@ -51328,6 +51312,7 @@
                                                                         "id",
                                                                         "name",
                                                                         "require_shift",
+                                                                        "is_tastylife",
                                                                         "drivers",
                                                                         "contact_name",
                                                                         "contact_phone",
@@ -54880,11 +54865,31 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "is_tastylife": {
+                                                                        "type": "boolean"
+                                                                    },
                                                                     "drivers": {
-                                                                        "type": "integer"
+                                                                        "description": "TastyLife Logistics' drivers are TastyLife's own, not linked to it, so they are counted through the portal's rule.",
+                                                                        "anyOf": [
+                                                                            {
+                                                                                "type": "integer",
+                                                                                "minimum": 0
+                                                                            },
+                                                                            {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        ]
                                                                     },
                                                                     "online_drivers": {
-                                                                        "type": "integer"
+                                                                        "anyOf": [
+                                                                            {
+                                                                                "type": "integer",
+                                                                                "minimum": 0
+                                                                            },
+                                                                            {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        ]
                                                                     },
                                                                     "members": {
                                                                         "type": "integer"
@@ -54905,6 +54910,7 @@
                                                                     "contact_name",
                                                                     "contact_phone",
                                                                     "contact_email",
+                                                                    "is_tastylife",
                                                                     "drivers",
                                                                     "online_drivers",
                                                                     "members",
