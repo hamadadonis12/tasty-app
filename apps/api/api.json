@@ -109157,6 +109157,9 @@
                                                                                 "label",
                                                                                 "method"
                                                                             ]
+                                                                        },
+                                                                        "payout_weekday": {
+                                                                            "type": "integer"
                                                                         }
                                                                     },
                                                                     "required": [
@@ -109164,7 +109167,8 @@
                                                                         "nif",
                                                                         "contract",
                                                                         "commission",
-                                                                        "payout_account"
+                                                                        "payout_account",
+                                                                        "payout_weekday"
                                                                     ]
                                                                 },
                                                                 "branches": {

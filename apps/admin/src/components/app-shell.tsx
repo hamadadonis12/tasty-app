@@ -16,69 +16,6 @@ export type ShellSection = { label: string; hubs: ShellHub[] };
 type Crumb = { label: string; href?: string };
 const CrumbContext = createContext<(crumbs: Crumb[] | null) => void>(() => undefined);
 
-type HubNav = { label: string; pages: ShellPage[]; current: string } | null;
-const HubContext = createContext<HubNav>(null);
-
-/** How many of a hub's pages the switcher shows before "More". */
-const SHOWN = 3;
-
-/**
- * The menu entry's other pages, as the portal redesign draws them: a small
- * switcher on the right of the page title (Live map · Deliveries · Failed ·
- * Zones and surge), never a row of tabs above the page. A hub with more
- * pages than fit keeps the rest under "More". Shown on the hub's own pages
- * only: a record (an order, a restaurant) has its own tabs instead.
- */
-export function HubSwitch() {
-  const nav = useContext(HubContext);
-  const t = useT();
-  if (!nav) return null;
-  const first = nav.pages.slice(0, SHOWN);
-  const rest = nav.pages.slice(SHOWN);
-  const currentInRest = rest.find((p) => p.href === nav.current) ?? null;
-  return (
-    <nav aria-label={nav.label} className="tl-seg max-w-full flex-wrap print:hidden" data-testid="hub-switch">
-      {first.map((p) => (
-        <Link key={p.href} href={p.href} aria-current={p.href === nav.current ? "page" : undefined}>
-          {p.label}
-        </Link>
-      ))}
-      {currentInRest && (
-        <Link href={currentInRest.href} aria-current="page">
-          {currentInRest.label}
-        </Link>
-      )}
-      {rest.length > 0 && (
-        <Popover
-          label={t("shell.morePages")}
-          align="right"
-          width="w-64"
-          buttonClassName="inline-flex items-center gap-1 rounded-[10px] px-3 py-2 text-sm font-semibold text-ink hover:bg-[var(--kit-row)]"
-          button={
-            <>
-              {t("shell.more")}
-              <Icon name="chevronDown" size={14} />
-            </>
-          }
-        >
-          <ul className="m-0 list-none p-0">
-            {rest.map((p) => (
-              <li key={p.href}>
-                <Link
-                  href={p.href}
-                  aria-current={p.href === nav.current ? "page" : undefined}
-                  className="flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-ink hover:bg-muted aria-[current=page]:font-extrabold"
-                >
-                  {p.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Popover>
-      )}
-    </nav>
-  );
-}
 
 /** A page names the last steps of its breadcrumb (an order's reference, a restaurant). */
 export function SetCrumbs({ crumbs }: { crumbs: Crumb[] }) {
@@ -102,8 +39,9 @@ const BADGE = {
  * The frame round every admin page, as the portal redesign draws it
  * (Dec 2026): the dark menu of five sections with counts and the person
  * signed in at the bottom; the glass top bar with the breadcrumb, the
- * search, the platform status, the city and the alerts; then the page,
- * whose title carries the menu entry's other pages (HubSwitch).
+ * search, the platform status, the city and the alerts; then the page.
+ * The open menu entry lists its other pages under it in the side bar, so
+ * page titles stay as the portal redesign draws them.
  *
  * On a phone the menu is a drawer opened from the top bar.
  */
@@ -146,9 +84,6 @@ export function AppShell({
   }, [drawer]);
 
   const page = place?.hub.pages.find((p) => p.href === place.href) ?? null;
-  // The switcher shows on the hub's own pages, not on a record under them.
-  const hubNav: HubNav =
-    place && place.hub.pages.length > 1 && pathname === place.href ? { label: place.hub.label, pages: place.hub.pages, current: place.href } : null;
   const trail: Crumb[] = place
     ? [
         { label: place.section.label },
@@ -168,6 +103,7 @@ export function AppShell({
       sections={sections}
       badges={badges}
       activeHub={place?.hub.key ?? null}
+      activeHref={place?.href ?? null}
       person={person}
       onFollow={() => setDrawer(false)}
     />
@@ -176,7 +112,7 @@ export function AppShell({
   return (
     <CrumbContext.Provider value={setCrumbs}>
       <div className="min-h-dvh md:flex">
-        <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col gap-px overflow-y-auto bg-[#0f0f10] px-3 py-[18px] text-[#ede7e0] md:flex print:hidden">
+        <aside className="tl-noscroll sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col gap-px overflow-y-auto bg-[#0f0f10] px-3 py-[18px] text-[#ede7e0] md:flex print:hidden">
           {menu}
         </aside>
 
@@ -224,9 +160,7 @@ export function AppShell({
           </header>
 
           <main className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-4 px-4 py-[22px] sm:px-7 print:max-w-none print:p-0">
-            <HubContext.Provider value={hubNav}>
-              <div className="space-y-6">{children}</div>
-            </HubContext.Provider>
+            <div className="space-y-6">{children}</div>
           </main>
         </div>
       </div>
@@ -240,6 +174,7 @@ function SideMenu({
   sections,
   badges,
   activeHub,
+  activeHref,
   person,
   onFollow,
 }: {
@@ -248,6 +183,8 @@ function SideMenu({
   sections: ShellSection[];
   badges: Record<string, number>;
   activeHub: string | null;
+  /** The page open now, to mark it among the entry's pages. */
+  activeHref: string | null;
   person?: { name: string; detail?: string; menu: React.ReactNode };
   onFollow: () => void;
 }) {
@@ -271,9 +208,8 @@ function SideMenu({
             <p className={`tl-rail-section m-0 ${index === 0 ? "!pt-2" : ""}`}>{section.label}</p>
             {section.hubs.map((hub) => {
               const count = hub.pages.reduce((sum, p) => sum + (badges[p.href] ?? 0), 0);
-              return (
+              const link = (
                 <Link
-                  key={hub.key}
                   href={hub.pages[0]!.href}
                   aria-current={hub.key === activeHub ? "page" : undefined}
                   className="tl-rail-link"
@@ -287,6 +223,28 @@ function SideMenu({
                     </span>
                   )}
                 </Link>
+              );
+              const open = hub.key === activeHub && hub.pages.length > 1;
+              return (
+                <div key={hub.key} className="flex flex-col gap-px">
+                  {link}
+                  {open && (
+                    <ul aria-label={hub.label} className="m-0 mb-1 mt-0.5 flex list-none flex-col gap-px p-0">
+                      {hub.pages.slice(1).map((p) => (
+                        <li key={p.href}>
+                          <Link
+                            href={p.href}
+                            aria-current={p.href === activeHref ? "page" : undefined}
+                            className="tl-rail-sub"
+                            onClick={onFollow}
+                          >
+                            {p.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               );
             })}
           </div>

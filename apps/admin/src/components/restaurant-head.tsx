@@ -36,6 +36,8 @@ export type Overview = {
     contract: { version: number; accepted_at: string } | null;
     commission: { percent: number; fixed_minor: number } | null;
     payout_account: { label: string | null; method: string | null } | null;
+    /** The day statements are made, 1 = Monday. */
+    payout_weekday?: number;
   };
   branches: { id: string; name: string; address: string | null; now: string; busy_minutes: number | null; hours_today: string | null; zone: string | null; orders_today: number }[];
   menu: { dishes: number; with_photos: number; sold_out: { item: string; branch: string }[]; last_change_at: string | null };

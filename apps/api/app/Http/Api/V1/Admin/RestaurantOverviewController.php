@@ -168,6 +168,7 @@ final class RestaurantOverviewController extends Controller
                 'contract' => $contract === null ? null : ['version' => (int) $contract->version, 'accepted_at' => CarbonImmutable::parse($contract->accepted_at)->toIso8601String()],
                 'commission' => $rule === null ? null : ['percent' => round((int) $rule->getAttribute('percent_bps') / 100, 1), 'fixed_minor' => (int) $rule->getAttribute('fixed_minor')],
                 'payout_account' => $payout === null ? null : ['label' => $payout['label'] ?? null, 'method' => $payout['method'] ?? null],
+                'payout_weekday' => (int) config('settlements.weekday', 1),
             ],
             'branches' => $branches,
             'menu' => [

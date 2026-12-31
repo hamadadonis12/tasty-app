@@ -17,6 +17,8 @@ import type { MessageKey } from "@/lib/i18n/translate";
 export const dynamic = "force-dynamic";
 
 const PANEL = "rounded-2xl border bg-surface p-[18px]";
+/** Problems that carry a "what to do" line under their title. */
+const NEXT_STEP = new Set(["escalated", "late", "stuck", "pos", "failed", "chats", "held", "flags", "driverKyc", "restaurantPapers", "driverPayouts", "restaurantPayouts", "offers", "reviews", "network", "applications", "readyToOpen", "documents", "noCommission", "cashLimit"]);
 const TAG = {
   red: "bg-[var(--k-bad-bg)] text-[var(--k-bad-text)]",
   orange: "bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]",
@@ -135,7 +137,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       tag: t(look.key as MessageKey),
       tone: look.tone,
       title: t(`problem.${p.id}` as MessageKey, { count: p.count }),
-      detail: p.id === "unassigned" ? t("lmap.freeDrivers", { count: summary.live.free_drivers }) : undefined,
+      // A second line saying what to do, as in the design.
+      detail:
+        p.id === "unassigned"
+          ? [t("lmap.freeDrivers", { count: summary.live.free_drivers }), t("needs.next.unassigned")].join(" · ")
+          : NEXT_STEP.has(p.id)
+            ? t(`needs.next.${p.id}` as MessageKey)
+            : undefined,
       href: p.href,
     });
   }
@@ -297,7 +305,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                       <th className="pb-1 font-semibold">{t("ov.zone")}</th>
                       <th className="w-14 pb-1 font-semibold">{t("ov.live")}</th>
                       <th className="w-[70px] pb-1 font-semibold">{t("ov.delivery")}</th>
-                      <th className="w-[120px] pb-1 font-semibold">{t("ov.onTime")}</th>
+                      <th className="w-[104px] pb-1 font-semibold">{t("ov.onTime")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -306,7 +314,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                       const bar = pct === null ? "" : pct >= 90 ? "bg-[#2da44e]" : pct >= 80 ? "bg-[#ff9930]" : "bg-[#b3261e]";
                       return (
                         <tr key={z.zone} className="border-t border-[var(--kit-row)]">
-                          <td className="truncate py-2 pr-2 font-bold" title={z.zone}>{z.zone}</td>
+                          <td className="break-words py-2 pr-2 font-bold leading-tight">{z.zone}</td>
                           <td className="py-2">{z.live}</td>
                           <td className="py-2 text-ink-muted">{z.delivery_minutes === null ? "—" : t("home.minutes", { minutes: z.delivery_minutes })}</td>
                           <td className="py-2">

@@ -188,7 +188,7 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
           <p className="m-0 px-5 py-10 text-center text-[13px] text-ink-muted">{t("rst.none")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-[13px]">
+            <table className="w-full min-w-[860px] border-collapse text-[13px]">
               <thead>
                 <tr className="text-left text-xs font-semibold text-ink-muted">
                   {["rst.colRestaurant", "rst.colNow", "rst.colHealth", "drv.rating", "rst.colSales", "rst.colCancelled"].map((k) => (
@@ -206,8 +206,8 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
                   const bar = r.health === null ? "" : r.health >= 90 ? "bg-[#2da44e]" : r.health >= 80 ? "bg-[#ff9930]" : "bg-[#b3261e]";
                   return (
                     <tr key={r.id} className="border-t border-[var(--kit-row)]">
-                      <td className="px-3.5 py-2.5">
-                        <span className="flex items-center gap-2.5">
+                      <td className="w-[30%] max-w-[18rem] px-3.5 py-2.5">
+                        <span className="flex min-w-0 items-center gap-2.5">
                           <span aria-hidden="true" className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[var(--k-warn-bg)] text-[11px] font-extrabold text-[#141414]">
                             {initialsOf(r.name)}
                           </span>

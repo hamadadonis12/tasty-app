@@ -192,7 +192,7 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
                       .join(" · ")}
                   </span>
                 </span>
-                {chat && order?.customer && (
+                {order?.customer && (
                   <Popover label={t("inbox.call")} width="w-72" buttonClassName="tl-btn-quiet !h-9 !rounded-[10px]" button={t("inbox.call")}>
                     <div className="space-y-2 p-2 text-[13px]">
                       <p className="m-0 font-bold">{order.customer.name}</p>
@@ -291,7 +291,7 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
                   {chat ? (
                     <ChatReplyBox chatId={chat.id} language={chat.language} canned={canned} />
                   ) : (
-                    <ActionForm action={actOnCase} submitLabel={t("chat.send")} className="flex flex-wrap items-end gap-2 text-sm">
+                    <ActionForm action={actOnCase} submitLabel={t("chat.send")} tone="send" className="flex flex-wrap items-end gap-2 text-sm">
                       <input type="hidden" name="case" value={picked.id} />
                       <input type="hidden" name="action" value="reply" />
                       <label className="min-w-0 flex-1">

@@ -108,10 +108,13 @@ export default async function LiveMapPage({
 
       <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-label={t("lmap.mapTitle")} className={`${PANEL} relative overflow-hidden`}>
-          {board.orders.length === 0 && drivers.length === 0 ? (
-            <p className="m-0 flex h-[calc(100vh-14rem)] min-h-[30rem] items-center justify-center text-[13px] text-ink-muted">{t("lmap.nothingToDraw")}</p>
-          ) : (
-            <figure className="m-0 [&_[data-testid=live-map]]:h-[calc(100vh-14rem)] [&_[data-testid=live-map]]:min-h-[30rem]">
+          {/* The city map always shows, as in the design, even with nobody on it. */}
+          {board.orders.length === 0 && drivers.length === 0 && (
+            <p className="pointer-events-none absolute bottom-20 left-1/2 z-[500] m-0 -translate-x-1/2 rounded-full bg-surface/95 px-3.5 py-1.5 text-[12.5px] font-semibold text-ink-muted shadow-sm">
+              {t("lmap.nothingToDraw")}
+            </p>
+          )}
+          <figure className="m-0 [&_[data-testid=live-map]]:h-[calc(100vh-14rem)] [&_[data-testid=live-map]]:min-h-[30rem]">
               <LiveMapView
                 tileUrl={tiles.tileUrl}
                 attribution={tiles.attribution}
@@ -156,8 +159,7 @@ export default async function LiveMapPage({
                       )
                 }
               />
-            </figure>
-          )}
+          </figure>
 
           {/* What the dots are, with how many of each. */}
           <ul className="absolute left-[58px] top-3.5 z-[500] m-0 flex list-none flex-wrap gap-3 rounded-xl bg-[var(--kit-field)] px-3 py-2 text-xs font-bold shadow-md">

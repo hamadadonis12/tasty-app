@@ -1,4 +1,4 @@
-import { HubSwitch, SetCrumbs } from "@/components/app-shell";
+import { SetCrumbs } from "@/components/app-shell";
 import Link from "next/link";
 
 import { getT } from "@/lib/i18n/server";
@@ -56,10 +56,7 @@ export async function PageHeader({
             {description && <div className="mt-[3px] max-w-3xl text-sm text-ink-muted">{description}</div>}
           </div>
         </div>
-        <div className="flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden xl:flex-nowrap">
-          <HubSwitch />
-          {actions}
-        </div>
+        {actions && <div className="flex max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>
     </header>
   );
