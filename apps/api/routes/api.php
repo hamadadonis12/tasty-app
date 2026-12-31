@@ -600,6 +600,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('orders/{order}/detail', OwnerOrderDetailController::class)->whereUuid('order')->name('orders.detail');
         Route::post('orders/{order}/stage', [OwnerOrderController::class, 'stage'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.stage');
+        // Ask TastyLife for another driver ("Change" beside the driver).
+        Route::post('orders/{order}/driver-change', [OwnerOrderController::class, 'changeDriver'])
+            ->whereUuid('order')->middleware('throttle:account-actions')->name('orders.driver-change');
         // Take an item off after it ran out (audit G-131).
         Route::post('orders/{order}/adjustments', [OwnerOrderController::class, 'adjust'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.adjustments.store');

@@ -500,4 +500,34 @@ final class OperationsTest extends TestCase
 
         $this->report($other, $delivery, ['reason' => 'other'])->assertNotFound();
     }
+
+    #[Test]
+    public function a_kitchen_asks_tastylife_for_another_driver_and_operations_gets_one_urgent_case(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id, 'customer_id' => $this->customerId()]);
+        $url = "/api/v1/owner/orders/{$order->public_id}/driver-change";
+
+        // No driver yet: nothing to change.
+        $this->actingAs($this->owner)->postJson($url, ['reason' => 'late'])->assertUnprocessable();
+
+        $driver = Driver::factory()->approved()->create();
+        Delivery::factory()->forOrder($order)->carriedBy($driver)->create();
+
+        $this->postJson($url, ['reason' => 'nonsense'])->assertUnprocessable();
+        $this->postJson($url, ['reason' => 'late', 'note' => 'Stopped for 20 minutes'])->assertStatus(202);
+        // Asked twice while the case is open: still one case.
+        $this->postJson($url, ['reason' => 'unreachable'])->assertStatus(202);
+
+        $cases = \App\Models\SupportCase::where('order_id', $order->id)->get();
+        $this->assertCount(1, $cases);
+        $this->assertSame('urgent', $cases[0]->priority);
+        $this->assertSame('restaurant', $cases[0]->source);
+        $this->assertStringContainsString('Stopped for 20 minutes', (string) $cases[0]->message);
+        $this->assertTrue(AuditLog::where('action', 'support.driver_change_asked')->exists());
+
+        // Another restaurant's owner cannot ask.
+        $stranger = User::factory()->owner()->create();
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => Restaurant::factory()->create()->id, 'user_id' => $stranger->id]);
+        $this->actingAs($stranger)->postJson($url, ['reason' => 'late'])->assertNotFound();
+    }
 }

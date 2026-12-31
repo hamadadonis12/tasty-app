@@ -18,6 +18,7 @@ use App\Application\Risk\PromoLimits;
 use App\Application\Risk\RiskRules;
 use App\Application\Risk\TrustSignals;
 use App\Application\Settlements\Commission;
+use App\Application\Support\SupportCases;
 use App\Application\Wallet\WalletFollowsOrder;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
@@ -28,6 +29,7 @@ use App\Events\DeliveryDelivered;
 use App\Events\DeliveryFoundNoDriver;
 use App\Events\DeliveryPickedUp;
 use App\Events\DeliveryShown;
+use App\Events\DriverChangeAsked;
 use App\Events\DriverLocationMocked;
 use App\Events\DriverLostApproval;
 use App\Events\DriverMoved;
@@ -121,6 +123,8 @@ final class ModuleListeners
         CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
         CallStopped::class => [[PushNotifier::class, 'onCallStopped']],
 
+        // Ordering -> Support: a restaurant asks for another driver (portal redesign).
+        DriverChangeAsked::class => [[SupportCases::class, 'onDriverChangeAsked']],
         // Support -> Notifications: a customer's case moved on or was answered (plan S3).
         SupportCaseChanged::class => [[PushNotifier::class, 'onSupportCaseChanged']],
         // Catalogue -> Payments: an accepted contract sets the commission rule

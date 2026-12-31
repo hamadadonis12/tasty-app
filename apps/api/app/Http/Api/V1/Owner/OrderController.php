@@ -14,6 +14,7 @@ use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\DriverChangeAsked;
 use App\Http\Api\V1\Resources\OwnerOrderResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -27,6 +28,12 @@ use Illuminate\Validation\Rule;
 
 final class OrderController extends Controller
 {
+    /** Why a kitchen asks for another driver. */
+    public const DRIVER_CHANGE_REASONS = ['late', 'unreachable', 'wrong_way', 'behaviour', 'other'];
+
+    /** Delivery stages with a driver on the way to or from the restaurant. */
+    private const DRIVER_ON_THE_WAY = ['assigned', 'toRestaurant', 'atRestaurant', 'pickedUp', 'toCustomer', 'arrived', 'handover'];
+
     use ResolvesOwnerBranch;
 
     public function __construct(
@@ -218,6 +225,33 @@ final class OrderController extends Controller
             $this->orderFor($request, $order, 'viewOrders'),
             detailed: true,
         ), status: 201);
+    }
+
+    /**
+     * "Change" beside the driver (portal redesign): the kitchen asks
+     * TastyLife for another driver. The restaurant never reassigns a
+     * delivery itself; operations gets an urgent case and decides.
+     */
+    public function changeDriver(Request $request, string $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', Rule::in(self::DRIVER_CHANGE_REASONS)],
+            'note' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $model = $this->orderFor($request, $order, 'stageOrders');
+        $delivery = $model->deliveries
+            ->filter(fn ($d) => $d->driver_id !== null && in_array($d->stage?->value ?? $d->stage, self::DRIVER_ON_THE_WAY, true))
+            ->sortByDesc('id')->first();
+        if ($delivery === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'hint' => __('This order has no driver on the way to change.'),
+            ]);
+        }
+
+        DriverChangeAsked::dispatch($model->id, (int) $delivery->id, (int) $this->user($request)->id, $validated['reason'], $validated['note'] ?? null);
+
+        return ApiResponse::data(['asked' => true], status: 202);
     }
 
     private function orderFor(Request $request, string $publicId, string $ability): Order

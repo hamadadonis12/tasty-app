@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Cities\CityDirectory;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\DriverChangeAsked;
 use App\Events\SupportCaseChanged;
 use App\Models\Branch;
 use App\Models\Delivery;
@@ -116,6 +117,41 @@ final class SupportCases
 
             throw $e;
         }
+    }
+
+    /**
+     * A restaurant asks TastyLife for another driver on a live delivery
+     * (portal redesign: "Change" beside the driver). Dispatch stays
+     * TastyLife's: operations gets an urgent case on the order. Asked again
+     * while it is open, it is the same case.
+     */
+    public function onDriverChangeAsked(DriverChangeAsked $event): void
+    {
+        $order = Order::find($event->orderId);
+        $by = User::find($event->userId);
+        if ($order === null || $by === null) {
+            return;
+        }
+        $open = SupportCase::where('order_id', $order->id)->where('source', 'restaurant')->where('topic_code', 'driver_stuck')->where('status', '!=', 'resolved')->exists();
+        if ($open) {
+            return;
+        }
+
+        $why = match ($event->reason) {
+            'late' => __('the driver is late'),
+            'unreachable' => __('the driver cannot be reached'),
+            'wrong_way' => __('the driver is going the wrong way'),
+            'behaviour' => __("the driver's behaviour"),
+            default => __('another reason'),
+        };
+        $message = __('The restaurant asks for another driver: :reason', ['reason' => $why])
+            .($event->note === null || trim($event->note) === '' ? '' : ' - '.trim($event->note));
+
+        $case = $this->open('restaurant', 'driver_stuck', 'urgent', $by, $message, 'operations', [
+            'order' => $order,
+            'delivery' => Delivery::find($event->deliveryId),
+        ]);
+        $this->audit->record(action: 'support.driver_change_asked', subject: $case, actor: $by, after: ['order' => $order->public_id, 'reason' => $event->reason]);
     }
 
     public function openForDispute(Dispute $dispute, Order $order, User $opener): SupportCase

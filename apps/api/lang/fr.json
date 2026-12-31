@@ -1239,5 +1239,12 @@
   "Part of order :reference given back: :note": "Partie de la commande :reference rendue : :note",
   "This customer has no account to write to.": "Ce client n’a pas de compte auquel écrire.",
   "Change at least one rule.": "Modifiez au moins une règle.",
-  "This till has no webhook address yet.": "Cette caisse n'a pas encore d'adresse webhook."
+  "This till has no webhook address yet.": "Cette caisse n'a pas encore d'adresse webhook.",
+  "This order has no driver on the way to change.": "Cette commande n'a pas de livreur en route à changer.",
+  "The restaurant asks for another driver: :reason": "Le restaurant demande un autre livreur : :reason",
+  "the driver is late": "le livreur est en retard",
+  "the driver cannot be reached": "le livreur est injoignable",
+  "the driver is going the wrong way": "le livreur prend le mauvais chemin",
+  "the driver's behaviour": "le comportement du livreur",
+  "another reason": "une autre raison"
 }

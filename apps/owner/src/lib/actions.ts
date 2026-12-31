@@ -593,3 +593,13 @@ export async function searchPortal(branch: string, q: string): Promise<OwnerSear
     return { orders: [], dishes: [] };
   }
 }
+
+/** Ask TastyLife for another driver on this order ("Change" beside the driver). */
+export async function askAnotherDriver(orderId: string, reason: string, note: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/orders/${orderId}/driver-change`, { method: "POST", body: { reason, note: note.trim() === "" ? null : note.trim() } });
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}

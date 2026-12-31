@@ -1523,5 +1523,19 @@
   "staff.lastActive": "dernière connexion {when}",
   "staff.notSignedIn": "Invitation envoyée · pas encore connecté",
   "staff.resend": "Renvoyer",
-  "staff.resent": "Renvoyée"
+  "staff.resent": "Renvoyée",
+  "order.change": "Changer",
+  "order.changeDriver": "Demander un autre livreur",
+  "order.changeHelp": "TastyLife envoie un autre livreur. Dites-nous pourquoi pour que l'équipe agisse vite.",
+  "order.changeWhy": "Pourquoi",
+  "order.changeNote": "Un mot pour l'équipe (facultatif)",
+  "order.changeSend": "Demander à TastyLife",
+  "order.changeAsked": "TastyLife a été prévenu",
+  "order.changeAskedDetail": "L'équipe cherche un autre livreur. Le nouveau livreur s'affichera ici une fois attribué.",
+  "order.changeClose": "Fermer",
+  "order.changeReason.late": "En retard",
+  "order.changeReason.unreachable": "Injoignable",
+  "order.changeReason.wrong_way": "Mauvais chemin",
+  "order.changeReason.behaviour": "Comportement",
+  "order.changeReason.other": "Autre"
 }

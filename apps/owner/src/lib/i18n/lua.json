@@ -1523,5 +1523,19 @@
   "staff.lastActive": "wakabuela ku ndekelu {when}",
   "staff.notSignedIn": "Dibikila diatumibua · kakadi mubuele",
   "staff.resend": "Tuma kabidi",
-  "staff.resent": "Mutuma kabidi"
+  "staff.resent": "Mutuma kabidi",
+  "order.change": "Shintulula",
+  "order.changeDriver": "Lomba livreur mukuabu",
+  "order.changeHelp": "TastyLife neatume livreur mukuabu. Tuambile bualu bua équipe kuenza lukasa.",
+  "order.changeWhy": "Bua tshinyi",
+  "order.changeNote": "Muaku kudi équipe (bu musue)",
+  "order.changeSend": "Lomba TastyLife",
+  "order.changeAsked": "TastyLife mumanyishibue",
+  "order.changeAskedDetail": "Équipe udi ukeba livreur mukuabu. Livreur mupiamupia neamueke apa padibu bamupeshe.",
+  "order.changeClose": "Kanga",
+  "order.changeReason.late": "Mushale",
+  "order.changeReason.unreachable": "Kayi upetangana",
+  "order.changeReason.wrong_way": "Udi ulonda njila mibi",
+  "order.changeReason.behaviour": "Bikadilu",
+  "order.changeReason.other": "Bikuabu"
 }

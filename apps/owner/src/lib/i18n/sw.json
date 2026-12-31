@@ -1523,5 +1523,19 @@
   "staff.lastActive": "aliingia mwisho {when}",
   "staff.notSignedIn": "Mwaliko umetumwa · bado hajaingia",
   "staff.resend": "Tuma tena",
-  "staff.resent": "Imetumwa tena"
+  "staff.resent": "Imetumwa tena",
+  "order.change": "Badilisha",
+  "order.changeDriver": "Omba dereva mwingine",
+  "order.changeHelp": "TastyLife itatuma dereva mwingine. Tuambie sababu ili timu ichukue hatua haraka.",
+  "order.changeWhy": "Kwa nini",
+  "order.changeNote": "Neno kwa timu (si lazima)",
+  "order.changeSend": "Omba TastyLife",
+  "order.changeAsked": "TastyLife imeombwa",
+  "order.changeAskedDetail": "Timu inatafuta dereva mwingine. Dereva mpya ataonekana hapa akipangiwa.",
+  "order.changeClose": "Funga",
+  "order.changeReason.late": "Amechelewa",
+  "order.changeReason.unreachable": "Hapatikani",
+  "order.changeReason.wrong_way": "Anaenda njia isiyo sahihi",
+  "order.changeReason.behaviour": "Tabia",
+  "order.changeReason.other": "Nyingine"
 }
