@@ -41,6 +41,9 @@ final class CustomersBoardController extends Controller
 
     private const LISTED = ['vip', 'watch', 'blocked'];
 
+    /** How many recent customers the board opens with. */
+    private const RECENT = 20;
+
     public function __invoke(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminOrderView);
@@ -70,7 +73,14 @@ final class CustomersBoardController extends Controller
 
         $searching = mb_strlen($term) >= 3;
         $rows = collect();
-        if ($searching || in_array($view, self::LISTED, true)) {
+        if (! $searching && in_array($view, ['all', 'week'], true)) {
+            // The design opens on a list: the customers who ordered last,
+            // a short list only (never everyone page by page; search finds the rest).
+            $recent = DB::table('orders')->groupBy('customer_id')->selectRaw('customer_id, max(placed_at) as last_at');
+            $rows = Customer::query()->joinSub($recent, 'r', 'r.customer_id', '=', 'customers.id')
+                ->when($view === 'week', fn ($q) => $q->where('r.last_at', '>=', now()->subDays(7)))
+                ->orderByDesc('r.last_at')->limit(self::RECENT)->select('customers.*')->with('user')->get();
+        } elseif ($searching || in_array($view, self::LISTED, true)) {
             $query = $searching ? app(CustomerDirectory::class)->query(['q' => $term]) : Customer::query();
             $query->when($view === 'week', fn ($q) => $q->whereIn('id', $week))
                 ->when($view === 'vip', fn ($q) => $q->whereIn('id', DB::query()->fromSub($delivered, 'd')->where('n', '>=', self::VIP_ORDERS)->select('customer_id')))
@@ -85,7 +95,7 @@ final class CustomersBoardController extends Controller
 
         return ApiResponse::data([
             'counts' => $counts,
-            'needs_search' => ! $searching && ! in_array($view, self::LISTED, true),
+            'needs_search' => false,
             'rows' => $rows->map(fn (Customer $c): array => $this->row($c, $figures))->values()->all(),
             'selected' => $selected === null ? null : $this->row($selected, $figures) + $this->detail($selected),
             'currency' => 'CDF',

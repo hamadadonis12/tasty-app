@@ -24,7 +24,8 @@ export function ActionForm({
   action: Action;
   submitLabel: string;
   children?: React.ReactNode;
-  tone?: "primary" | "danger" | "quiet";
+  /** "send": the orange Send of a reply box (portal redesign). */
+  tone?: "primary" | "danger" | "quiet" | "send";
   className?: string;
 }) {
   const t = useT();
@@ -39,6 +40,7 @@ export function ActionForm({
     primary: "bg-primary text-on-primary",
     danger: "bg-red-700 text-white",
     quiet: "border border-black/20 bg-surface text-black",
+    send: "!h-11 !rounded-[12px] !px-4 !text-[13px] !font-extrabold bg-[#ff9930] text-[#141414]",
   }[tone];
 
   return (

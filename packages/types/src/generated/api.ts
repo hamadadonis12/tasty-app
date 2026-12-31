@@ -55150,6 +55150,7 @@ export interface operations {
                                     label: string | null;
                                     method: string | null;
                                 } | null;
+                                payout_weekday: number;
                             };
                             branches: string;
                             menu: {

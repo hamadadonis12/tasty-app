@@ -35,8 +35,10 @@ final class CustomersBoardTest extends TestCase
         Customer::factory()->create(['name' => 'Blocked One', 'user_id' => $blockedUser->id]);
 
         $data = $this->actingAs($admin)->getJson('/api/v1/admin/customers/board')->assertOk()->json('data');
-        $this->assertTrue($data['needs_search'], 'never everyone page by page');
-        $this->assertSame([], $data['rows']);
+        // It opens on the customers who ordered last, a short list only.
+        $this->assertFalse($data['needs_search']);
+        $this->assertSame(['Kevin L.', 'Ruth Mbuyi'], array_column($data['rows'], 'name'));
+        $this->assertLessThanOrEqual(20, count($data['rows']));
         $this->assertSame(1, $data['counts']['vip']);
         $this->assertSame(1, $data['counts']['watch']);
         $this->assertSame(1, $data['counts']['blocked']);

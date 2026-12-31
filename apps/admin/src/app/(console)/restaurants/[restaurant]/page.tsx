@@ -120,6 +120,22 @@ export default async function RestaurantPage({
   const ready = w ? points(w.ready_on_time_percent, w.ready_on_time_before_percent, true) : null;
   const cancelled = w ? points(w.cancelled_percent, w.cancelled_before_percent, false) : null;
 
+  const addBranchPanel = (
+    <ActionPanel kit label={t("rsd.addBranch")} title={t("rsd.addBranch")}>
+                    <ActionForm action={addBranch} submitLabel={t("rsd.addBranch")} className="grid gap-3 text-sm sm:grid-cols-2">
+                      <input type="hidden" name="restaurant" value={restaurant.id} />
+                      <Field label={t("rsd.branchName")} name="name" required placeholder="Limete" />
+                      <Field label={t("rsd.branchPhone")} name="public_phone" placeholder="+243…" />
+                      <div className="sm:col-span-2">
+                        <Field label={t("rsd.branchAddress")} name="address" required />
+                      </div>
+                      <Field label={t("rsd.lat")} name="lat" required placeholder="-4.3250" />
+                      <Field label={t("rsd.lng")} name="lng" required placeholder="15.3222" />
+                      <p className="m-0 text-xs text-ink-muted sm:col-span-2">{t("rsd.branchHelp")}</p>
+                    </ActionForm>
+                  </ActionPanel>
+  );
+
   return (
     <>
       <RestaurantHead restaurant={restaurant} overview={overview} reveal={reveal} t={t} locale={locale} />
@@ -209,11 +225,15 @@ export default async function RestaurantPage({
                               }
                             />
                             <Row label={t("rsd.payout")} value={overview.business.payout_account?.label ?? t("rsd.notGiven")} />
+                            {overview.business.payout_weekday && <Row label={t("rsd.payoutDay")} value={weekdayName(overview.business.payout_weekday, locale)} />}
                           </dl>
                         </section>
 
                         <section className={PANEL}>
-                          <h2 className="m-0 text-base font-extrabold">{t("rsd.branches")}</h2>
+                          <div className="flex items-center justify-between gap-2">
+                            <h2 className="m-0 text-base font-extrabold">{t("rsd.branches")}</h2>
+                            {addBranchPanel}
+                          </div>
                           {overview.branches.length === 0 ? (
                             <p className="m-0 mt-3 text-[13px] text-ink-muted">{t("rsd.noBranches")}</p>
                           ) : (
@@ -251,7 +271,7 @@ export default async function RestaurantPage({
                           <h2 className="m-0 text-base font-extrabold">{t("rsd.people")}</h2>
                           <dl className="m-0 mt-2">
                             <Row label={t("rsd.ownerLabel")} value={overview.people.owner ?? "—"} />
-                            {overview.people.managers.length > 0 && <Row label={t("rsd.managers")} value={overview.people.managers.join(", ")} />}
+                            <Row label={t("rsd.managers")} value={overview.people.managers.length > 0 ? overview.people.managers.join(", ") : "—"} />
                             <Row label={t("rsd.staff")} value={t("rsd.staffCount", { count: overview.people.staff })} />
                             <Row label={t("rsd.email")} value={overview.people.owner_email ?? "—"} />
                           </dl>
@@ -300,19 +320,7 @@ export default async function RestaurantPage({
             content: (
               <>
                 <div className="flex justify-end">
-                  <ActionPanel kit label={t("rsd.addBranch")} title={t("rsd.addBranch")}>
-                    <ActionForm action={addBranch} submitLabel={t("rsd.addBranch")} className="grid gap-3 text-sm sm:grid-cols-2">
-                      <input type="hidden" name="restaurant" value={restaurant.id} />
-                      <Field label={t("rsd.branchName")} name="name" required placeholder="Limete" />
-                      <Field label={t("rsd.branchPhone")} name="public_phone" placeholder="+243…" />
-                      <div className="sm:col-span-2">
-                        <Field label={t("rsd.branchAddress")} name="address" required />
-                      </div>
-                      <Field label={t("rsd.lat")} name="lat" required placeholder="-4.3250" />
-                      <Field label={t("rsd.lng")} name="lng" required placeholder="15.3222" />
-                      <p className="m-0 text-xs text-ink-muted sm:col-span-2">{t("rsd.branchHelp")}</p>
-                    </ActionForm>
-                  </ActionPanel>
+                  {addBranchPanel}
                 </div>
                 <Card title={t("src_restaurants_page.branches")}>
                   {restaurant.branches.length === 0 ? (
@@ -324,7 +332,6 @@ export default async function RestaurantPage({
                           <th className="pr-3">{t("src_restaurants_restaurant_page.branch")}</th>
                           <th className="pr-3">{t("src_restaurants_restaurant_page.address")}</th>
                           <th className="pr-3">{t("src_restaurants_restaurant_page.open_now")}</th>
-                          <th className="pr-3">{t("src_drivers_driver_page.dispatch_cell")}</th>
                         </tr>
                       }
                     >
@@ -335,7 +342,6 @@ export default async function RestaurantPage({
                           <td className="py-2 pr-3">
                             <Pill tone={branch.is_open ? "good" : "neutral"}>{branch.is_open ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")}</Pill>
                           </td>
-                          <td className="py-2 pr-3 text-black/60">{branch.h3_cell ?? "—"}</td>
                         </tr>
                       ))}
                     </Table>
@@ -709,4 +715,11 @@ function inDesignOrder(overviewLabel: string, entries: (TabItem | TabLink)[]): (
   if (byId.has("menu")) extend("menu", [pictures]);
   extend("overview", [folded("setup"), folded("status"), byId.has("menu") ? null : pictures]);
   return DESIGN_ORDER.map((id) => byId.get(id)).filter((e): e is TabItem | TabLink => e !== undefined);
+}
+
+/** "Monday": the day statements are made (1 = Monday). */
+function weekdayName(day: number, locale: string): string {
+  const tag = locale === "fr" ? "fr-FR" : "en-GB";
+  const name = new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(new Date(`2024-01-0${Math.min(7, Math.max(1, day))}T12:00:00Z`));
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }

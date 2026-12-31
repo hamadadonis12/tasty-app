@@ -137,7 +137,7 @@ export default async function MoneyPage() {
         </section>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&>*]:min-w-0">
+      <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <section aria-labelledby="statements" className="rounded-panel border bg-surface p-5">
           <h2 id="statements" className="text-[0.9375rem] font-extrabold text-ink">{t("money.statements")}</h2>
           <p className="mb-3 mt-0.5 text-sm text-ink-muted">{t("money.statementsNote")}</p>
