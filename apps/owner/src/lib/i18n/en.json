@@ -1148,7 +1148,7 @@
   "money.col.orders": "Orders",
   "money.col.sales": "Sales",
   "money.col.commission": "Commission",
-  "money.col.cash": "Cash you took at the counter",
+  "money.col.cash": "Cash taken",
   "money.col.net": "Balance",
   "money.col.status": "Status",
   "money.col.files": "Downloads",

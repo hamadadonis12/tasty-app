@@ -348,7 +348,7 @@ describe("payments (G-110, G-123)", () => {
     view = await render(await MoneyPage());
 
     // The cash taken at the counter has its own column, and the sheet writes the sum out.
-    assert.match(view.text(), /Cash you took at the counter/);
+    assert.match(view.text(), /Cash taken/);
     assert.match(view.text(), /10[\s\u202f\u00a0]000 FC/);
     assert.match(view.text(), /1 000 FC owed to TastyLife/);
     // PR #50 review 4: carried to the next statement, not collected by hand.

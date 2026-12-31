@@ -404,7 +404,7 @@
   }
 
   .tl-table tbody td {
-    padding: 0.75rem 0.875rem;
+    padding: 0.75rem 0.75rem;
     border-bottom: 1px solid var(--tl-border);
     vertical-align: middle;
   }
