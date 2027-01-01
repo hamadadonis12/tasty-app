@@ -89,6 +89,19 @@ describe("the listing (G-111)", () => {
     assert.deepEqual(apiCalls[0].body, { cuisines: ["grill", "pizza"], tags: [] });
     assert.ok(revalidated.includes("/listing"));
   });
+
+  it("saves how the app shows the restaurant while closed or busy, and refuses anything else", async () => {
+    const result = await actions.saveStatusLook(null, form({ restaurant: RESTAURANT, closed: "greyed", busy: "badge" }));
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].method, "PUT");
+    assert.match(apiCalls[0].path, /\/status-look$/);
+    assert.deepEqual(apiCalls[0].body, { closed: "greyed", busy: "badge" });
+
+    const refused = await actions.saveStatusLook(null, form({ restaurant: RESTAURANT, closed: "hidden", busy: "badge" }));
+    assert.equal(refused.ok, false);
+    assert.equal(apiCalls.length, 1);
+  });
 });
 
 function pictures(overrides: Record<string, unknown> = {}) {
@@ -108,6 +121,72 @@ const listingRoutes = (images: Record<string, unknown>) => ({
   },
   [`/owner/restaurants/${RESTAURANT}/ratings`]: [],
   [`/owner/restaurants/${RESTAURANT}/images`]: images,
+});
+
+describe("the preview in the app (owner request)", () => {
+  it("draws the restaurant's page from its real dishes and live offers, and shows a change before Save", async () => {
+    answer({
+      [`/owner/restaurants/${RESTAURANT}/profile`]: {
+        id: RESTAURANT, city: { name: "Kinshasa", currency: "CDF" }, currency: "CDF", limits: { cuisines: 3, tags: 6 },
+        cuisines: [{ code: "burgers", name: "Burgers", selected: true }, { code: "salads", name: "Salads", selected: false }],
+        tags: [], districts: [{ id: "d-1", name: "Gombe" }],
+        branches: [{ id: BRANCH, name: "Gombe", district_id: "d-1", currency: "CDF" }],
+        rating: { average: 4.6, count: 212 },
+      },
+      [`/owner/restaurants/${RESTAURANT}/ratings`]: [],
+      [`/owner/restaurants/${RESTAURANT}/images`]: pictures(),
+      [`/owner/branches/${BRANCH}/menu`]: {
+        branch: { id: BRANCH, name: "Gombe", currency: "CDF" },
+        categories: [
+          { id: "c-1", name: "Burgers", position: 0, serving_times: [], items: [
+            { id: DISH, name: "Cheese Burger EK", description: "Double smash patty", effective_price_centimes: 3375000, image_url: null, image_variants: { thumb: null, medium: null }, availability: "available" },
+            { id: FRIES, name: "Hidden dish", description: null, effective_price_centimes: 100, image_url: null, image_variants: { thumb: null, medium: null }, availability: "hidden" },
+          ] },
+          { id: "c-2", name: "Wings", position: 1, serving_times: [], items: [] },
+        ],
+      },
+      [`/owner/branches/${BRANCH}/offers`]: [
+        { id: "o-1", live_now: true, customer_text: { headline: "15% off all burgers", conditions: [] } },
+        { id: "o-2", live_now: false, customer_text: { headline: "Paused offer", conditions: [] } },
+      ],
+    });
+
+    view = await render(await ListingPage());
+    const phone = view.get('aside[aria-label="Preview in the app"]');
+
+    assert.match(phone.textContent ?? "", /Burger Lab/);
+    assert.match(phone.textContent ?? "", /Burgers · Gombe/);
+    assert.match(phone.textContent ?? "", /★ 4\.6 \(212\)/);
+    assert.match(phone.textContent ?? "", /15% off all burgers/);
+    assert.doesNotMatch(phone.textContent ?? "", /Paused offer|Hidden dish|Wings/);
+    assert.match(phone.textContent ?? "", /Cheese Burger EK/);
+    assert.match(phone.textContent ?? "", /Customers see this now/);
+    const withChanges = [...phone.querySelectorAll("button")].find((b) => b.textContent === "With your changes") as HTMLButtonElement;
+    assert.equal(withChanges.disabled, true);
+
+    await click(view.get('input[value="salads"]') as HTMLElement);
+
+    assert.equal(withChanges.disabled, false);
+    assert.equal(withChanges.getAttribute("aria-pressed"), "true");
+    assert.match(phone.textContent ?? "", /Burgers, Salads · Gombe/);
+    assert.match(phone.textContent ?? "", /Not saved yet/);
+
+    // Closed and busy, as the restaurant chooses (owner request).
+    const stateButton = (label: string) => [...phone.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement;
+    await click(stateButton("Closed"));
+    assert.match(view.get('[data-testid="preview-banner"]').textContent ?? "", /Closed now\. Opens at/);
+    await click(view.get('input[name="closed"][value="greyed"]') as HTMLElement);
+    assert.equal(view.container.querySelector('[data-testid="preview-banner"]'), null);
+    assert.ok(view.get('[data-testid="preview-closed-card"]'));
+    await click(view.get('input[name="busy"][value="badge"]') as HTMLElement);
+    assert.equal(stateButton("Busy").getAttribute("aria-pressed"), "true");
+    assert.match(view.get('[data-testid="preview-busy-badge"]').textContent ?? "", /Busy · \+15 min/);
+
+    const liveNow = [...phone.querySelectorAll("button")].find((b) => b.textContent === "Live now") as HTMLButtonElement;
+    await click(liveNow);
+    assert.match(phone.textContent ?? "", /Burgers · Gombe/);
+    assert.doesNotMatch(phone.textContent ?? "", /Burgers, Salads/);
+  });
 });
 
 describe("the cover photo and logo (owner request)", () => {
@@ -348,7 +427,7 @@ describe("payments (G-110, G-123)", () => {
     view = await render(await MoneyPage());
 
     // The cash taken at the counter has its own column, and the sheet writes the sum out.
-    assert.match(view.text(), /Cash you took at the counter/);
+    assert.match(view.text(), /Cash taken/);
     assert.match(view.text(), /10[\s\u202f\u00a0]000 FC/);
     assert.match(view.text(), /1 000 FC owed to TastyLife/);
     // PR #50 review 4: carried to the next statement, not collected by hand.

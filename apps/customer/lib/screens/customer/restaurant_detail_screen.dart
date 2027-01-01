@@ -136,6 +136,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   /// go in the bag, and checkout asks for the time.
   bool _scheduling = false;
 
+  /// The greyed closed page was set aside to read the menu.
+  bool _greyDismissed = false;
+
+  /// Closed, and the restaurant chose the greyed page with a card (owner
+  /// request) over the message at the top.
+  bool get _greyed =>
+      (_status.state == BranchState.closed || _status.state == BranchState.closedToday) && _r.closedLook == 'greyed';
+
+  /// Busy, and the restaurant chose a small badge by its name.
+  bool get _busyBadge => _status.state == BranchState.busy && _r.busyLook == 'badge';
+
   /// Where the menu was last read for: a new delivery point reads it again.
   String? _menuPoint;
 
@@ -685,7 +696,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
         children: [
           // Pull down to read the branch's state and menu again (customer
           // app audit P0 item 2).
-          RefreshIndicator(
+          _GreyedWhenClosed(
+            on: _greyed && !_greyDismissed && !_scheduling,
+            child: RefreshIndicator(
             key: const Key('restaurant-refresh'),
             notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.vertical,
             onRefresh: _refresh,
@@ -782,7 +795,19 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(_r.name, style: text.titleLarge),
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: TastySpacing.stackSm,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(_r.name, style: text.titleLarge),
+                                    if (_busyBadge)
+                                      KeyedSubtree(
+                                        key: const Key('restaurant-busy-badge'),
+                                        child: BranchStateChip(status: _status),
+                                      ),
+                                  ],
+                                ),
                                 const SizedBox(height: 4),
                                 Text(
                                   [
@@ -861,7 +886,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                       // Busy, paused, closed, not delivering here (customer
                       // app audit P0 item 1): said up front, not first on
                       // a dish's add button.
-                      if (_status.state != BranchState.open) ...[
+                      if (_status.state != BranchState.open && !_busyBadge && !(_greyed && !_greyDismissed)) ...[
                         const SizedBox(height: TastySpacing.stackMd),
                         BranchStateBanner(status: _status),
                       ],
@@ -959,6 +984,23 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             ],
           ),
           ),
+          ),
+          // Closed, shown as the restaurant chose (owner request): a card
+          // over the greyed page. Taps outside it still reach the page.
+          if (_greyed && !_greyDismissed && !_scheduling)
+            Positioned.fill(
+              child: Center(
+                child: _ClosedCard(
+                  status: _status,
+                  canSchedule: !_status.canOrder && _slots != null,
+                  onSchedule: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _scheduling = true);
+                  },
+                  onMenu: () => setState(() => _greyDismissed = true),
+                ),
+              ),
+            ),
           // The bag bar (plan R2), once something is in the bag: it lifts
           // above the device's bottom inset.
           Positioned(
@@ -1143,6 +1185,102 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
         ),
       ),
     ];
+  }
+}
+
+/// The page greyed and softened while the restaurant is closed, when it
+/// chose that look (owner request).
+class _GreyedWhenClosed extends StatelessWidget {
+  const _GreyedWhenClosed({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  static const _grey = ColorFilter.matrix(<double>[
+    0.5, 0.4, 0.1, 0, 0, //
+    0.3, 0.6, 0.1, 0, 0, //
+    0.3, 0.4, 0.3, 0, 0, //
+    0, 0, 0, 1, 0,
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    return KeyedSubtree(
+      key: const Key('restaurant-greyed'),
+      child: Opacity(opacity: 0.55, child: ColorFiltered(colorFilter: _grey, child: child)),
+    );
+  }
+}
+
+/// "Closed now", when it opens, and what the customer can do: order for
+/// later when the restaurant takes orders ahead, or read the menu.
+class _ClosedCard extends StatelessWidget {
+  const _ClosedCard({required this.status, required this.canSchedule, required this.onSchedule, required this.onMenu});
+
+  final BranchStatus status;
+  final bool canSchedule;
+  final VoidCallback onSchedule;
+  final VoidCallback onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('restaurant-closed-card'),
+        width: 280,
+        padding: const EdgeInsets.all(TastySpacing.gutterCard),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: TastyRadii.cardRadius,
+          boxShadow: TastyShadows.ambient,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule, size: 32, color: scheme.onSurface),
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(
+              status.state == BranchState.closedToday ? tr('Closed today') : tr('Closed now'),
+              textAlign: TextAlign.center,
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (status.opensAt case final at?) ...[
+              const SizedBox(height: 4),
+              Text(
+                BranchStatus.isSameDay(at, DateTime.now())
+                    ? tr('Opens today at {time}', {'time': BranchStateText.hhmm(at)})
+                    : tr('Opens {day} at {time}', {'day': BranchStateText.dayLabel(at), 'time': BranchStateText.hhmm(at)}),
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+            const SizedBox(height: TastySpacing.stackMd),
+            if (canSchedule)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('restaurant-closed-schedule'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: onSchedule,
+                  icon: const Icon(Icons.event_available),
+                  label: Text(tr('Order for later')),
+                ),
+              ),
+            TextButton(
+              key: const Key('restaurant-closed-menu'),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: onMenu,
+              child: Text(tr('See the menu')),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

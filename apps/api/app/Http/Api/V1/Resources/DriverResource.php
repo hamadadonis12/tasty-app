@@ -87,8 +87,14 @@ final class DriverResource
     /** @return array<string, mixed>|null */
     private static function company(Driver $driver): ?array
     {
-        $fleet = $driver->getAttribute('fleet_partner_id') === null ? null : $driver->fleetPartner;
+        $fleet = $driver->company();
         if ($fleet === null) {
+            return null;
+        }
+
+        // A TastyLife driver's app shows TastyLife Logistics only when it
+        // matters to them: they are paused, or shifts are required.
+        if ($fleet->isTastyLife() && $driver->getAttribute('fleet_paused_at') === null && ! $fleet->require_shift) {
             return null;
         }
 

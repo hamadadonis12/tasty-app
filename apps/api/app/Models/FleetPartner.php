@@ -31,7 +31,32 @@ class FleetPartner extends Model
         return [
             'suspended_at' => 'datetime',
             'require_shift' => 'boolean',
+            'is_tastylife' => 'boolean',
         ];
+    }
+
+    /** TastyLife's own logistics team: its drivers are every TastyLife driver of its city. */
+    public function isTastyLife(): bool
+    {
+        return (bool) $this->getAttribute('is_tastylife');
+    }
+
+    /**
+     * The city's TastyLife Logistics company. The migration makes one for
+     * every city that existed then; a city added later gets it here, the
+     * first time it is needed.
+     */
+    public static function tastyLifeIn(int $cityId): ?self
+    {
+        if ($cityId <= 0 || ! City::query()->whereKey($cityId)->exists()) {
+            return null;
+        }
+
+        return self::query()->where('city_id', $cityId)->where('is_tastylife', true)->first()
+            ?? self::query()->createOrFirst(
+                ['city_id' => $cityId, 'is_tastylife' => true],
+                ['name' => 'TastyLife Logistics', 'status' => 'active', 'require_shift' => false],
+            );
     }
 
     public function isActive(): bool

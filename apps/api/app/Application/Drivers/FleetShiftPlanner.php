@@ -172,7 +172,7 @@ final class FleetShiftPlanner
     /** The driver asks to give a shift away (swap) or for a day off. */
     public function ask(Driver $driver, string $kind, ?string $shiftPublicId, ?string $day, ?string $note): DriverShiftRequest
     {
-        $fleet = $driver->fleetPartner ?? throw DomainException::of(ErrorCode::Forbidden);
+        $fleet = $driver->company() ?? throw DomainException::of(ErrorCode::Forbidden);
         $tz = $this->timezone($fleet);
         $shift = null;
         $date = null;

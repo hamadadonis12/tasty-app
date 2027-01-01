@@ -34,6 +34,8 @@ class ServiceableRestaurant {
     this.coverUrl,
     this.coverSizes = const [],
     this.logoUrl,
+    this.closedLook = 'banner',
+    this.busyLook = 'banner',
     this.logoSizes = const [],
     this.deliveryFeeCentimes,
     this.freeDelivery = false,
@@ -82,6 +84,10 @@ class ServiceableRestaurant {
       coverSizes: ImageSize.listFrom(json['cover_sizes']),
       logoUrl: ImageSize.secureUrl(json['logo_url']),
       logoSizes: ImageSize.listFrom(json['logo_sizes']),
+      // How the restaurant chose to be shown while closed or busy (owner
+      // request); the message at the top from an older API.
+      closedLook: _look(json['status_look'], 'closed', const ['banner', 'greyed']),
+      busyLook: _look(json['status_look'], 'busy', const ['banner', 'badge']),
       // What delivery costs to the chosen address, when it is free, the
       // minimum and the small-order fee (HungerStation plan F3, R2). Each is
       // optional: an older API sends none, and the screens then say nothing.
@@ -95,6 +101,11 @@ class ServiceableRestaurant {
       offers: StorefrontOffer.listFrom(json['offers']) ?? const [],
       source: json,
     );
+  }
+
+  static String _look(Object? raw, String key, List<String> allowed) {
+    final value = raw is Map ? raw[key] : null;
+    return value is String && allowed.contains(value) ? value : 'banner';
   }
 
   static List<CatalogueEntry> _entries(Object? raw) {
@@ -147,6 +158,11 @@ class ServiceableRestaurant {
   final List<ImageSize> coverSizes;
   final String? logoUrl;
   final List<ImageSize> logoSizes;
+
+  /// How to show the restaurant while closed (`banner` or `greyed`) and
+  /// busy (`banner` or `badge`), as it chose on its Listing page.
+  final String closedLook;
+  final String busyLook;
 
   /// The delivery fee to the chosen address, in centimes, before any
   /// busy-time fee; 0 is free delivery. Null when the API did not say.

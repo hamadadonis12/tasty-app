@@ -32,7 +32,7 @@ final class FleetDeliveryController extends Controller
         $validated = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 
         $model = Delivery::query()->where('public_id', $delivery)
-            ->whereHas('driver', fn ($q) => $q->where('fleet_partner_id', (int) $request->attributes->get('fleet_id')))
+            ->whereHas('driver', fn ($q) => $q->inFleet((int) $request->attributes->get('fleet_id')))
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         $replacement = $this->stages->reassign($model, $request->user(), 'Fleet: '.trim($validated['reason']));

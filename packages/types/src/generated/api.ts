@@ -8110,6 +8110,28 @@ export interface paths {
         patch: operations["admin.pricing.busy-fee-rules.update"];
         trace?: never;
     };
+    "/owner/restaurants/{restaurant}/status-look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * How the customer app shows the restaurant while closed or busy (owner
+         *     request): `closed` is `banner` (a message at the top) or `greyed` (the
+         *     page greyed with a message); `busy` is `banner` or `badge` (a small
+         *     badge by the name)
+         */
+        put: operations["owner.profile.status-look"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/branches/{branch}/district": {
         parameters: {
             query?: never;
@@ -26936,8 +26958,8 @@ export interface operations {
                              */
                             company: {
                                 name: string;
-                                phone: string;
-                                contact_name: string;
+                                phone: unknown;
+                                contact_name: unknown;
                                 paused: boolean;
                                 paused_reason: unknown;
                                 shifts_required: boolean;
@@ -27056,8 +27078,8 @@ export interface operations {
                              */
                             company: {
                                 name: string;
-                                phone: string;
-                                contact_name: string;
+                                phone: unknown;
+                                contact_name: unknown;
                                 paused: boolean;
                                 paused_reason: unknown;
                                 shifts_required: boolean;
@@ -27533,8 +27555,8 @@ export interface operations {
                                  */
                                 company: {
                                     name: string;
-                                    phone: string;
-                                    contact_name: string;
+                                    phone: unknown;
+                                    contact_name: unknown;
                                     paused: boolean;
                                     paused_reason: unknown;
                                     shifts_required: boolean;
@@ -31228,7 +31250,8 @@ export interface operations {
                                 id: string | null;
                                 name: string | null;
                                 require_shift: boolean;
-                                drivers: string | 0;
+                                is_tastylife: string | boolean;
+                                drivers: number;
                                 contact_name: string | null;
                                 contact_phone: string | null;
                                 contact_email: string | null;
@@ -32835,6 +32858,8 @@ export interface operations {
                             contact_name: string | null;
                             contact_phone: string | null;
                             contact_email: string | null;
+                            is_tastylife: boolean;
+                            /** @description TastyLife Logistics' drivers are TastyLife's own, not linked to it, so they are counted through the portal's rule. */
                             drivers: number;
                             online_drivers: number;
                             members: number;
@@ -43836,6 +43861,10 @@ export interface operations {
                                 average: number | null;
                                 count: number;
                             };
+                            status_look: {
+                                closed: string;
+                                busy: string;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -43932,6 +43961,10 @@ export interface operations {
                             rating: {
                                 average: number | null;
                                 count: number;
+                            };
+                            status_look: {
+                                closed: string;
+                                busy: string;
                             };
                         };
                         meta: unknown[];
@@ -51085,6 +51118,72 @@ export interface operations {
                             driver_share_basis_points: number;
                             active: boolean;
                             updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.profile.status-look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    closed: "banner" | "greyed";
+                    /** @enum {string} */
+                    busy: "banner" | "badge";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            status_look: {
+                                closed: string;
+                                busy: string;
+                            };
                         };
                         meta: unknown[];
                     } | {

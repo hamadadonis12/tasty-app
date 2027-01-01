@@ -142,7 +142,7 @@ final class DriversBoardController extends Controller
             ];
         };
 
-        $cards = $this->inAdminCities(FleetPartner::query(), 'city_id')->whereIn('status', ['active', 'pending', 'suspended'])->orderBy('name')->get()
+        $cards = $this->inAdminCities(FleetPartner::query(), 'city_id')->whereIn('status', ['active', 'pending', 'suspended'])->where('is_tastylife', false)->orderBy('name')->get()
             ->map(fn (FleetPartner $f): array => $card($this->inAdminCities(Driver::query(), 'city_id')->where('fleet_partner_id', $f->id), $f))->all();
         $cards[] = $card($this->inAdminCities(Driver::query(), 'city_id')->where('managed_by', 'tastylife'), null);
 

@@ -76,6 +76,30 @@ final class ProfileController extends Controller
         return ApiResponse::data($this->payload($model->load(['cuisines', 'tags', 'city']), $this->visibleBranchIds($request, $model)));
     }
 
+    /**
+     * How the customer app shows the restaurant while closed or busy (owner
+     * request): `closed` is `banner` (a message at the top) or `greyed` (the
+     * page greyed with a message); `busy` is `banner` or `badge` (a small
+     * badge by the name).
+     */
+    public function setStatusLook(Request $request, string $restaurant): JsonResponse
+    {
+        $validated = $request->validate([
+            'closed' => ['required', 'string', Rule::in(Restaurant::CLOSED_LOOKS)],
+            'busy' => ['required', 'string', Rule::in(Restaurant::BUSY_LOOKS)],
+        ]);
+
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->requireMenuPermission($request);
+
+        $before = $model->statusLook();
+        $model->forceFill(['closed_look' => $validated['closed'], 'busy_look' => $validated['busy']])->save();
+        app(AuditLogger::class)->record('restaurant.status_look_set', $model, $request->user(), null, $before, $model->statusLook());
+        app(CatalogueCache::class)->bump();
+
+        return ApiResponse::data(['id' => $model->getAttribute('public_id'), 'status_look' => $model->statusLook()]);
+    }
+
     public function setDistrict(Request $request, string $branch): JsonResponse
     {
         $validated = $request->validate(['district_id' => ['present', 'nullable', 'uuid']]);
@@ -202,6 +226,7 @@ final class ProfileController extends Controller
                 'currency' => $b->getAttribute('currency'),
             ])->values()->all(),
             'rating' => $this->ratingSummary($restaurant, $branchIds),
+            'status_look' => $restaurant->statusLook(),
         ];
     }
 

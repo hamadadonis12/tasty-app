@@ -675,6 +675,13 @@ final class DemoSeeder extends Seeder
         $manager = $this->account('fleet@kinexpress.test', 'Héritier Lukusa', Role::FleetManager, $password, '+243810000010');
         FleetMember::updateOrCreate(['fleet_partner_id' => $fleet->id, 'user_id' => $manager->id], ['role' => FleetMember::OWNER]);
 
+        // TastyLife's own logistics team: its portal shows every TastyLife driver of the city.
+        $house = FleetPartner::tastyLifeIn((int) $city->id);
+        if ($house !== null) {
+            $logistics = $this->account('logistics@tastylife.test', 'Merveille Tshibola', Role::FleetManager, $password, '+243810000020');
+            FleetMember::updateOrCreate(['user_id' => $logistics->id], ['fleet_partner_id' => $house->id, 'role' => FleetMember::OWNER]);
+        }
+
         $riders = [
             $this->driver('+243900000011', 'Christian Ngoy', KycStatus::Approved, 'online', [-4.3900, 15.3400], VehicleType::Moto, 'KN 5512', $fleet),
             $this->driver('+243900000012', 'Nadine Kalala', KycStatus::Approved, 'offline', [-4.3550, 15.3250], VehicleType::Moto, 'KN 6620', $fleet),
@@ -1195,6 +1202,7 @@ final class DemoSeeder extends Seeder
                 ['Driver — approved, online', '+243900000002', $password],
                 ['Driver — approved, offline', '+243900000003', $password],
                 ['Driver — awaiting KYC', '+243900000004', $password],
+                ['Logistics portal (TastyLife Logistics, all TastyLife drivers)', 'logistics@tastylife.test', $password],
                 ['Fleet portal owner (Kin Express Logistics)', 'fleet@kinexpress.test', $password],
                 ['Fleet driver — online', '+243900000011', $password],
             ],

@@ -139,7 +139,7 @@ final class DriverShifts
      */
     public function mayWorkNow(Driver $driver): bool
     {
-        $fleet = $driver->fleetPartner;
+        $fleet = $driver->company();
 
         if ($fleet === null || ! $fleet->require_shift) {
             return true;
@@ -225,7 +225,7 @@ final class DriverShifts
      */
     public function forDriver(Driver $driver): array
     {
-        $fleet = $driver->fleetPartner;
+        $fleet = $driver->company();
         $tz = (string) ($fleet?->city?->getAttribute('timezone') ?? config('app.timezone'));
 
         if ($fleet === null) {
@@ -235,6 +235,12 @@ final class DriverShifts
         $shifts = DriverShift::query()->where('driver_id', $driver->id)->where('status', 'booked')
             ->where('ends_at', '>', now())->where('starts_at', '<', now()->addDays(7))
             ->orderBy('starts_at')->limit(50)->get();
+
+        // A TastyLife driver sees the shifts part of the app only once
+        // TastyLife Logistics books them a shift or requires shifts.
+        if ($fleet->isTastyLife() && ! $fleet->require_shift && $shifts->isEmpty()) {
+            return ['fleet' => null, 'required' => false, 'timezone' => $tz, 'on_shift' => false, 'shifts' => []];
+        }
 
         return [
             'fleet' => (string) $fleet->getAttribute('name'),

@@ -206,18 +206,23 @@ export default async function FleetPage({ params, searchParams }: { params: Prom
                   {d.paused ? <Pill tone="warn">{t("fleets.paused")}</Pill> : <Pill tone={d.availability === "online" ? "good" : "neutral"}>{d.availability}</Pill>}
                 </td>
                 <td className="text-right">
+                  {!fleet.is_tastylife && (
                   <DecisionForm action={assignFleetDriver} label={t("fleets.moveBack")} confirm className="inline-flex items-end gap-2">
                     <input type="hidden" name="id" value={fleet.id} />
                     <input type="hidden" name="target" value="tastylife" />
                     <input type="hidden" name="driver_id" value={d.id} />
                     <input type="hidden" name="reason" value="Moved back to TastyLife from the console" />
                   </DecisionForm>
+                  )}
                 </td>
               </tr>
             ))}
           </Table>
         )}
 
+        {fleet.is_tastylife ? (
+          <p className="mt-5 border-t border-line pt-4 text-sm text-ink-subtle">{t("fleets.tastylifeDrivers")}</p>
+        ) : (
         <div className="mt-5 border-t border-line pt-4">
           <h3 className="text-sm font-medium">{t("fleets.addDriver")}</h3>
           <form className="mt-2 flex flex-wrap items-end gap-2" method="get">
@@ -253,6 +258,7 @@ export default async function FleetPage({ params, searchParams }: { params: Prom
             </ul>
           )}
         </div>
+        )}
       </Card>
     </>
   );

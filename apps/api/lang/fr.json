@@ -1246,5 +1246,6 @@
   "the driver cannot be reached": "le livreur est injoignable",
   "the driver is going the wrong way": "le livreur prend le mauvais chemin",
   "the driver's behaviour": "le comportement du livreur",
-  "another reason": "une autre raison"
+  "another reason": "une autre raison",
+  "A TastyLife driver can only be let go from the admin.": "Un livreur TastyLife ne peut être retiré que depuis l'admin."
 }

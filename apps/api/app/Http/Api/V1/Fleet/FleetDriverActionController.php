@@ -70,7 +70,7 @@ final class FleetDriverActionController extends Controller
 
         /** @var FleetMember $member */
         $member = $request->attributes->get('fleet_member');
-        $drivers = Driver::query()->where('fleet_partner_id', $member->fleet_partner_id)
+        $drivers = Driver::query()->inFleet((int) $member->fleet_partner_id)
             ->when(! empty($validated['driver_ids']), fn ($q) => $q->whereIn('public_id', $validated['driver_ids']))
             ->pluck('user_id');
 

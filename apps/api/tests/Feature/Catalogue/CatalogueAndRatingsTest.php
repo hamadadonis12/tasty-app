@@ -280,6 +280,34 @@ final class CatalogueAndRatingsTest extends TestCase
     }
 
     #[Test]
+    public function the_restaurant_chooses_how_the_app_shows_it_while_closed_or_busy(): void
+    {
+        $url = "/api/v1/owner/restaurants/{$this->restaurant->public_id}";
+
+        // Until it chooses, the message at the top, as the app always showed.
+        $this->actingAs($this->owner)->getJson("{$url}/profile")->assertOk()
+            ->assertJsonPath('data.status_look', ['closed' => 'banner', 'busy' => 'banner']);
+        $this->listing()->assertJsonPath('data.restaurants.0.status_look', ['closed' => 'banner', 'busy' => 'banner']);
+
+        $this->actingAs($this->owner)->putJson("{$url}/status-look", ['closed' => 'greyed', 'busy' => 'badge'])->assertOk()
+            ->assertJsonPath('data.status_look', ['closed' => 'greyed', 'busy' => 'badge']);
+
+        $this->actingAs($this->owner)->getJson("{$url}/profile")->assertJsonPath('data.status_look.closed', 'greyed');
+        $this->listing()->assertJsonPath('data.restaurants.0.status_look', ['closed' => 'greyed', 'busy' => 'badge']);
+        $this->getJson('/api/v1/customer/branches/'.$this->branch->public_id.'/menu?lat='.self::HOME[0].'&lng='.self::HOME[1])
+            ->assertOk()->assertJsonPath('data.restaurant.status_look', ['closed' => 'greyed', 'busy' => 'badge']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'restaurant.status_look_set']);
+
+        // Only the two styles of each; staff without the menu right cannot change it.
+        $this->actingAs($this->owner)->putJson("{$url}/status-look", ['closed' => 'hidden', 'busy' => 'badge'])->assertStatus(422);
+        $this->actingAs($this->owner)->putJson("{$url}/status-look", ['closed' => 'banner'])->assertStatus(422);
+        $staff = User::factory()->staff()->create();
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->restaurant->id, 'user_id' => $staff->id]);
+        $this->actingAs($staff)->putJson("{$url}/status-look", ['closed' => 'banner', 'busy' => 'banner'])->assertForbidden();
+        $this->assertSame('greyed', $this->restaurant->fresh()->getAttribute('closed_look'));
+    }
+
+    #[Test]
     public function staff_kept_to_one_branch_see_only_its_branch_and_its_reviews(): void
     {
         // Review L4: the profile listed every branch and every review.

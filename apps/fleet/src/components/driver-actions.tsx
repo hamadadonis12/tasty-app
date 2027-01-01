@@ -472,7 +472,7 @@ export function SendPaper({ driverId, open = false }: { driverId: string; open?:
 }
 
 /** Call, pause or resume, and let go: the driver page's buttons. */
-export function DriverActions({ driverId, name, phone, paused }: { driverId: string; name: string; phone: string | null; paused: boolean }) {
+export function DriverActions({ driverId, name, phone, paused, canLetGo = true }: { driverId: string; name: string; phone: string | null; paused: boolean; canLetGo?: boolean }) {
   const t = useT();
   const router = useRouter();
   const [sheet, setSheet] = useState<"pause" | "letGo" | null>(null);
@@ -507,9 +507,11 @@ export function DriverActions({ driverId, name, phone, paused }: { driverId: str
             {t("drivers.pause")}
           </button>
         )}
-        <button type="button" className="btn btn-danger px-2" onClick={() => setSheet("letGo")}>
-          {t("drivers.letGo")}
-        </button>
+        {canLetGo && (
+          <button type="button" className="btn btn-danger px-2" onClick={() => setSheet("letGo")}>
+            {t("drivers.letGo")}
+          </button>
+        )}
       </div>
       <Notice result={result} />
 
@@ -649,7 +651,7 @@ export function HandInButton({ driverId, name, held, compact = false }: { driver
 }
 
 /** The driver page's header: Call, Message, Pause (or Resume), and Let go. */
-export function DriverHeaderActions({ driverId, name, phone, paused }: { driverId: string; name: string; phone: string | null; paused: boolean }) {
+export function DriverHeaderActions({ driverId, name, phone, paused, canLetGo = true }: { driverId: string; name: string; phone: string | null; paused: boolean; canLetGo?: boolean }) {
   const t = useT();
   const router = useRouter();
   const intent = useIntentKey();
@@ -667,9 +669,11 @@ export function DriverHeaderActions({ driverId, name, phone, paused }: { driverI
       <button type="button" className="btn-quiet h40" onClick={() => setSheet("message")}>
         {t("live.messageOne")}
       </button>
-      <button type="button" className="btn-quiet h40" onClick={() => setSheet("letGo")}>
-        {t("drivers.letGo")}
-      </button>
+      {canLetGo && (
+        <button type="button" className="btn-quiet h40" onClick={() => setSheet("letGo")}>
+          {t("drivers.letGo")}
+        </button>
+      )}
       {paused ? (
         <button
           type="button"

@@ -194,6 +194,11 @@ final class Fleets implements FleetRoster
      */
     public function assignDriver(Driver $driver, ?FleetPartner $fleet, string $reason, User $actor): Driver
     {
+        // TastyLife Logistics runs TastyLife's own drivers: moving a driver there moves them back to TastyLife.
+        if ($fleet?->isTastyLife() === true) {
+            $fleet = null;
+        }
+
         if ($fleet !== null && (int) $fleet->city_id !== (int) $driver->getAttribute('city_id')) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'fleet_id' => [__('The driver works in another city than this company.')],
@@ -202,7 +207,7 @@ final class Fleets implements FleetRoster
 
         $this->refuseWhileDelivering($driver);
         $before = ['managed_by' => $driver->managed_by, 'fleet_partner_id' => $driver->getAttribute('fleet_partner_id')];
-        $oldFleet = $driver->getAttribute('fleet_partner_id');
+        $oldFleet = $driver->company()?->id;
 
         DB::transaction(function () use ($driver, $fleet, $oldFleet, $actor, $reason, $before): void {
             $driver->forceFill([
@@ -212,7 +217,8 @@ final class Fleets implements FleetRoster
                 'fleet_paused_reason' => null,
             ])->save();
 
-            $cancelled = (int) $oldFleet !== (int) $fleet?->id
+            $newFleet = $fleet?->id ?? $driver->company()?->id;
+            $cancelled = (int) $oldFleet !== (int) $newFleet
                 ? $this->cancelShiftsWith($driver, $oldFleet === null ? null : (int) $oldFleet, $actor)
                 : 0;
 
@@ -243,6 +249,12 @@ final class Fleets implements FleetRoster
             ]);
         }
 
+        if ($fleet->isTastyLife() && $driver->getAttribute('fleet_partner_id') === null && $driver->isTastyManaged()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'phone' => [__('This driver is already in your company.')],
+            ]);
+        }
+
         if ($driver->getAttribute('fleet_partner_id') !== null) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'phone' => [(int) $driver->getAttribute('fleet_partner_id') === (int) $fleet->id
@@ -257,7 +269,7 @@ final class Fleets implements FleetRoster
             ]);
         }
 
-        $driver->forceFill(['managed_by' => 'fleet', 'fleet_partner_id' => $fleet->id])->save();
+        $driver->forceFill($this->joinAttributes($fleet))->save();
         $this->audit->record('fleet.driver.claimed', $driver, $actor, after: ['fleet' => $fleet->name]);
 
         return $driver;
@@ -288,6 +300,12 @@ final class Fleets implements FleetRoster
      */
     public function release(Driver $driver, string $reason, User $actor): Driver
     {
+        if ($driver->getAttribute('fleet_partner_id') === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'driver' => [__('A TastyLife driver can only be let go from the admin.')],
+            ]);
+        }
+
         $this->refuseWhileDelivering($driver);
         $fleetId = $driver->getAttribute('fleet_partner_id');
         $fleetName = (string) ($driver->fleetPartner?->getAttribute('name') ?? '');
@@ -321,7 +339,7 @@ final class Fleets implements FleetRoster
      */
     private function tell(Driver $driver, string $message, array $replace, string $type): void
     {
-        $fleet = $driver->fleetPartner;
+        $fleet = $driver->company();
         if ($fleet === null) {
             return;
         }
@@ -443,7 +461,7 @@ final class Fleets implements FleetRoster
             return null;
         }
 
-        $driver->forceFill(['managed_by' => 'fleet', 'fleet_partner_id' => $fleet->id, 'city_id' => $fleet->getAttribute('city_id')])->save();
+        $driver->forceFill($this->joinAttributes($fleet) + ['city_id' => $fleet->getAttribute('city_id')])->save();
         $invite->forceFill(['driver_id' => $driver->id, 'joined_at' => now()])->save();
         $this->audit->record('fleet.driver.joined_from_invite', $driver, null, after: ['fleet' => $fleet->getAttribute('name')]);
 
@@ -452,13 +470,13 @@ final class Fleets implements FleetRoster
 
     public function driverOf(int $fleetId, string $driverPublicId): Driver
     {
-        return Driver::query()->where('fleet_partner_id', $fleetId)->where('public_id', $driverPublicId)
+        return Driver::query()->inFleet($fleetId)->where('public_id', $driverPublicId)
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
     public function driverIdIn(int $fleetId, string $driverPublicId): ?int
     {
-        $id = Driver::query()->where('fleet_partner_id', $fleetId)->where('public_id', $driverPublicId)->value('id');
+        $id = Driver::query()->inFleet($fleetId)->where('public_id', $driverPublicId)->value('id');
 
         return $id === null ? null : (int) $id;
     }
@@ -480,7 +498,7 @@ final class Fleets implements FleetRoster
 
     public function fleetIdOfDriver(int $driverId): ?int
     {
-        $id = Driver::query()->whereKey($driverId)->value('fleet_partner_id');
+        $id = Driver::query()->find($driverId)?->company()?->id;
 
         return $id === null ? null : (int) $id;
     }
@@ -503,6 +521,19 @@ final class Fleets implements FleetRoster
             ->where('status', 'booked')
             ->where('ends_at', '>', now())
             ->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $actor->id, 'updated_at' => now()]);
+    }
+
+    /**
+     * What joining a company sets on the driver: a delivery company's drivers
+     * are its own; TastyLife Logistics' drivers stay TastyLife's.
+     *
+     * @return array<string, mixed>
+     */
+    private function joinAttributes(FleetPartner $fleet): array
+    {
+        return $fleet->isTastyLife()
+            ? ['managed_by' => 'tastylife', 'fleet_partner_id' => null]
+            : ['managed_by' => 'fleet', 'fleet_partner_id' => $fleet->id];
     }
 
     private function refuseWhileDelivering(Driver $driver): void

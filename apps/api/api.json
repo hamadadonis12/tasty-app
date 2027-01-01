@@ -41836,12 +41836,8 @@
                                                                         "name": {
                                                                             "type": "string"
                                                                         },
-                                                                        "phone": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "contact_name": {
-                                                                            "type": "string"
-                                                                        },
+                                                                        "phone": {},
+                                                                        "contact_name": {},
                                                                         "paused": {
                                                                             "type": "boolean"
                                                                         },
@@ -42138,12 +42134,8 @@
                                                                         "name": {
                                                                             "type": "string"
                                                                         },
-                                                                        "phone": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "contact_name": {
-                                                                            "type": "string"
-                                                                        },
+                                                                        "phone": {},
+                                                                        "contact_name": {},
                                                                         "paused": {
                                                                             "type": "boolean"
                                                                         },
@@ -43334,12 +43326,8 @@
                                                                                 "name": {
                                                                                     "type": "string"
                                                                                 },
-                                                                                "phone": {
-                                                                                    "type": "string"
-                                                                                },
-                                                                                "contact_name": {
-                                                                                    "type": "string"
-                                                                                },
+                                                                                "phone": {},
+                                                                                "contact_name": {},
                                                                                 "paused": {
                                                                                     "type": "boolean"
                                                                                 },
@@ -51286,18 +51274,14 @@
                                                                         "require_shift": {
                                                                             "type": "boolean"
                                                                         },
-                                                                        "drivers": {
-                                                                            "anyOf": [
-                                                                                {
-                                                                                    "type": "string"
-                                                                                },
-                                                                                {
-                                                                                    "type": "integer",
-                                                                                    "enum": [
-                                                                                        0
-                                                                                    ]
-                                                                                }
+                                                                        "is_tastylife": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "boolean"
                                                                             ]
+                                                                        },
+                                                                        "drivers": {
+                                                                            "type": "integer"
                                                                         },
                                                                         "contact_name": {
                                                                             "type": [
@@ -51328,6 +51312,7 @@
                                                                         "id",
                                                                         "name",
                                                                         "require_shift",
+                                                                        "is_tastylife",
                                                                         "drivers",
                                                                         "contact_name",
                                                                         "contact_phone",
@@ -54880,11 +54865,31 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "is_tastylife": {
+                                                                        "type": "boolean"
+                                                                    },
                                                                     "drivers": {
-                                                                        "type": "integer"
+                                                                        "description": "TastyLife Logistics' drivers are TastyLife's own, not linked to it, so they are counted through the portal's rule.",
+                                                                        "anyOf": [
+                                                                            {
+                                                                                "type": "integer",
+                                                                                "minimum": 0
+                                                                            },
+                                                                            {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        ]
                                                                     },
                                                                     "online_drivers": {
-                                                                        "type": "integer"
+                                                                        "anyOf": [
+                                                                            {
+                                                                                "type": "integer",
+                                                                                "minimum": 0
+                                                                            },
+                                                                            {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        ]
                                                                     },
                                                                     "members": {
                                                                         "type": "integer"
@@ -54905,6 +54910,7 @@
                                                                     "contact_name",
                                                                     "contact_phone",
                                                                     "contact_email",
+                                                                    "is_tastylife",
                                                                     "drivers",
                                                                     "online_drivers",
                                                                     "members",
@@ -81041,6 +81047,21 @@
                                                                         "average",
                                                                         "count"
                                                                     ]
+                                                                },
+                                                                "status_look": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "closed": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "busy": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "closed",
+                                                                        "busy"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -81052,7 +81073,8 @@
                                                                 "tags",
                                                                 "districts",
                                                                 "branches",
-                                                                "rating"
+                                                                "rating",
+                                                                "status_look"
                                                             ]
                                                         }
                                                     ]
@@ -81302,6 +81324,21 @@
                                                                         "average",
                                                                         "count"
                                                                     ]
+                                                                },
+                                                                "status_look": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "closed": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "busy": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "closed",
+                                                                        "busy"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -81313,7 +81350,8 @@
                                                                 "tags",
                                                                 "districts",
                                                                 "branches",
-                                                                "rating"
+                                                                "rating",
+                                                                "status_look"
                                                             ]
                                                         }
                                                     ]
@@ -100007,6 +100045,144 @@
                                                                 "driver_share_basis_points",
                                                                 "active",
                                                                 "updated_at"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/owner/restaurants/{restaurant}/status-look": {
+            "put": {
+                "operationId": "owner.profile.status-look",
+                "summary": "How the customer app shows the restaurant while closed or busy (owner\nrequest): `closed` is `banner` (a message at the top) or `greyed` (the\npage greyed with a message); `busy` is `banner` or `badge` (a small\nbadge by the name)",
+                "tags": [
+                    "Profile"
+                ],
+                "parameters": [
+                    {
+                        "name": "restaurant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "closed": {
+                                        "type": "string",
+                                        "enum": [
+                                            "banner",
+                                            "greyed"
+                                        ]
+                                    },
+                                    "busy": {
+                                        "type": "string",
+                                        "enum": [
+                                            "banner",
+                                            "badge"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "closed",
+                                    "busy"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {},
+                                                                "status_look": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "closed": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "busy": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "closed",
+                                                                        "busy"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "status_look"
                                                             ]
                                                         }
                                                     ]

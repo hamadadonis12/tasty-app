@@ -70,7 +70,7 @@ export function StatementsTable({ rows }: { rows: StatementRow[] }) {
                   </button>
                   {/* Older orders no earlier statement had are paid here too (QA S1). */}
                   {row.earlier && (
-                    <span className="mt-0.5 block min-w-[14rem] max-w-xs text-[0.8125rem] text-ink-subtle" data-testid="statement-earlier">
+                    <span className="mt-0.5 block min-w-[12rem] max-w-[16rem] text-[0.8125rem] text-ink-subtle" data-testid="statement-earlier">
                       {row.earlier}
                     </span>
                   )}

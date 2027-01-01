@@ -54,6 +54,8 @@ final class CataloguePresenter
             'district' => $district instanceof District ? ['id' => $district->getAttribute('public_id'), 'name' => $district->getAttribute('name')] : null,
             'rating' => OrderRatings::summary((int) $restaurant->getAttribute('rating_count'), (int) $restaurant->getAttribute('rating_total')),
             'currency' => (string) ($branch->getAttribute('currency') ?? 'CDF'),
+            // How to show the restaurant while closed or busy, as it chose (owner request).
+            'status_look' => $restaurant->statusLook(),
         ] + RestaurantImages::present($restaurant, $branch);
     }
 

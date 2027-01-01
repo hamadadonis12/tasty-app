@@ -79,6 +79,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('restaurants/{restaurant}/profile', [OwnerProfileController::class, 'show'])->whereUuid('restaurant')->name('profile.show');
         Route::put('restaurants/{restaurant}/profile', [OwnerProfileController::class, 'update'])->whereUuid('restaurant')->name('profile.update');
+        Route::put('restaurants/{restaurant}/status-look', [OwnerProfileController::class, 'setStatusLook'])->whereUuid('restaurant')->name('profile.status-look');
         Route::put('branches/{branch}/district', [OwnerProfileController::class, 'setDistrict'])->where('branch', $scope)->name('branches.district');
         Route::get('restaurants/{restaurant}/ratings', [OwnerProfileController::class, 'ratings'])->whereUuid('restaurant')->name('ratings.index');
 

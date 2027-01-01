@@ -83,7 +83,7 @@ export default async function DriverPage({ params, searchParams }: { params: Pro
           </div>
           {profile.status === "paused" && profile.paused_reason && <div className="mt-1 text-[13px] font-semibold text-[var(--pill-red)]">{t("driver.pausedBecause", { reason: profile.paused_reason })}</div>}
         </div>
-        <DriverHeaderActions driverId={profile.driver_id} name={profile.name ?? ""} phone={profile.phone} paused={profile.status === "paused"} />
+        <DriverHeaderActions driverId={profile.driver_id} name={profile.name ?? ""} phone={profile.phone} paused={profile.status === "paused"} canLetGo={!me.fleet.is_tastylife} />
       </header>
 
       <nav className="tabs" aria-label={profile.name ?? ""}>

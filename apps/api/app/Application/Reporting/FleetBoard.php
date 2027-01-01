@@ -61,7 +61,7 @@ final class FleetBoard
         $now = CarbonImmutable::now();
         $ttl = (int) config('dispatch.location_ttl_seconds');
 
-        $drivers = Driver::query()->where('fleet_partner_id', $fleetId)
+        $drivers = Driver::query()->inFleet($fleetId)
             ->with(['user:id,name', 'currentLocation', 'activeVehicle', 'currentDelivery.order.branch.restaurant'])
             ->orderBy('id')->get();
 
@@ -153,7 +153,7 @@ final class FleetBoard
     public function delivery(int $fleetId, string $deliveryPublicId): ?array
     {
         $delivery = Delivery::query()->where('public_id', $deliveryPublicId)
-            ->whereHas('driver', fn ($q) => $q->where('fleet_partner_id', $fleetId))
+            ->whereHas('driver', fn ($q) => $q->inFleet($fleetId))
             ->with(['order.branch.restaurant', 'driver.user', 'driver.activeVehicle'])
             ->first();
 
@@ -226,7 +226,7 @@ final class FleetBoard
     private function status(Driver $driver, bool $delivering, CarbonImmutable $now): string
     {
         return match (true) {
-            $driver->managed_by === 'fleet' && $driver->getAttribute('fleet_paused_at') !== null => 'paused',
+            $driver->getAttribute('fleet_paused_at') !== null => 'paused',
             ! $driver->kyc_status->permitsWork() => 'not_approved',
             $delivering => 'delivering',
             ! $driver->isOnline() => 'offline',

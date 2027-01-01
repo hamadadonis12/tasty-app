@@ -7,6 +7,7 @@ export type Me = {
     id: string;
     name: string;
     require_shift: boolean;
+    is_tastylife?: boolean;
     drivers: number;
     contact_name?: string | null;
     contact_phone?: string | null;

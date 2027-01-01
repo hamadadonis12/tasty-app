@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Application\Cities\CityDirectory;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -119,6 +120,46 @@ class Driver extends Model
     }
 
     /**
+     * The drivers a logistics portal company runs: a delivery company's own,
+     * or for TastyLife Logistics every TastyLife driver of its city.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeInFleet(Builder $query, FleetPartner|int $fleet): void
+    {
+        $fleet = $fleet instanceof FleetPartner ? $fleet : FleetPartner::query()->find($fleet);
+
+        if ($fleet === null) {
+            $query->whereRaw('false');
+
+            return;
+        }
+
+        if ($fleet->isTastyLife()) {
+            $query->whereNull($query->qualifyColumn('fleet_partner_id'))
+                ->where($query->qualifyColumn('managed_by'), 'tastylife')
+                ->where($query->qualifyColumn('city_id'), $fleet->getAttribute('city_id'));
+
+            return;
+        }
+
+        $query->where($query->qualifyColumn('fleet_partner_id'), $fleet->id);
+    }
+
+    /**
+     * The company that runs this driver in the logistics portal: their
+     * delivery company, or TastyLife Logistics for a TastyLife driver.
+     */
+    public function company(): ?FleetPartner
+    {
+        if ($this->getAttribute('fleet_partner_id') !== null) {
+            return $this->fleetPartner;
+        }
+
+        return $this->isTastyManaged() ? FleetPartner::tastyLifeIn((int) $this->getAttribute('city_id')) : null;
+    }
+
+    /**
      * Whether TastyLife may send this driver its orders (docs/fleet/README.md):
      * a TastyLife driver, or a fleet partner's driver whose fleet is active
      * and who is not paused by the fleet.
@@ -126,7 +167,8 @@ class Driver extends Model
     public function worksForDispatch(): bool
     {
         if ($this->isTastyManaged()) {
-            return true;
+            // TastyLife Logistics can pause its own drivers too.
+            return $this->getAttribute('fleet_paused_at') === null;
         }
 
         if ($this->managed_by !== 'fleet' || $this->getAttribute('fleet_paused_at') !== null) {

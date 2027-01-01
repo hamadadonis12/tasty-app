@@ -79,7 +79,7 @@ final class DriverEligibility
             return self::MANAGED;
         }
 
-        if (! $driver->isTastyManaged() && ! app(DriverShifts::class)->mayWorkNow($driver)) {
+        if (! app(DriverShifts::class)->mayWorkNow($driver)) {
             return self::NO_SHIFT;
         }
 

@@ -5,6 +5,7 @@ export type FleetSummary = {
   city: { id: string | null; name: string | null };
   status: "active" | "suspended";
   require_shift: boolean;
+  is_tastylife?: boolean;
   contact_name: string | null;
   contact_phone: string | null;
   contact_email: string | null;

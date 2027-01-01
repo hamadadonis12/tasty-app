@@ -1246,5 +1246,6 @@
     "the driver cannot be reached": "livreur akoki kozwama te",
     "the driver is going the wrong way": "livreur azali kolanda nzela ya mabe",
     "the driver's behaviour": "bizaleli ya livreur",
-    "another reason": "ntina mosusu"
+    "another reason": "ntina mosusu",
+    "A TastyLife driver can only be let go from the admin.": "Livreur ya TastyLife akoki kolongolama kaka na admin."
 }

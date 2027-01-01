@@ -119,7 +119,7 @@ final class LiveExtrasController extends Controller
 
         // Each delivery company: online, all its drivers, and what it planned for this hour.
         $weekday = (int) $now->dayOfWeekIso;
-        $companies = $inCity(FleetPartner::query())->where('status', 'active')->orderBy('name')->get(['id', 'name'])
+        $companies = $inCity(FleetPartner::query())->where('status', 'active')->where('is_tastylife', false)->orderBy('name')->get(['id', 'name'])
             ->map(function (FleetPartner $f) use ($weekday, $now): array {
                 $drivers = Driver::query()->where('fleet_partner_id', $f->id);
                 $onlineNow = (clone $drivers)->where('availability', 'online')->count();
