@@ -8110,6 +8110,28 @@ export interface paths {
         patch: operations["admin.pricing.busy-fee-rules.update"];
         trace?: never;
     };
+    "/owner/restaurants/{restaurant}/status-look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * How the customer app shows the restaurant while closed or busy (owner
+         *     request): `closed` is `banner` (a message at the top) or `greyed` (the
+         *     page greyed with a message); `busy` is `banner` or `badge` (a small
+         *     badge by the name)
+         */
+        put: operations["owner.profile.status-look"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/branches/{branch}/district": {
         parameters: {
             query?: never;
@@ -43839,6 +43861,10 @@ export interface operations {
                                 average: number | null;
                                 count: number;
                             };
+                            status_look: {
+                                closed: string;
+                                busy: string;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -43935,6 +43961,10 @@ export interface operations {
                             rating: {
                                 average: number | null;
                                 count: number;
+                            };
+                            status_look: {
+                                closed: string;
+                                busy: string;
                             };
                         };
                         meta: unknown[];
@@ -51088,6 +51118,72 @@ export interface operations {
                             driver_share_basis_points: number;
                             active: boolean;
                             updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.profile.status-look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    closed: "banner" | "greyed";
+                    /** @enum {string} */
+                    busy: "banner" | "badge";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            status_look: {
+                                closed: string;
+                                busy: string;
+                            };
                         };
                         meta: unknown[];
                     } | {

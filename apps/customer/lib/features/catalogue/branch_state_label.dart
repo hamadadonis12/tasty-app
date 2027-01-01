@@ -17,6 +17,10 @@ class BranchStateText {
   static bool _isTomorrow(DateTime at, DateTime now) =>
       BranchStatus.isSameDay(at, now.toLocal().add(const Duration(days: 1)));
 
+  /// "tomorrow", or the date as 02/01, for "Opens {day} at {time}".
+  static String dayLabel(DateTime at, {DateTime? now}) =>
+      _isTomorrow(at, now ?? DateTime.now()) ? tr('tomorrow') : _day(at);
+
   static String _day(DateTime at) {
     final local = at.toLocal();
     return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}';

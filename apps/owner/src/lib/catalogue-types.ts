@@ -17,7 +17,11 @@ export type Profile = {
   districts: { id: string; name: string }[];
   branches: { id: string; name: string; district_id: string | null; currency: string }[];
   rating: { average: number | null; count: number };
+  /** How the customer app shows the restaurant while closed or busy (owner request). */
+  status_look?: StatusLook;
 };
+
+export type StatusLook = { closed: "banner" | "greyed"; busy: "banner" | "badge" };
 
 /** One stored size of a picture, as JPEG and WebP. */
 export type PictureSize = { width: number; height: number; jpeg: string | null; webp: string | null };

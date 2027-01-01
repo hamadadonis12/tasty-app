@@ -38,6 +38,8 @@ class Restaurant {
     this.coverUrl,
     this.coverSizes = const [],
     this.logoUrl,
+    this.closedLook = 'banner',
+    this.busyLook = 'banner',
     this.cuisineCodes = const [],
     this.deliveryFeeCentimes,
     this.freeDelivery = false,
@@ -131,6 +133,8 @@ class Restaurant {
         coverUrl: coverUrl,
         coverSizes: coverSizes,
         logoUrl: logoUrl,
+        closedLook: closedLook,
+        busyLook: busyLook,
         cuisineCodes: cuisineCodes,
         deliveryFeeCentimes: deliveryFeeCentimes,
         freeDelivery: freeDelivery,
@@ -177,6 +181,14 @@ class Restaurant {
   /// The logo the restaurant uploaded, shown on its cover. A bundled one
   /// ([logoAsset]) is used when it has not uploaded any.
   final String? logoUrl;
+
+  /// How the restaurant chose to be shown while closed: `banner` (the
+  /// message at the top) or `greyed` (the page greyed with a card).
+  final String closedLook;
+
+  /// How it chose to be shown while busy: `banner` or `badge` (a small
+  /// label by its name).
+  final String busyLook;
 
   /// The cuisine codes from TastyLife's list ("burgers", "lebanese"...), to
   /// choose the food photo shown when there is no cover.
@@ -251,6 +263,8 @@ class Restaurant {
         coverUrl: coverUrl,
         coverSizes: coverSizes,
         logoUrl: logoUrl,
+        closedLook: closedLook,
+        busyLook: busyLook,
         cuisineCodes: cuisineCodes,
         deliveryFeeCentimes: deliveryFeeCentimes,
         freeDelivery: freeDelivery,

@@ -61,6 +61,15 @@ export async function saveListing(_s: FormResult | null, form: FormData): Promis
   }, ["/listing"]);
 }
 
+export async function saveStatusLook(_s: FormResult | null, form: FormData): Promise<FormResult> {
+  const restaurant = text(form, "restaurant");
+  const closed = text(form, "closed");
+  const busy = text(form, "busy");
+  if (!uuid(restaurant) || !["banner", "greyed"].includes(closed) || !["banner", "badge"].includes(busy)) return refuse("common.genericFailure");
+
+  return send(`/owner/restaurants/${restaurant}/status-look`, "PUT", { closed, busy }, ["/listing"]);
+}
+
 export async function saveDistrict(_s: FormResult | null, form: FormData): Promise<FormResult> {
   const branch = text(form, "branch");
   if (!uuid(branch)) return refuse("common.genericFailure");

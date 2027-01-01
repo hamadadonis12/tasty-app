@@ -1,6 +1,6 @@
 import { ActionForm } from "@/components/action-form";
 import { LimitedChoices } from "@/components/limited-choices";
-import { DraftPictureInput, ListingDraftProvider, ListingPreview, type PreviewData } from "@/components/listing-preview";
+import { DraftPictureInput, ListingDraftProvider, ListingPreview, StatusLookChoices, type PreviewData } from "@/components/listing-preview";
 import type { FormResult } from "@/lib/catalogue-actions";
 import { Card, ErrorPanel, PageHeader } from "@/components/ui";
 import { ApiError, api, apiPage } from "@/lib/api";
@@ -9,6 +9,7 @@ import {
   removeRestaurantPicture,
   saveDistrict,
   saveListing,
+  saveStatusLook,
   uploadBranchCover,
   uploadRestaurantPicture,
 } from "@/lib/catalogue-actions";
@@ -75,8 +76,9 @@ export default async function ListingPage() {
       image: i.image_variants?.thumb ?? i.image_url ?? null,
     })),
     currency: menu?.branch?.currency ?? profile.currency,
+    look: profile.status_look ?? { closed: "banner", busy: "banner" },
   };
-  const saved = JSON.stringify([live.cover, live.logo, live.cuisines, profile.tags.filter((c) => c.selected).map((c) => c.code)]);
+  const saved = JSON.stringify([live.cover, live.logo, live.cuisines, live.look, profile.tags.filter((c) => c.selected).map((c) => c.code)]);
 
   return (
     <ListingDraftProvider saved={saved}>
@@ -150,6 +152,14 @@ export default async function ListingPage() {
           <input type="hidden" name="restaurant" value={restaurant.id} />
           <LimitedChoices draft="cuisines" name="cuisines" legend={t("listing.cuisines", { max: profile.limits.cuisines })} max={profile.limits.cuisines} options={profile.cuisines} />
           <LimitedChoices draft="tags" name="tags" tone="info" legend={t("listing.tags", { max: profile.limits.tags })} max={profile.limits.tags} options={profile.tags} />
+        </ActionForm>
+      </Card>
+
+      <Card title={t("listing.statusLook")}>
+        <p className="mb-4 text-sm text-ink-muted">{t("listing.statusLookNote")}</p>
+        <ActionForm action={saveStatusLook} submitLabel={t("common.save")} className="space-y-4 text-sm">
+          <input type="hidden" name="restaurant" value={restaurant.id} />
+          <StatusLookChoices saved={live.look} />
         </ActionForm>
       </Card>
 

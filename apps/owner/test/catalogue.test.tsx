@@ -89,6 +89,19 @@ describe("the listing (G-111)", () => {
     assert.deepEqual(apiCalls[0].body, { cuisines: ["grill", "pizza"], tags: [] });
     assert.ok(revalidated.includes("/listing"));
   });
+
+  it("saves how the app shows the restaurant while closed or busy, and refuses anything else", async () => {
+    const result = await actions.saveStatusLook(null, form({ restaurant: RESTAURANT, closed: "greyed", busy: "badge" }));
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].method, "PUT");
+    assert.match(apiCalls[0].path, /\/status-look$/);
+    assert.deepEqual(apiCalls[0].body, { closed: "greyed", busy: "badge" });
+
+    const refused = await actions.saveStatusLook(null, form({ restaurant: RESTAURANT, closed: "hidden", busy: "badge" }));
+    assert.equal(refused.ok, false);
+    assert.equal(apiCalls.length, 1);
+  });
 });
 
 function pictures(overrides: Record<string, unknown> = {}) {
@@ -157,6 +170,17 @@ describe("the preview in the app (owner request)", () => {
     assert.equal(withChanges.getAttribute("aria-pressed"), "true");
     assert.match(phone.textContent ?? "", /Burgers, Salads · Gombe/);
     assert.match(phone.textContent ?? "", /Not saved yet/);
+
+    // Closed and busy, as the restaurant chooses (owner request).
+    const stateButton = (label: string) => [...phone.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement;
+    await click(stateButton("Closed"));
+    assert.match(view.get('[data-testid="preview-banner"]').textContent ?? "", /Closed now\. Opens at/);
+    await click(view.get('input[name="closed"][value="greyed"]') as HTMLElement);
+    assert.equal(view.container.querySelector('[data-testid="preview-banner"]'), null);
+    assert.ok(view.get('[data-testid="preview-closed-card"]'));
+    await click(view.get('input[name="busy"][value="badge"]') as HTMLElement);
+    assert.equal(stateButton("Busy").getAttribute("aria-pressed"), "true");
+    assert.match(view.get('[data-testid="preview-busy-badge"]').textContent ?? "", /Busy · \+15 min/);
 
     const liveNow = [...phone.querySelectorAll("button")].find((b) => b.textContent === "Live now") as HTMLButtonElement;
     await click(liveNow);

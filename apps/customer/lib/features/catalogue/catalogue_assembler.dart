@@ -58,6 +58,8 @@ class CatalogueAssembler {
       coverUrl: source.coverUrl,
       coverSizes: source.coverSizes,
       logoUrl: source.logoUrl,
+      closedLook: source.closedLook,
+      busyLook: source.busyLook,
       cuisineCodes: [for (final c in source.cuisines) c.code.toLowerCase()],
       // Customers' own ratings. Zero (no stars shown) until somebody rates.
       rating: source.ratingAverage ?? 0.0,

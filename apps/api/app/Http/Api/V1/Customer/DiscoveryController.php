@@ -583,6 +583,8 @@ final class DiscoveryController extends Controller
                 'id' => $model->restaurant->public_id,
                 'name' => $model->restaurant->name,
                 'description' => $model->restaurant->description,
+                // How to show it while closed or busy, as it chose (owner request).
+                'status_look' => $model->restaurant->statusLook(),
                 // Cover photo (the branch's own when it has one) and logo,
                 // for the restaurant page header: https links, or null
                 // (plan §6).

@@ -34,6 +34,28 @@ class Restaurant extends Model
         });
     }
 
+    /** How the customer app shows the restaurant while closed (owner request). */
+    public const CLOSED_LOOKS = ['banner', 'greyed'];
+
+    /** How the customer app shows the restaurant while busy (owner request). */
+    public const BUSY_LOOKS = ['banner', 'badge'];
+
+    /**
+     * The restaurant's choice, for the customer app and the Listing page.
+     *
+     * @return array{closed: string, busy: string}
+     */
+    public function statusLook(): array
+    {
+        $closed = (string) ($this->getAttribute('closed_look') ?? 'banner');
+        $busy = (string) ($this->getAttribute('busy_look') ?? 'banner');
+
+        return [
+            'closed' => in_array($closed, self::CLOSED_LOOKS, true) ? $closed : 'banner',
+            'busy' => in_array($busy, self::BUSY_LOOKS, true) ? $busy : 'banner',
+        ];
+    }
+
     protected function casts(): array
     {
         return [
