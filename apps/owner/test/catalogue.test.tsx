@@ -110,6 +110,61 @@ const listingRoutes = (images: Record<string, unknown>) => ({
   [`/owner/restaurants/${RESTAURANT}/images`]: images,
 });
 
+describe("the preview in the app (owner request)", () => {
+  it("draws the restaurant's page from its real dishes and live offers, and shows a change before Save", async () => {
+    answer({
+      [`/owner/restaurants/${RESTAURANT}/profile`]: {
+        id: RESTAURANT, city: { name: "Kinshasa", currency: "CDF" }, currency: "CDF", limits: { cuisines: 3, tags: 6 },
+        cuisines: [{ code: "burgers", name: "Burgers", selected: true }, { code: "salads", name: "Salads", selected: false }],
+        tags: [], districts: [{ id: "d-1", name: "Gombe" }],
+        branches: [{ id: BRANCH, name: "Gombe", district_id: "d-1", currency: "CDF" }],
+        rating: { average: 4.6, count: 212 },
+      },
+      [`/owner/restaurants/${RESTAURANT}/ratings`]: [],
+      [`/owner/restaurants/${RESTAURANT}/images`]: pictures(),
+      [`/owner/branches/${BRANCH}/menu`]: {
+        branch: { id: BRANCH, name: "Gombe", currency: "CDF" },
+        categories: [
+          { id: "c-1", name: "Burgers", position: 0, serving_times: [], items: [
+            { id: DISH, name: "Cheese Burger EK", description: "Double smash patty", effective_price_centimes: 3375000, image_url: null, image_variants: { thumb: null, medium: null }, availability: "available" },
+            { id: FRIES, name: "Hidden dish", description: null, effective_price_centimes: 100, image_url: null, image_variants: { thumb: null, medium: null }, availability: "hidden" },
+          ] },
+          { id: "c-2", name: "Wings", position: 1, serving_times: [], items: [] },
+        ],
+      },
+      [`/owner/branches/${BRANCH}/offers`]: [
+        { id: "o-1", live_now: true, customer_text: { headline: "15% off all burgers", conditions: [] } },
+        { id: "o-2", live_now: false, customer_text: { headline: "Paused offer", conditions: [] } },
+      ],
+    });
+
+    view = await render(await ListingPage());
+    const phone = view.get('aside[aria-label="Preview in the app"]');
+
+    assert.match(phone.textContent ?? "", /Burger Lab/);
+    assert.match(phone.textContent ?? "", /Burgers · Gombe/);
+    assert.match(phone.textContent ?? "", /★ 4\.6 \(212\)/);
+    assert.match(phone.textContent ?? "", /15% off all burgers/);
+    assert.doesNotMatch(phone.textContent ?? "", /Paused offer|Hidden dish|Wings/);
+    assert.match(phone.textContent ?? "", /Cheese Burger EK/);
+    assert.match(phone.textContent ?? "", /Customers see this now/);
+    const withChanges = [...phone.querySelectorAll("button")].find((b) => b.textContent === "With your changes") as HTMLButtonElement;
+    assert.equal(withChanges.disabled, true);
+
+    await click(view.get('input[value="salads"]') as HTMLElement);
+
+    assert.equal(withChanges.disabled, false);
+    assert.equal(withChanges.getAttribute("aria-pressed"), "true");
+    assert.match(phone.textContent ?? "", /Burgers, Salads · Gombe/);
+    assert.match(phone.textContent ?? "", /Not saved yet/);
+
+    const liveNow = [...phone.querySelectorAll("button")].find((b) => b.textContent === "Live now") as HTMLButtonElement;
+    await click(liveNow);
+    assert.match(phone.textContent ?? "", /Burgers · Gombe/);
+    assert.doesNotMatch(phone.textContent ?? "", /Burgers, Salads/);
+  });
+});
+
 describe("the cover photo and logo (owner request)", () => {
   it("says what customers see without one, and the sizes to use", async () => {
     answer(listingRoutes(pictures()));

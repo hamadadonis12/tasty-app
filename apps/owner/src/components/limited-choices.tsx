@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useT } from "@/components/i18n-provider";
+import { useListingDraft } from "@/components/listing-preview";
 
 /**
  * Tick boxes with a most-you-may-choose (staging report, S14): once the
@@ -15,7 +16,10 @@ export function LimitedChoices({
   max,
   options,
   tone = "brand",
+  draft,
 }: {
+  /** On the Listing page: the phone preview shows the choice before Save. */
+  draft?: "cuisines" | "tags";
   name: string;
   /** Cuisines in orange, tags in blue, as on the agreed design. */
   tone?: "brand" | "info";
@@ -25,6 +29,7 @@ export function LimitedChoices({
 }) {
   const t = useT();
   const [chosen, setChosen] = useState<string[]>(options.filter((o) => o.selected).map((o) => o.code));
+  const change = useListingDraft();
   const full = chosen.length >= max;
   const hintId = `${name}-limit`;
 
@@ -54,9 +59,11 @@ export function LimitedChoices({
                 value={option.code}
                 checked={checked}
                 disabled={!checked && full}
-                onChange={() =>
-                  setChosen((current) => (current.includes(option.code) ? current.filter((c) => c !== option.code) : [...current, option.code]))
-                }
+                onChange={() => {
+                  const next = chosen.includes(option.code) ? chosen.filter((c) => c !== option.code) : [...chosen, option.code];
+                  setChosen(next);
+                  if (draft) change({ [draft]: next });
+                }}
               />
               {option.name}
               {checked && <span aria-hidden="true">✓</span>}

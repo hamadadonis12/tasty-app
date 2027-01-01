@@ -1537,5 +1537,13 @@
   "order.changeReason.unreachable": "Kayi upetangana",
   "order.changeReason.wrong_way": "Udi ulonda njila mibi",
   "order.changeReason.behaviour": "Bikadilu",
-  "order.changeReason.other": "Bikuabu"
+  "order.changeReason.other": "Bikuabu",
+  "listing.liveNow": "Mpindieu",
+  "listing.withChanges": "Ne nshintuluku yebe",
+  "listing.notSavedYet": "Kabiyi mulama to: bakiliya batshidi bamona « Mpindieu ».",
+  "listing.upToDate": "Bakiliya badi bamona bobu mpindieu.",
+  "listing.previewSaveHint": "Tua Lama mu tshitupa tshionso bua kutshiteka. Tshikondo ne makuta a kutwala bidi bilondela adresse wa mukiliya yonso.",
+  "listing.previewMenu": "Menu",
+  "listing.previewInfo": "Malu",
+  "listing.previewNoDishes": "Biakudia biudi uteka mu menu bidi bimoneka muaba eu."
 }

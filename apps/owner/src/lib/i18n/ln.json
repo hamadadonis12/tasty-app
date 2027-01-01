@@ -1537,5 +1537,13 @@
   "order.changeReason.unreachable": "Akoki kozwama te",
   "order.changeReason.wrong_way": "Azali kolanda nzela ya mabe",
   "order.changeReason.behaviour": "Bizaleli",
-  "order.changeReason.other": "Mosusu"
+  "order.changeReason.other": "Mosusu",
+  "listing.liveNow": "Sikoyo",
+  "listing.withChanges": "Na mbongwana na yo",
+  "listing.notSavedYet": "Ebombami naino te: bakiliya bazali kaka komona « Sikoyo ».",
+  "listing.upToDate": "Bakiliya bamonaka boye sikoyo.",
+  "listing.previewSaveHint": "Finá Bomba na eteni moko na moko mpo na kotia yango. Ntango mpe mbongo ya livraison etaleli adresi ya mokiliya moko na moko.",
+  "listing.previewMenu": "Menu",
+  "listing.previewInfo": "Makambo",
+  "listing.previewNoDishes": "Bilei okotia na menu ekomonana awa."
 }

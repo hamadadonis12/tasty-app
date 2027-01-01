@@ -1537,5 +1537,13 @@
   "order.changeReason.unreachable": "Injoignable",
   "order.changeReason.wrong_way": "Mauvais chemin",
   "order.changeReason.behaviour": "Comportement",
-  "order.changeReason.other": "Autre"
+  "order.changeReason.other": "Autre",
+  "listing.liveNow": "En ligne",
+  "listing.withChanges": "Avec vos changements",
+  "listing.notSavedYet": "Pas encore enregistré : les clients voient encore « En ligne ».",
+  "listing.upToDate": "Les clients voient ceci maintenant.",
+  "listing.previewSaveHint": "Appuyez sur Enregistrer dans chaque partie pour la publier. Le délai et les frais de livraison dépendent de l'adresse de chaque client.",
+  "listing.previewMenu": "Menu",
+  "listing.previewInfo": "Infos",
+  "listing.previewNoDishes": "Les plats ajoutés au menu s'affichent ici."
 }

@@ -1,8 +1,9 @@
 import { ActionForm } from "@/components/action-form";
 import { LimitedChoices } from "@/components/limited-choices";
+import { DraftPictureInput, ListingDraftProvider, ListingPreview, type PreviewData } from "@/components/listing-preview";
 import type { FormResult } from "@/lib/catalogue-actions";
 import { Card, ErrorPanel, PageHeader } from "@/components/ui";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, apiPage } from "@/lib/api";
 import {
   removeBranchCover,
   removeRestaurantPicture,
@@ -13,6 +14,8 @@ import {
 } from "@/lib/catalogue-actions";
 import type { Profile, RestaurantPictures } from "@/lib/catalogue-types";
 import { getT } from "@/lib/i18n/server";
+import type { Offer } from "@/lib/portal-types";
+import type { Menu } from "@/lib/types";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +44,42 @@ export default async function ListingPage() {
     return <ErrorPanel title={t("listing.loadFailed")} detail={error instanceof ApiError ? error.message : t("common.unknownError")} />;
   }
 
+  // The branch whose page the preview draws: the chosen one, or the first.
+  const previewBranch = branch.isAll ? restaurant.branches[0] : branch;
+  const [menu, offers] = previewBranch
+    ? await Promise.all([
+        api<Menu>(`/owner/branches/${previewBranch.id}/menu`).catch(() => null),
+        apiPage<Offer>(`/owner/branches/${previewBranch.id}/offers`).then((page) => page.items).catch(() => [] as Offer[]),
+      ])
+    : [null, [] as Offer[]];
+  const sections = (menu?.categories ?? [])
+    .map((c) => ({ name: c.name, items: c.items.filter((i) => i.availability !== "hidden") }))
+    .filter((c) => c.items.length > 0);
+  const branchCover = pictures.branches.find((b) => b.id === previewBranch?.id)?.cover_url ?? null;
+  const live: PreviewData = {
+    name: restaurant.name,
+    cover: branchCover ?? pictures.cover_url,
+    coverIsBranch: branchCover !== null,
+    logo: pictures.logo_url,
+    cuisines: profile.cuisines.filter((c) => c.selected).map((c) => c.name),
+    district: profile.districts.find((d) => d.id === profile.branches.find((b) => b.id === previewBranch?.id)?.district_id)?.name ?? profile.city?.name ?? "",
+    rating: profile.rating,
+    offers: offers.filter((o) => o.live_now).map((o) => o.customer_text.headline),
+    categories: sections.map((c) => c.name),
+    section: sections[0] ? { name: sections[0].name, count: sections[0].items.length } : null,
+    dishes: (sections[0]?.items ?? []).slice(0, 3).map((i) => ({
+      id: i.id,
+      name: i.name,
+      description: i.description ?? null,
+      price_centimes: i.effective_price_centimes,
+      image: i.image_variants?.thumb ?? i.image_url ?? null,
+    })),
+    currency: menu?.branch?.currency ?? profile.currency,
+  };
+  const saved = JSON.stringify([live.cover, live.logo, live.cuisines, profile.tags.filter((c) => c.selected).map((c) => c.code)]);
+
   return (
-    <>
+    <ListingDraftProvider saved={saved}>
       <PageHeader title={t("listing.pageTitle")} detail={t("listing.pageDetail", { restaurant: restaurant.name })} />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_21rem] [&>*]:min-w-0">
@@ -56,7 +93,7 @@ export default async function ListingPage() {
             size: Math.round(pictures.limits.max_kilobytes / 1024),
           })}
         </p>
-        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]">
           <PictureSlot
             label={t("pictures.cover")}
             url={pictures.cover_url}
@@ -67,6 +104,7 @@ export default async function ListingPage() {
             upload={uploadRestaurantPicture}
             remove={removeRestaurantPicture}
             hidden={{ restaurant: restaurant.id, kind: "cover" }}
+            draftKind="cover"
           />
           <PictureSlot
             label={t("pictures.logo")}
@@ -77,6 +115,7 @@ export default async function ListingPage() {
             upload={uploadRestaurantPicture}
             remove={removeRestaurantPicture}
             hidden={{ restaurant: restaurant.id, kind: "logo" }}
+            draftKind="logo"
           />
         </div>
         {pictures.branches.length > 1 && (
@@ -109,8 +148,8 @@ export default async function ListingPage() {
       <Card title={t("listing.howListed")}>
         <ActionForm action={saveListing} submitLabel={t("common.save")} className="space-y-4 text-sm">
           <input type="hidden" name="restaurant" value={restaurant.id} />
-          <LimitedChoices name="cuisines" legend={t("listing.cuisines", { max: profile.limits.cuisines })} max={profile.limits.cuisines} options={profile.cuisines} />
-          <LimitedChoices name="tags" tone="info" legend={t("listing.tags", { max: profile.limits.tags })} max={profile.limits.tags} options={profile.tags} />
+          <LimitedChoices draft="cuisines" name="cuisines" legend={t("listing.cuisines", { max: profile.limits.cuisines })} max={profile.limits.cuisines} options={profile.cuisines} />
+          <LimitedChoices draft="tags" name="tags" tone="info" legend={t("listing.tags", { max: profile.limits.tags })} max={profile.limits.tags} options={profile.tags} />
         </ActionForm>
       </Card>
 
@@ -138,96 +177,13 @@ export default async function ListingPage() {
 
       </div>
 
-      <AppPreview
-        title={t("listing.preview")}
-        name={restaurant.name}
-        cover={pictures.cover_url}
-        logo={pictures.logo_url}
-        cuisines={profile.cuisines.filter((c) => c.selected).map((c) => c.name)}
-        tags={profile.tags.filter((c) => c.selected).map((c) => c.name)}
-        rating={profile.rating.average}
-        district={profile.districts.find((d) => d.id === profile.branches.find((b) => b.id === branch.id)?.district_id)?.name ?? profile.city?.name ?? ""}
-        noRating={t("listing.newOnTastyLife")}
+      <ListingPreview
+        live={live}
+        allCuisines={profile.cuisines.map((c) => ({ code: c.code, name: c.name }))}
         ratingLine={profile.rating.average === null ? t("listing.noRatingYet") : t("listing.ratingLine", { average: profile.rating.average.toFixed(1), count: profile.rating.count })}
-        hint={t("listing.previewHint")}
       />
       </div>
-    </>
-  );
-}
-
-/**
- * The restaurant's card as customers see it in the app, drawn from what is
- * saved now (pictures as backgrounds, so the page's own pictures stay the
- * only images on it).
- */
-function AppPreview({
-  title,
-  name,
-  cover,
-  logo,
-  cuisines,
-  tags,
-  rating,
-  district,
-  noRating,
-  ratingLine,
-  hint,
-}: {
-  title: string;
-  name: string;
-  cover: string | null;
-  logo: string | null;
-  cuisines: string[];
-  tags: string[];
-  rating: number | null;
-  district: string;
-  noRating: string;
-  ratingLine: string;
-  hint: string;
-}) {
-  return (
-    <aside aria-label={title} className="rounded-panel border bg-surface p-5 xl:sticky xl:top-[calc(var(--tl-topbar-height)+1.5rem)]">
-      <h2 className="text-center text-sm font-semibold text-ink-muted">{title}</h2>
-      <div className="mx-auto mt-3 w-[17rem] rounded-[2.5rem] border-[6px] border-[#1f1a14] bg-[#1f1a14] shadow-xl">
-        <div className="overflow-hidden rounded-[1.8rem] bg-[#fcf9f8] text-[#1c1b1b]">
-          <div
-            aria-hidden="true"
-            className="relative h-40 bg-[linear-gradient(135deg,#3a2410,#ff9930)] bg-cover bg-center"
-            style={cover ? { backgroundImage: `url("${cover}")` } : undefined}
-          >
-            <span
-              className="absolute -bottom-6 left-4 inline-flex h-12 w-12 items-center justify-center rounded-xl border-2 border-white bg-[#1f1a14] bg-cover bg-center text-sm font-bold text-[#ff9930] shadow"
-              style={logo ? { backgroundImage: `url("${logo}")` } : undefined}
-            >
-              {logo ? "" : name.slice(0, 2).toUpperCase()}
-            </span>
-          </div>
-          <div className="px-4 pb-5 pt-8">
-            <p className="text-[0.95rem] font-bold leading-tight">{name}</p>
-            <p className="mt-0.5 text-[0.7rem] text-[#6b6b6b]">{[cuisines.join(", "), district].filter(Boolean).join(" · ")}</p>
-            <div className="mt-3 flex gap-1.5 text-[0.65rem]">
-              <span className="rounded-lg bg-[#f0edec] px-2 py-1 font-semibold">{rating === null ? noRating : `★ ${rating.toFixed(1)}`}</span>
-              {tags.slice(0, 2).map((tag) => (
-                <span key={tag} className="rounded-lg bg-[#fff1e2] px-2 py-1 font-semibold text-[#895100]">
-                  {tag}
-                </span>
-              ))}
-            </div>
-            <div className="mt-4 space-y-2" aria-hidden="true">
-              {[0, 1].map((i) => (
-                <div key={i} className="flex items-center gap-2 rounded-xl bg-white p-2 shadow-sm">
-                  <span className="h-1.5 flex-1 rounded-full bg-[#ebe7e7]" />
-                  <span className="h-9 w-9 rounded-lg bg-[radial-gradient(circle_at_35%_35%,#fff3e2,#e9b98a)]" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-      <p className="mt-4 text-sm font-semibold text-ink">{ratingLine}</p>
-      <p className="mt-1 text-xs text-ink-subtle">{hint}</p>
-    </aside>
+    </ListingDraftProvider>
   );
 }
 
@@ -244,7 +200,10 @@ function PictureSlot({
   upload,
   remove,
   hidden,
+  draftKind = null,
 }: {
+  /** The restaurant's cover or logo: shown in the preview once chosen. */
+  draftKind?: "cover" | "logo" | null;
   label: string;
   url: string | null;
   wide?: boolean;
@@ -268,13 +227,7 @@ function PictureSlot({
       )}
       <ActionForm action={upload} submitLabel={uploadLabel} quiet>
         {fields}
-        <input
-          type="file"
-          name="image"
-          accept="image/jpeg,image/png,image/webp"
-          aria-label={label}
-          className="w-full max-w-full text-xs text-ink-muted file:mr-2 file:min-h-9 file:cursor-pointer file:rounded-control file:border file:border-line-strong file:bg-surface file:px-3 file:text-sm file:font-bold file:text-ink"
-        />
+        <DraftPictureInput kind={draftKind} label={label} className="w-full max-w-full text-xs text-ink-muted file:mr-2 file:min-h-9 file:cursor-pointer file:rounded-control file:border file:border-line-strong file:bg-surface file:px-3 file:text-sm file:font-bold file:text-ink" />
       </ActionForm>
       {url && (
         <ActionForm action={remove} submitLabel={removeLabel} quiet>

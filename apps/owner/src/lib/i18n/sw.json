@@ -1537,5 +1537,13 @@
   "order.changeReason.unreachable": "Hapatikani",
   "order.changeReason.wrong_way": "Anaenda njia isiyo sahihi",
   "order.changeReason.behaviour": "Tabia",
-  "order.changeReason.other": "Nyingine"
+  "order.changeReason.other": "Nyingine",
+  "listing.liveNow": "Sasa hivi",
+  "listing.withChanges": "Pamoja na mabadiliko yako",
+  "listing.notSavedYet": "Bado haijahifadhiwa: wateja bado wanaona « Sasa hivi ».",
+  "listing.upToDate": "Wateja wanaona hivi sasa.",
+  "listing.previewSaveHint": "Bonyeza Hifadhi katika kila sehemu kuichapisha. Muda na ada ya usafirishaji hutegemea anwani ya kila mteja.",
+  "listing.previewMenu": "Menyu",
+  "listing.previewInfo": "Maelezo",
+  "listing.previewNoDishes": "Vyakula unavyoongeza kwenye menyu vinaonekana hapa."
 }
