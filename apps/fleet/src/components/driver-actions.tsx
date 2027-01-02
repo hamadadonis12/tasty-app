@@ -688,7 +688,7 @@ export function DriverHeaderActions({ driverId, name, phone, paused, canLetGo = 
           {t("drivers.resume")}
         </button>
       ) : (
-        <button type="button" className="btn-red" onClick={() => setSheet("pause")}>
+        <button type="button" className="btn-red-line" onClick={() => setSheet("pause")}>
           {t("drivers.pauseDriver")}
         </button>
       )}
