@@ -121,7 +121,7 @@ export function StoreStatus({
   }[state];
   const button = (
     <>
-      <span className={`inline-flex h-9 min-w-0 items-center gap-2 rounded-full px-3 text-xs font-bold ${pill}`}>
+      <span className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-bold ${pill}`}>
         <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${DOT[state]}`} />
         <span className="truncate">{label}</span>
       </span>
