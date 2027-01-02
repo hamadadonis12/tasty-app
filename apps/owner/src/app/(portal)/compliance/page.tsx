@@ -9,6 +9,7 @@ import { ownedRestaurants } from "@/lib/session";
 import { acceptContract, uploadDocument } from "./actions";
 import { PayoutForm } from "./payout-form";
 import { percent, type Compliance, type DocumentSlot } from "./types";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -223,7 +224,7 @@ function DocumentRow({
         ) : (
           <label className="block">
             <span className="text-black/65">{t("compliance.expiresField")}</span>
-            <input type="date" name="expires_on" className={input} />
+            <DateField  name="expires_on" className={input} />
           </label>
         )}
       </ActionForm>

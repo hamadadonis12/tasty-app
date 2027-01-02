@@ -12,6 +12,7 @@ import { PhoneIcon, UploadIcon } from "./icons";
 import { useLocale, useT } from "./i18n";
 import { Avatar } from "./kit";
 import { Notice, ReasonForm, Sheet } from "./sheet";
+import { DateField } from "@/components/date-time-fields";
 
 /**
  * "Add a driver", the approved design's drawer in three steps: details,
@@ -460,7 +461,7 @@ export function SendPaper({ driverId, open = false }: { driverId: string; open?:
         </label>
         <label className="field">
           {t("drivers.paperEnds")}
-          <input name="expires_on" type="date" className="input" />
+          <DateField name="expires_on"  className="input" />
         </label>
         <Notice result={result} />
         <button type="submit" className="btn btn-primary" disabled={pending}>

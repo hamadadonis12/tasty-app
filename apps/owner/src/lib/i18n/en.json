@@ -1568,5 +1568,9 @@
   "listing.look.greyedDetail": "Your page fades, with a card saying when you open.",
   "listing.look.busyBannerDetail": "A line saying orders take longer. Customers can still order.",
   "listing.look.badgeDetail": "Only a small busy badge by your name. Customers can still order.",
-  "listing.seeMenu": "See the menu"
+  "listing.seeMenu": "See the menu",
+  "hours.timezoneNow": "All times are Kinshasa time. It is {now} there now.",
+  "hours.nextDay": "next day",
+  "hours.overlapNextDay": "{day}'s late shift runs past the start of {next}'s first shift. Check the times.",
+  "money.earlierShort": "+ earlier orders"
 }

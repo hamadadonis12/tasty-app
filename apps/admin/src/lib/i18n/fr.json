@@ -4077,5 +4077,6 @@
   "needs.next.documents": "Rappelez aux livreurs d'envoyer de nouveaux papiers",
   "needs.next.noCommission": "Définissez leur commission sur la page Finances",
   "needs.next.cashLimit": "Demandez-leur de remettre l'argent avant de nouvelles commandes",
-  "fleets.tastylifeDrivers": "Tous les livreurs TastyLife de cette ville apparaissent ici et dans son portail logistique. Pour retirer un livreur, déplacez-le vers une société de livraison."
+  "fleets.tastylifeDrivers": "Tous les livreurs TastyLife de cette ville apparaissent ici et dans son portail logistique. Pour retirer un livreur, déplacez-le vers une société de livraison.",
+  "setup.step.compliance": "Documents, contrat et compte de paiement"
 }

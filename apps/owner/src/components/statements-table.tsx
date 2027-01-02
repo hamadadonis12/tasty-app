@@ -70,8 +70,12 @@ export function StatementsTable({ rows }: { rows: StatementRow[] }) {
                   </button>
                   {/* Older orders no earlier statement had are paid here too (QA S1). */}
                   {row.earlier && (
-                    <span className="mt-0.5 block min-w-[12rem] max-w-[16rem] text-[0.8125rem] text-ink-subtle" data-testid="statement-earlier">
-                      {row.earlier}
+                    <span className="mt-1 block" data-testid="statement-earlier" title={row.earlier}>
+                      {/* A short chip keeps the row one line high; the full note is in the statement panel. */}
+                      <span aria-hidden="true" className="inline-flex rounded-full bg-black/5 px-2 py-0.5 text-xs font-semibold text-ink-muted">
+                        {t("money.earlierShort")}
+                      </span>
+                      <span className="sr-only">{row.earlier}</span>
                     </span>
                   )}
                 </td>

@@ -11,6 +11,7 @@ import { findProblems, newKey, toPayload, toShifts, type Shift } from "@/lib/hou
 import { useIntentKey } from "@/lib/intent-key";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { TimeField } from "@/components/date-time-fields";
 
 /**
  * The week, behind one Save.
@@ -44,6 +45,15 @@ export function HoursEditor({
   const original = useMemo(() => JSON.stringify(toPayload(toShifts(hours))), [hours]);
   const dirty = JSON.stringify(toPayload(shifts)) !== original;
   const problems = findProblems(shifts);
+  // A shift that ends after midnight runs into the next morning. Said out loud
+  // ("next day"), and flagged when it runs into the next day's first shift.
+  const overnight = (x: Shift) => !!x.opens_at && !!x.closes_at && x.closes_at <= x.opens_at;
+  const overlaps = WEEKDAYS.map((_, weekday) => {
+    const late = shifts.filter((x) => x.weekday === weekday && overnight(x)).map((x) => x.closes_at);
+    const next = shifts.filter((x) => x.weekday === (weekday + 1) % 7 && x.opens_at).map((x) => x.opens_at).sort()[0];
+    return late.some((end) => next !== undefined && end > next) ? weekday : -1;
+  }).filter((d) => d >= 0);
+  const now = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Kinshasa", weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 
   function change(key: string, field: "opens_at" | "closes_at", value: string) {
     intent.done();
@@ -86,6 +96,9 @@ export function HoursEditor({
 
   return (
     <div data-unsaved={dirty ? "true" : "false"} className="space-y-3">
+      <p className="text-xs text-ink-muted" suppressHydrationWarning>
+        {t("hours.timezoneNow", { now })}
+      </p>
       <ul className="space-y-3">
         {WEEKDAYS.map((_, weekday) => {
           const day = shifts.filter((s) => s.weekday === weekday);
@@ -97,21 +110,20 @@ export function HoursEditor({
                 {day.length === 0 && <span className="pt-3 text-xs text-black/60">{t("hours.closed")}</span>}
                 {day.map((shift) => (
                   <div key={shift.key} className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="time"
+                    <TimeField
                       aria-label={t("hours.opensAt", { day: dayName(weekday) })}
                       value={shift.opens_at}
                       onChange={(event) => change(shift.key, "opens_at", event.target.value)}
                       className={inputClass}
                     />
                     <span className="text-black/60">{t("hours.to")}</span>
-                    <input
-                      type="time"
+                    <TimeField
                       aria-label={t("hours.closesAt", { day: dayName(weekday) })}
                       value={shift.closes_at}
                       onChange={(event) => change(shift.key, "closes_at", event.target.value)}
                       className={inputClass}
                     />
+                    {overnight(shift) && <span className="rounded-full bg-black/5 px-2 py-0.5 text-xs font-semibold text-ink-muted">{t("hours.nextDay")}</span>}
                     <button
                       type="button"
                       onClick={() => remove(shift.key)}
@@ -133,6 +145,14 @@ export function HoursEditor({
           );
         })}
       </ul>
+
+      {overlaps.length > 0 && (
+        <ul role="status" className="space-y-1 text-sm text-amber-800">
+          {overlaps.map((weekday) => (
+            <li key={`overlap-${weekday}`}>{t("hours.overlapNextDay", { day: dayName(weekday), next: dayName((weekday + 1) % 7) })}</li>
+          ))}
+        </ul>
+      )}
 
       {problems.length > 0 && (
         <ul role="alert" className="space-y-1 text-sm text-red-800">

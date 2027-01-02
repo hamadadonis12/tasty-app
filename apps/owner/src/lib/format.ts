@@ -89,6 +89,13 @@ export function shortDate(iso: string | null | undefined, locale: Locale = "fr")
   return new Date(iso).toLocaleDateString(INTL[locale], { timeZone: BUSINESS_TIME_ZONE });
 }
 
+/** "21 Dec": a period edge without the year, so a statement row stays one line. */
+export function dayMonth(iso: string | null | undefined, locale: Locale = "fr"): string {
+  if (!iso) return "—";
+
+  return new Date(iso).toLocaleDateString(INTL[locale], { day: "numeric", month: "short", timeZone: BUSINESS_TIME_ZONE });
+}
+
 /** How long ago, for a freshness badge. */
 const NEVER: Record<Locale, string> = { fr: "jamais", en: "never", ln: "soko moke te", sw: "kamwe", lua: "nansha kakese to" };
 

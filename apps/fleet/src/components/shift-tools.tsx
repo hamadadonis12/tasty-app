@@ -8,6 +8,7 @@ import { useIntentKey } from "@/lib/intent-key";
 import { PlusIcon } from "./icons";
 import { useT } from "./i18n";
 import { Notice, Sheet } from "./sheet";
+import { DateField, TimeField } from "@/components/date-time-fields";
 
 /** A local day and time in the fleet's city, as an ISO time with that city's offset. */
 function cityTime(date: string, time: string, timeZone: string): string {
@@ -87,16 +88,16 @@ export function BookShiftButton({ date, timezone, drivers }: { date: string; tim
           </label>
           <label className="field">
             {t("shifts.date")}
-            <input name="date" type="date" className="input" required defaultValue={date} />
+            <DateField name="date"  className="input" required defaultValue={date} />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="field">
               {t("shifts.from")}
-              <input name="from" type="time" className="input" required defaultValue="18:00" step={900} />
+              <TimeField name="from"  className="input" required defaultValue="18:00" step={900} />
             </label>
             <label className="field">
               {t("shifts.to")}
-              <input name="to" type="time" className="input" required defaultValue="22:00" step={900} />
+              <TimeField name="to"  className="input" required defaultValue="22:00" step={900} />
             </label>
           </div>
           <Notice result={result} />

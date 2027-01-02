@@ -4077,5 +4077,6 @@
   "needs.next.documents": "Wakumbushe madereva watume nyaraka mpya",
   "needs.next.noCommission": "Weka kamisheni yao kwenye ukurasa wa Fedha",
   "needs.next.cashLimit": "Waombe walete pesa kabla ya maagizo mapya",
-  "fleets.tastylifeDrivers": "Kila dereva wa TastyLife katika mji huu anaonekana hapa na kwenye portal yake ya usafirishaji. Kumtoa dereva, mhamishie kampuni ya usafirishaji."
+  "fleets.tastylifeDrivers": "Kila dereva wa TastyLife katika mji huu anaonekana hapa na kwenye portal yake ya usafirishaji. Kumtoa dereva, mhamishie kampuni ya usafirishaji.",
+  "setup.step.compliance": "Nyaraka, mkataba na akaunti ya malipo"
 }

@@ -6,6 +6,7 @@ import { deleteFeeRule, previewBusyRule, saveBusyRule, saveFeeRule, saveTaxRate 
 import type { BusyFeeRule, FeeRule, Pricing, TaxRate } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 import { PageHeader, ActionPanel } from "@/components/page";
+import { DateTimeField, TimeField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -145,7 +146,7 @@ export default async function PricingPage() {
           </label>
           <label className="text-sm">
             {t("pricing.busy.previewAt")}
-            <input name="preview_at" type="datetime-local" className={box} />
+            <DateTimeField name="preview_at"  className={box} />
             <span className="text-xs text-black/60">{t("pricing.busy.previewAtHelp")}</span>
           </label>
           <label className="text-sm">
@@ -318,11 +319,11 @@ function BusyRuleFields({ rule, cities, t }: { rule: BusyFeeRule | null; cities:
       </fieldset>
       <label className="text-sm">
         {t("pricing.busy.from")}
-        <input name="starts_at" type="time" defaultValue={rule?.starts_at ?? "11:30"} className={box} />
+        <TimeField name="starts_at"  defaultValue={rule?.starts_at ?? "11:30"} className={box} />
       </label>
       <label className="text-sm">
         {t("pricing.busy.until")}
-        <input name="ends_at" type="time" defaultValue={rule?.ends_at ?? "14:00"} className={box} />
+        <TimeField name="ends_at"  defaultValue={rule?.ends_at ?? "14:00"} className={box} />
         <span className="text-xs text-black/60">{t("pricing.busy.untilHelp")}</span>
       </label>
       <label className="text-sm">

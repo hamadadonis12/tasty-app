@@ -9,6 +9,7 @@ import { EMPTY_FIELDS, draftFrom, fieldsFrom, offerActions, type OfferFields } f
 import { previewOffer, saveOffer, setOfferState } from "@/lib/portal-actions";
 import { OFFER_KINDS, OFFER_SCOPES, type CustomerText, type Offer } from "@/lib/portal-types";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { DateTimeField, TimeField } from "@/components/date-time-fields";
 
 const INPUT = "min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm";
 const LABEL = "block text-sm font-medium";
@@ -227,11 +228,11 @@ export function OfferEditor({
               <div className="flex flex-wrap items-end gap-2">
                 <label className="text-sm">
                   {t("offers.from")}
-                  <input type="time" value={fields.from} onChange={(e) => set("from", e.target.value)} className={INPUT} />
+                  <TimeField  value={fields.from} onChange={(e) => set("from", e.target.value)} className={INPUT} />
                 </label>
                 <label className="text-sm">
                   {t("offers.to")}
-                  <input type="time" value={fields.to} onChange={(e) => set("to", e.target.value)} className={INPUT} />
+                  <TimeField  value={fields.to} onChange={(e) => set("to", e.target.value)} className={INPUT} />
                 </label>
               </div>
               <p className="text-xs text-ink-muted">{t("offers.happyHoursHint")}</p>
@@ -244,14 +245,14 @@ export function OfferEditor({
             <label htmlFor={id("starts")} className={LABEL}>
               {t("offers.startsAt")}
             </label>
-            <input id={id("starts")} type="datetime-local" value={fields.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={INPUT} />
+            <DateTimeField id={id("starts")}  value={fields.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={INPUT} />
             <span className={HINT}>{t("offers.startsHint")}</span>
           </div>
           <div>
             <label htmlFor={id("ends")} className={LABEL}>
               {t("offers.endsAt")}
             </label>
-            <input id={id("ends")} type="datetime-local" value={fields.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={INPUT} />
+            <DateTimeField id={id("ends")}  value={fields.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={INPUT} />
             <span className={HINT}>{t("offers.endsHint")}</span>
           </div>
           <div>

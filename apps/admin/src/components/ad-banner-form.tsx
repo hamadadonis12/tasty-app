@@ -8,6 +8,7 @@ import { createBanner, dishesFor, updateBanner, type AdResult } from "@/lib/ad-a
 import { toKinshasaInput } from "@/lib/kinshasa-time";
 import { SCREEN_NAMES, type AdBanner, type AdMeta, type TargetType } from "@/lib/ad-types";
 import { useKeptForm } from "@/components/action-form";
+import { DateTimeField } from "@/components/date-time-fields";
 
 export type AdFormChoices = AdMeta & {
   cities: { id: string; name: string; zones: { id: string; name: string }[] }[];
@@ -164,11 +165,11 @@ export function AdBannerForm({ choices, banner }: { choices: AdFormChoices; bann
 
       <label className="flex flex-col text-xs">
         <span className="text-black/65">{t("ads.startsAt")}</span>
-        <input type="datetime-local" name="starts_at" required defaultValue={toKinshasaInput(banner?.starts_at ?? null)} className={input} />
+        <DateTimeField  name="starts_at" required defaultValue={toKinshasaInput(banner?.starts_at ?? null)} className={input} />
       </label>
       <label className="flex flex-col text-xs">
         <span className="text-black/65">{t("ads.endsAt")}</span>
-        <input type="datetime-local" name="ends_at" defaultValue={toKinshasaInput(banner?.ends_at ?? null)} className={input} />
+        <DateTimeField  name="ends_at" defaultValue={toKinshasaInput(banner?.ends_at ?? null)} className={input} />
         <span className="mt-1 text-black/55">{t("ads.timesNote")}</span>
       </label>
       <label className="flex flex-col text-xs">

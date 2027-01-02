@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { SignOutButton } from "@/components/sign-out-button";
 import { TwoFactorDisable, TwoFactorSetup } from "@/components/two-factor-setup";
@@ -18,6 +19,9 @@ export default async function SecurityPage() {
   const t = await getT();
   const user = await currentUser();
   const enabled = user?.two_factor_enabled === true;
+  // Only the forced setup stays outside the console; everyone else manages
+  // their sign-in from the console page.
+  if (!(user?.two_factor_required && !enabled)) redirect("/account-security");
 
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-10">

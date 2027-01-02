@@ -6,6 +6,7 @@ import { updatePromotion } from "@/lib/actions";
 import { toKinshasaInput } from "@/lib/kinshasa-time";
 import { useT } from "@/components/i18n-provider";
 import { useKeptForm } from "@/components/action-form";
+import { DateTimeField } from "@/components/date-time-fields";
 
 /**
  * Change a running or scheduled promotion's priority and dates (audit AP-13).
@@ -51,18 +52,16 @@ export function PromotionEdit({
         </label>
         <label className="block">
           {t("promotions.startsAt")}
-          <input
+          <DateTimeField
             name="starts_at"
-            type="datetime-local"
             defaultValue={toKinshasaInput(startsAt)}
             className="mt-1 block rounded-lg border border-black/20 px-2 py-1"
           />
         </label>
         <label className="block">
           {t("promotions.endsAt")}
-          <input
+          <DateTimeField
             name="ends_at"
-            type="datetime-local"
             defaultValue={toKinshasaInput(endsAt)}
             className="mt-1 block rounded-lg border border-black/20 px-2 py-1"
           />

@@ -17,6 +17,7 @@ import { ErrorPanel, Pill } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
 import { ConfirmButton } from "@/components/confirm-button";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { TimeField } from "@/components/date-time-fields";
 
 type Result = { ok: boolean; message: string | null };
 
@@ -265,8 +266,7 @@ function MenuCard({
                   </option>
                 ))}
               </select>
-              <input
-                type="time"
+              <TimeField
                 aria-label={t("menus.from")}
                 disabled={!canEdit}
                 value={w.starts_at}
@@ -274,8 +274,7 @@ function MenuCard({
                 className="min-h-11 rounded-control border border-line-strong bg-surface px-3"
               />
               <span className="text-ink-subtle">{t("hours.to")}</span>
-              <input
-                type="time"
+              <TimeField
                 aria-label={t("menus.until")}
                 disabled={!canEdit}
                 value={w.ends_at}

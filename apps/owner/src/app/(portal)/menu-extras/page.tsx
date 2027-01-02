@@ -9,6 +9,7 @@ import { getT } from "@/lib/i18n/server";
 import type { ModifierGroup } from "@/lib/types";
 import type { MessageKey, Translator } from "@/lib/i18n/translate";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
+import { TimeField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -303,8 +304,8 @@ function ServingTimesForm({
           </label>
         ))}
       </fieldset>
-      <input type="time" name="starts_at" defaultValue={first?.starts_at ?? "07:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.from")} />
-      <input type="time" name="ends_at" defaultValue={first?.ends_at ?? "11:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.until")} />
+      <TimeField  name="starts_at" defaultValue={first?.starts_at ?? "07:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.from")} />
+      <TimeField  name="ends_at" defaultValue={first?.ends_at ?? "11:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.until")} />
     </ActionForm>
   );
 }

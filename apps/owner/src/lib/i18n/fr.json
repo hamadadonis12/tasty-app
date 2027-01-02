@@ -1568,5 +1568,9 @@
   "listing.look.greyedDetail": "Votre page s'estompe, avec une carte qui dit quand vous ouvrez.",
   "listing.look.busyBannerDetail": "Une ligne dit que les commandes prennent plus de temps. Les clients peuvent commander.",
   "listing.look.badgeDetail": "Seulement un petit badge à côté du nom. Les clients peuvent commander.",
-  "listing.seeMenu": "Voir le menu"
+  "listing.seeMenu": "Voir le menu",
+  "hours.timezoneNow": "Toutes les heures sont à l'heure de Kinshasa. Il y est {now}.",
+  "hours.nextDay": "lendemain",
+  "hours.overlapNextDay": "Le service tardif du {day} dépasse le début du premier service du {next}. Vérifiez les heures.",
+  "money.earlierShort": "+ commandes antérieures"
 }

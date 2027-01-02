@@ -1568,5 +1568,9 @@
   "listing.look.greyedDetail": "Lokasa na yo ekomi pɛmbɛ-pɛmbɛ, na kati moko oyo elobi ntango okofungola.",
   "listing.look.busyBannerDetail": "Molɔngɔ moko elobi ete ba-commande ekoumela. Bakiliya bakoki kaka kotinda.",
   "listing.look.badgeDetail": "Kaka elembo moke pembeni ya nkombo. Bakiliya bakoki kaka kotinda.",
-  "listing.seeMenu": "Tala menu"
+  "listing.seeMenu": "Tala menu",
+  "hours.timezoneNow": "Ngonga nyonso ezali ya Kinshasa. Sikoyo ezali {now}.",
+  "hours.nextDay": "mokolo oyo elandi",
+  "hours.overlapNextDay": "Mosala ya butu ya {day} eleki ebandeli ya mosala ya liboso ya {next}. Tala lisusu ngonga.",
+  "money.earlierShort": "+ commandes ya kala"
 }

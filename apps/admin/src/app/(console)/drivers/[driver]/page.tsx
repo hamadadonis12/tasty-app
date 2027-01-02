@@ -15,6 +15,7 @@ import { mayRevealPhone } from "@/lib/contact";
 import { currentUser } from "@/lib/session";
 import { PageHeader, SummaryCard } from "@/components/page";
 import { Tabs } from "@/components/tabs";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -133,8 +134,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                                 <input type="hidden" name="decision" value="approved" />
                                 <label className="text-xs">
                                   {t("documents.expires")}
-                                  <input
-                                    type="date"
+                                  <DateField
                                     name="expires_on"
                                     defaultValue={doc.expires_on ?? ""}
                                     className="mt-1 block rounded-xl border border-black/15 bg-surface px-2 py-1 text-sm"
@@ -478,8 +478,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                                 <input type="hidden" name="decision" value="approved" />
                                 <label className="text-xs">
                                   {t("documents.expires")}
-                                  <input
-                                    type="date"
+                                  <DateField
                                     name="expires_on"
                                     defaultValue={doc.expires_on ?? ""}
                                     className="mt-1 block rounded-xl border border-black/15 bg-surface px-2 py-1 text-sm"

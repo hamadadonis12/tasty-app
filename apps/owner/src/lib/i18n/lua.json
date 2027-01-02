@@ -1568,5 +1568,9 @@
   "listing.look.greyedDetail": "Dibeji diebe didi dipola, ne kâte udi wamba padiwu wabuluka.",
   "listing.look.busyBannerDetail": "Mulongo udi wamba ne bintu bidi bikengela tshikondo. Bakiliya badi mua kutuma.",
   "listing.look.badgeDetail": "Anu tshimanyinu tshikese ku luseke lua dîna. Bakiliya badi mua kutuma.",
-  "listing.seeMenu": "Tangila menu"
+  "listing.seeMenu": "Tangila menu",
+  "hours.timezoneNow": "Mêba onso adi a Kinshasa. Mpindieu mbu {now}.",
+  "hours.nextDay": "dituku dilonda",
+  "hours.overlapNextDay": "Mudimu wa butuku wa {day} udi upita mbangilu wa mudimu wa kumpala wa {next}. Tangila mêba kabidi.",
+  "money.earlierShort": "+ mitumina ya kale"
 }

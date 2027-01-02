@@ -10,6 +10,7 @@ import { BUSINESS_TIME_ZONE, intlTag, shortMoney, waitLength } from "@/lib/forma
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { compare } from "@/lib/overview";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -151,11 +152,11 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
           <input type="hidden" name="period" value="custom" />
           <label className="flex flex-col gap-1 font-semibold">
             {t("fb.from")}
-            <input type="date" name="from" defaultValue={b.from.slice(0, 10)} className="tl-search h-10 rounded-xl px-3" />
+            <DateField  name="from" defaultValue={b.from.slice(0, 10)} className="tl-search h-10 rounded-xl px-3" />
           </label>
           <label className="flex flex-col gap-1 font-semibold">
             {t("fb.to")}
-            <input type="date" name="to" defaultValue={b.to.slice(0, 10)} className="tl-search h-10 rounded-xl px-3" />
+            <DateField  name="to" defaultValue={b.to.slice(0, 10)} className="tl-search h-10 rounded-xl px-3" />
           </label>
           <button type="submit" className="tl-btn-quiet !h-10 !rounded-xl">
             {t("fb.show")}

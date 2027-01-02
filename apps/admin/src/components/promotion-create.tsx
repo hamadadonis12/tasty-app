@@ -7,6 +7,7 @@ import { Card, ErrorPanel } from "./ui";
 import type { RestaurantRow } from "@/lib/types";
 import { useT } from "@/components/i18n-provider";
 import { useKeptForm } from "@/components/action-form";
+import { DateTimeField } from "@/components/date-time-fields";
 
 const PLACEMENTS = [
   { value: "explore_featured", label: "src_c_promotion_create.explore_featured_row" },
@@ -86,10 +87,9 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
           <label htmlFor="starts_at" className="block text-sm font-medium">
             {t("promotions.startsAt")}
           </label>
-          <input
+          <DateTimeField
             id="starts_at"
             name="starts_at"
-            type="datetime-local"
             required
             className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
@@ -99,10 +99,9 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
           <label htmlFor="ends_at" className="block text-sm font-medium">
             {t("promotions.endsAt")}
           </label>
-          <input
+          <DateTimeField
             id="ends_at"
             name="ends_at"
-            type="datetime-local"
             className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>

@@ -7,6 +7,7 @@ import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { AuditEntry } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -96,10 +97,10 @@ export default async function AuditPage({
           <input name="actor" defaultValue={kept.actor ?? ""} className={filterControl} />
         </FilterField>
         <FilterField label={t("orders.from")}>
-          <input type="date" name="from" defaultValue={kept.from ?? ""} className={filterControl} />
+          <DateField  name="from" defaultValue={kept.from ?? ""} className={filterControl} />
         </FilterField>
         <FilterField label={t("orders.to")}>
-          <input type="date" name="to" defaultValue={kept.to ?? ""} className={filterControl} />
+          <DateField  name="to" defaultValue={kept.to ?? ""} className={filterControl} />
         </FilterField>
       </FilterBar>
 

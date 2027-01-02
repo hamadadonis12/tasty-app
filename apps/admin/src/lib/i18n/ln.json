@@ -4077,5 +4077,6 @@
   "needs.next.documents": "Kundolisa ba livreur batinda mikanda ya sika",
   "needs.next.noCommission": "Tia commission na bango na lokasa Finance",
   "needs.next.cashLimit": "Senga bango bapesa mbongo liboso ya ba commande ya sika",
-  "fleets.tastylifeDrivers": "Ba-livreur nyonso ya TastyLife na engumba oyo bamonanaka awa mpe na portail logistique na yango. Mpo na kolongola livreur, tinda ye na kompanyi ya livraison."
+  "fleets.tastylifeDrivers": "Ba-livreur nyonso ya TastyLife na engumba oyo bamonanaka awa mpe na portail logistique na yango. Mpo na kolongola livreur, tinda ye na kompanyi ya livraison.",
+  "setup.step.compliance": "Mikanda, kontra mpe compte ya kofuta"
 }
