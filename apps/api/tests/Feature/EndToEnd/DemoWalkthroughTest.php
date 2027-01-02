@@ -362,6 +362,30 @@ final class DemoWalkthroughTest extends TestCase
     }
 
     #[Test]
+    public function a_redeploy_keeps_what_the_owner_changed_in_the_portal(): void
+    {
+        // Jan 2027: each staging deploy re-runs this seed, and owners saw
+        // their hours, prices and words go back to the demo ones.
+        $branch = Branch::query()->where('name', 'like', '%Gombe%')->firstOrFail();
+        $branch->hours()->delete();
+        $branch->hours()->create(['weekday' => 5, 'opens_at' => '08:00:00', 'closes_at' => '05:30:00']);
+        $branch->forceFill(['preparation_minutes' => 35])->save();
+        $dish = \App\Models\MenuItem::query()->where('name', 'Cheese Burger EK')->firstOrFail();
+        $dish->forceFill(['price_centimes' => 4_000_000, 'description' => 'Owner words'])->save();
+        $restaurant = Restaurant::query()->where('slug', 'burger-lab')->firstOrFail();
+        $restaurant->forceFill(['description' => 'Our story, by the owner'])->save();
+
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame(1, $branch->hours()->count());
+        $this->assertSame('05:30', substr((string) $branch->hours()->value('closes_at'), 0, 5));
+        $this->assertSame(35, (int) $branch->fresh()->preparation_minutes);
+        $this->assertSame(4_000_000, (int) $dish->fresh()->price_centimes);
+        $this->assertSame('Owner words', $dish->fresh()->description);
+        $this->assertSame('Our story, by the owner', $restaurant->fresh()->description);
+    }
+
+    #[Test]
     public function the_demo_orders_add_up(): void
     {
         // QA item 5: TL-DEMO02 listed 62 100 FC of dishes under an 11 500 FC
