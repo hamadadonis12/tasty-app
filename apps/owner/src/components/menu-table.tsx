@@ -188,14 +188,17 @@ export function MenuTable({
                   </select>
                 </td>
                 <td className="p-2">
-                  <input
-                    aria-label={t("menuTable.priceOf", { dish: row.name })}
-                    inputMode="decimal"
-                    value={row.price}
-                    disabled={!canEditMenu}
-                    onChange={(e) => update(row.id, { price: e.target.value })}
-                    className={`${CELL} w-28 text-right tabular-nums`}
-                  />
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <input
+                      aria-label={t("menuTable.priceOf", { dish: row.name })}
+                      inputMode="decimal"
+                      value={row.price}
+                      disabled={!canEditMenu}
+                      onChange={(e) => update(row.id, { price: e.target.value })}
+                      className={`${CELL} w-28 text-right tabular-nums`}
+                    />
+                    <span aria-hidden="true" className="text-xs font-bold text-ink-muted">FC</span>
+                  </span>
                 </td>
                 <td className="p-2">
                   <select

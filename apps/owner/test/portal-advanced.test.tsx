@@ -218,7 +218,7 @@ describe("the menu table", () => {
   it("sends only what changed, and a bad price so the API names its row", () => {
     const rows = menuTable.rowsFrom(menu.categories as never);
     assert.equal(rows[0]!.imageUrl, "https://img/thumb.jpg");
-    assert.equal(rows[1]!.price, "3000.50");
+    assert.equal(rows[1]!.price, "3 000.50");
 
     const edited = rows.map((r) => (r.id === DISH ? { ...r, price: "9000" } : { ...r, price: "abc", categoryId: BURGERS }));
     assert.deepEqual(menuTable.editsBetween(rows, edited), [
@@ -231,7 +231,7 @@ describe("the menu table", () => {
   it("changes the selected dishes together", () => {
     const rows = menuTable.rowsFrom(menu.categories as never);
     const raised = menuTable.applyToSelected(rows, new Set([DISH]), { pricePercent: 10, availability: "hidden" });
-    assert.equal(raised[0]!.price, "9350");
+    assert.equal(raised[0]!.price, "9 350");
     assert.equal(raised[0]!.availability, "hidden");
     assert.equal(raised[1]!.price, rows[1]!.price);
   });
@@ -247,7 +247,7 @@ describe("the menu table", () => {
     assert.match(view.text(), /Quick edit table/);
     assert.match(view.text(), /You can change availability here/);
     const price = view.get(`input[aria-label="Price of Lab Classic"]`) as HTMLInputElement;
-    assert.equal(price.value, "8500");
+    assert.equal(price.value, "8 500");
     assert.equal(price.disabled, true);
     // No spreadsheet import for staff.
     assert.doesNotMatch(view.text(), /Download the menu/);

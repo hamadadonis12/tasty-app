@@ -5,7 +5,9 @@ import { formatFrancs, prepProblem, priceProblem, toCentimes } from "../src/lib/
 
 test("cents survive a round trip through the price box (NF-121)", () => {
   assert.equal(formatFrancs(1250), "12.50");
-  assert.equal(formatFrancs(850000), "8500");
+  assert.equal(formatFrancs(850000), "8 500");
+  assert.equal(formatFrancs(3375000), "33 750");
+  assert.equal(toCentimes(formatFrancs(3375000)), 3375000);
   assert.equal(toCentimes(formatFrancs(1250)), 1250);
   assert.equal(toCentimes("12,5"), 1250);
   assert.equal(toCentimes("8500"), 850000);
