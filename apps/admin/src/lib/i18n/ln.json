@@ -605,7 +605,7 @@
   "pricing.smallOrderThreshold": "Commande moke na nse ya (FC, soki olingi)",
   "pricing.smallOrderFee": "Frais ya commande moke (FC, soki olingi)",
   "pricing.bands": "Ba bande ya mosika (soki olingi, ezwaka esika ya ebandeli mpe cercle)",
-  "pricing.bandsHelp": "A customer pays the first band their distance fits in. Past the last band, the highest fee applies.",
+  "pricing.bandsHelp": "A customer pays the first band their distance fits in. Further than the last band, they pay the last band’s fee.",
   "pricing.activeLabel": "Ezali kosala",
   "pricing.country": "Code ya mboka",
   "pricing.city": "Engumba",

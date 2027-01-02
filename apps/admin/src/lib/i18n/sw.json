@@ -605,7 +605,7 @@
   "pricing.smallOrderThreshold": "Oda ndogo chini ya (FC, si lazima)",
   "pricing.smallOrderFee": "Ada ya oda ndogo (FC, si lazima)",
   "pricing.bands": "Bendi za umbali (si lazima, zinachukua nafasi ya msingi na pete)",
-  "pricing.bandsHelp": "A customer pays the first band their distance fits in. Past the last band, the highest fee applies.",
+  "pricing.bandsHelp": "A customer pays the first band their distance fits in. Further than the last band, they pay the last band’s fee.",
   "pricing.activeLabel": "Hai",
   "pricing.country": "Msimbo wa nchi",
   "pricing.city": "Mji",
