@@ -140,6 +140,9 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
                 </Link>
               ))}
             </nav>
+            <Link href="/finance/overview" className="inline-flex h-10 items-center rounded-xl border border-line-strong bg-surface px-4 text-[13px] font-semibold text-ink hover:bg-muted">
+              {t("fin.title")}
+            </Link>
             <a href={`/downloads/finance-overview?${exportQuery}`} className="inline-flex h-10 items-center rounded-xl bg-[var(--kit-dark)] px-4 text-[13px] font-bold text-white hover:opacity-90">
               {t("fb.export")}
             </a>
@@ -241,7 +244,7 @@ export default async function FinancePayoutsPage({ searchParams }: { searchParam
                           {r.party === "fleet" ? t("fb.companies", { count: r.companies ?? 0 }) : r.party === "driver" ? t("fb.drivers", { count: r.statements }) : t("fb.statements", { count: r.statements })}
                         </span>
                       </td>
-                      <td className="py-3 pr-3 font-bold tabular-nums">{shortMoney(r.amount_minor, cur, locale)}</td>
+                      <td className="py-3 pr-3 font-bold tabular-nums">{money(r.amount_minor, cur)}</td>
                       <td className="py-3 pr-3">{nextRun}</td>
                       <td className="py-3 pr-3">
                         {r.statements > 0 ? <Dot className="bg-[var(--k-warn-bg)] text-[var(--k-warn-text)]">{t("fb.ready")}</Dot> : <Dot className="bg-[var(--k-neutral-bg)] text-[var(--k-neutral-text)]">{t("fb.nothing")}</Dot>}

@@ -41,7 +41,7 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
       <PageHeader
         title={t("fin.title")}
         description={t("fin.period", { from: shortDateTime(data.from, locale), to: shortDateTime(data.to, locale) })}
-        breadcrumbs={[{ label: t("ops.finance"), href: "/finance" }]}
+        breadcrumbs={[{ label: t("nav.financeBoard"), href: "/finance/payouts" }]}
         actions={
           <>
             <ActionLink href={`/downloads/finance-overview?${query}`} plain>{t("fin.download")}</ActionLink>
