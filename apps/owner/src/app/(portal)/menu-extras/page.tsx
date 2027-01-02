@@ -172,13 +172,17 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
         </div>
         {categories.map((category) => (
           <div key={category.id} className="rounded-panel border bg-surface p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-[0.9375rem] font-extrabold text-ink">{category.name}</h3>
-              <span className="text-xs text-ink-muted">{t("menu.dishCount", { count: category.items.length })}</span>
-            </div>
-            <div className="mt-2">
-              <ServingTimesForm t={t} branchId={branch.id} target="categories" id={category.id} current={category.serving_times} />
-            </div>
+            <details className="group/times">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 className="text-[0.9375rem] font-extrabold text-ink">{category.name}</h3>
+                <span className="text-xs text-ink-muted">{t("menu.dishCount", { count: category.items.length })}</span>
+                <span className="min-w-0 flex-1 text-sm text-ink-muted">{servedLine(t, category.serving_times)}</span>
+                <span className="rounded-lg px-2 py-1 text-xs font-semibold text-ink hover:bg-muted group-open/times:bg-muted">{t("extras.changeTimes")}</span>
+              </summary>
+              <div className="mt-3 rounded-xl bg-muted/60 p-3">
+                <ServingTimesForm t={t} branchId={branch.id} target="categories" id={category.id} current={category.serving_times} />
+              </div>
+            </details>
             <ul className="mt-3 divide-y divide-line border-t border-line">
               {category.items.map((dish) => {
                 const marks = [
@@ -268,6 +272,14 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
 }
 
 /** Days of the week and one time range; no day ticked means "all day". */
+/** "Served whenever the branch is open" or "Served Mon, Sat 07:00 – 11:00". */
+function servedLine(t: Translator, times: ServingTime[]): string {
+  if (times.length === 0) return t("extras.servedAlways");
+  const days = [...new Set(times.map((w) => w.weekday))].sort((a, b) => a - b).map((d) => t(`extras.day.${d}` as MessageKey));
+  const first = times[0]!;
+  return t("extras.servedOn", { days: days.join(", "), from: first.starts_at.slice(0, 5), until: first.ends_at.slice(0, 5) });
+}
+
 function ServingTimesForm({
   t,
   branchId,

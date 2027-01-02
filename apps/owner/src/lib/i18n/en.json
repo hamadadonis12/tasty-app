@@ -1585,5 +1585,8 @@
   "integrations.unknown": "Could not check",
   "integrations.byBranchHint": "Each branch has its own till connection. Choose a branch at the top to set up its connection.",
   "menu.editorParts": "Parts of the dish",
-  "listing.saveAll": "Save listing"
+  "listing.saveAll": "Save listing",
+  "extras.servedAlways": "Served whenever the branch is open",
+  "extras.servedOn": "Served {days}, {from} – {until}",
+  "extras.changeTimes": "Serving times"
 }

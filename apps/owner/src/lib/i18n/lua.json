@@ -1585,5 +1585,8 @@
   "integrations.unknown": "Katuakakumbana kutangila",
   "integrations.byBranchHint": "Branche yonso idi ne connexion wayi. Sungula branche kulu bua kuyilongolola.",
   "menu.editorParts": "Bitupa bia tshiakudia",
-  "listing.saveAll": "Lama mukanda wa restora"
+  "listing.saveAll": "Lama mukanda wa restora",
+  "extras.servedAlways": "Served whenever the branch is open",
+  "extras.servedOn": "Served {days}, {from} – {until}",
+  "extras.changeTimes": "Serving times"
 }

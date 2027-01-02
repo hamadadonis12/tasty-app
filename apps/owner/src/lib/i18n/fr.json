@@ -1585,5 +1585,8 @@
   "integrations.unknown": "Vérification impossible",
   "integrations.byBranchHint": "Chaque branche a sa propre connexion de caisse. Choisissez une branche en haut pour la configurer.",
   "menu.editorParts": "Parties du plat",
-  "listing.saveAll": "Enregistrer la fiche"
+  "listing.saveAll": "Enregistrer la fiche",
+  "extras.servedAlways": "Servi dès que la succursale est ouverte",
+  "extras.servedOn": "Servi {days}, {from} – {until}",
+  "extras.changeTimes": "Heures de service"
 }
