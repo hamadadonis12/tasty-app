@@ -4118,5 +4118,18 @@
   "auditSubject.fleet_partner": "Delivery company",
   "auditSubject.promotion": "Promotion",
   "auditSubject.support_case": "Support case",
-  "auditSubject.dispute": "Dispute"
+  "auditSubject.dispute": "Dispute",
+  "pricing.edit": "Edit",
+  "pricing.editRule": "Edit {name}",
+  "pricing.editRate": "Edit {name}",
+  "pricing.summaryBase": "{base}, then {perRing} per ring of distance",
+  "pricing.summaryMax": "at most {max}",
+  "pricing.summaryBand": "up to {rings} rings: {fee}",
+  "pricing.summaryMinimum": "Minimum order {amount}",
+  "pricing.summarySmall": "{fee} extra below {below}",
+  "pricing.bandsNone": "No bands: the base fee and per-ring price apply.",
+  "pricing.bandUpTo": "Up to (rings)",
+  "pricing.bandFee": "Fee",
+  "pricing.bandRemove": "Remove",
+  "pricing.bandAdd": "Add a band"
 }

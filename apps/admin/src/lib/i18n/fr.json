@@ -4118,5 +4118,18 @@
   "auditSubject.fleet_partner": "Société de livraison",
   "auditSubject.promotion": "Promotion",
   "auditSubject.support_case": "Dossier support",
-  "auditSubject.dispute": "Litige"
+  "auditSubject.dispute": "Litige",
+  "pricing.edit": "Modifier",
+  "pricing.editRule": "Modifier {name}",
+  "pricing.editRate": "Modifier {name}",
+  "pricing.summaryBase": "{base}, puis {perRing} par anneau de distance",
+  "pricing.summaryMax": "au plus {max}",
+  "pricing.summaryBand": "jusqu’à {rings} anneaux : {fee}",
+  "pricing.summaryMinimum": "Commande minimum {amount}",
+  "pricing.summarySmall": "{fee} de plus sous {below}",
+  "pricing.bandsNone": "Aucune tranche : le prix de base et le prix par anneau s’appliquent.",
+  "pricing.bandUpTo": "Jusqu’à (anneaux)",
+  "pricing.bandFee": "Frais",
+  "pricing.bandRemove": "Retirer",
+  "pricing.bandAdd": "Ajouter une tranche"
 }
