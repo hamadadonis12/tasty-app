@@ -1558,7 +1558,7 @@
   "zones.saveVersion": "Hifadhi kama toleo jipya",
   "zones.previewFirst": "Bonyeza Onyesho kwanza, ili kukagua umbo.",
   "zones.previewTitle": "Umbo hili lingefanya nini",
-  "zones.cells": "Seli {count} ya ramani (azimio {resolution})|Seli {count} za ramani (azimio {resolution})",
+  "zones.cells": "Seli {count} ya ramani|Seli {count} za ramani",
   "zones.cellCount": "Seli {count} ya ramani inatumika|Seli {count} za ramani zinatumika",
   "zones.addressesInside": "Anwani {count} ya mteja iliyohifadhiwa ndani|Anwani {count} za wateja zilizohifadhiwa ndani",
   "zones.change": "Ikilinganishwa na toleo linalotumika: seli {added} zimeongezwa, {removed} zimeondolewa.",

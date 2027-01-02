@@ -1558,7 +1558,7 @@
   "zones.saveVersion": "Lama bu version mupiamupia",
   "zones.previewFirst": "Finya Aperçu kumpala, bua kutangila forme.",
   "zones.previewTitle": "Tshidi forme eu nemenze",
-  "zones.cells": "{count} cellule wa carte (résolution {resolution})|{count} ma cellule a carte (résolution {resolution})",
+  "zones.cells": "{count} cellule wa carte|{count} ma cellule a carte",
   "zones.cellCount": "{count} cellule wa carte udi wenza nende mudimu|{count} ma cellule a carte adi enza nawu mudimu",
   "zones.addressesInside": "{count} adresse wa client mulama munda|{count} ma adresse a ba client malama munda",
   "zones.change": "Mipetangana ne version udi wenza nende mudimu: ma cellule {added} maongela, {removed} maumbushibua.",

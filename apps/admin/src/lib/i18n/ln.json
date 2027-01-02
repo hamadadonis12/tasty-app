@@ -1558,7 +1558,7 @@
   "zones.saveVersion": "Bomba lokola version ya sika",
   "zones.previewFirst": "Finá Aperçu liboso, mpo na kotalela forme.",
   "zones.previewTitle": "Nini forme oyo ekosala",
-  "zones.cells": "{count} cellule ya carte (résolution {resolution})|{count} ba cellule ya carte (résolution {resolution})",
+  "zones.cells": "{count} cellule ya carte|{count} ba cellule ya carte",
   "zones.cellCount": "{count} cellule ya carte ezali kosalelama|{count} ba cellule ya carte ezali kosalelama",
   "zones.addressesInside": "{count} adresse ya client ebombami na kati|{count} ba adresse ya client ebombami na kati",
   "zones.change": "Ekokanisami na version oyo ezali kosalelama: ba cellule {added} ebakisami, {removed} elongolami.",
