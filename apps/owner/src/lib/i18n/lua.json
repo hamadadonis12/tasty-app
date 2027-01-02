@@ -1572,5 +1572,10 @@
   "hours.timezoneNow": "Mêba onso adi a Kinshasa. Mpindieu mbu {now}.",
   "hours.nextDay": "dituku dilonda",
   "hours.overlapNextDay": "Mudimu wa butuku wa {day} udi upita mbangilu wa mudimu wa kumpala wa {next}. Tangila mêba kabidi.",
-  "money.earlierShort": "+ mitumina ya kale"
+  "money.earlierShort": "+ mitumina ya kale",
+  "stage.cancelPanelDetail": "Mupeti neamanye diakamue.",
+  "stage.cancelWhatHappens": "Tshidi tshienzeka",
+  "stage.cancelRefundCustomer": "Bikala mupeti mufute, udi upingadibua makuta ende onso.",
+  "stage.cancelRefundRestaurant": "Bu restaurant wenu udi ubenga, makuta au adi ambushibua mu relevé udi ulonda.",
+  "stage.cancelDriverTold": "Mukumbi udi mu njila neamanye ne nebamufute bua luendu."
 }

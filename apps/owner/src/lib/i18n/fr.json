@@ -1572,5 +1572,10 @@
   "hours.timezoneNow": "Toutes les heures sont à l'heure de Kinshasa. Il y est {now}.",
   "hours.nextDay": "lendemain",
   "hours.overlapNextDay": "Le service tardif du {day} dépasse le début du premier service du {next}. Vérifiez les heures.",
-  "money.earlierShort": "+ commandes antérieures"
+  "money.earlierShort": "+ commandes antérieures",
+  "stage.cancelPanelDetail": "Le client est prévenu tout de suite.",
+  "stage.cancelWhatHappens": "Ce qui se passe",
+  "stage.cancelRefundCustomer": "Si le client a déjà payé, il est remboursé en totalité.",
+  "stage.cancelRefundRestaurant": "Comme votre restaurant annule, ce remboursement est déduit de votre prochain relevé.",
+  "stage.cancelDriverTold": "Le livreur en route est prévenu et reste payé pour la course."
 }

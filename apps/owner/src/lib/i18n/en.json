@@ -1572,5 +1572,10 @@
   "hours.timezoneNow": "All times are Kinshasa time. It is {now} there now.",
   "hours.nextDay": "next day",
   "hours.overlapNextDay": "{day}'s late shift runs past the start of {next}'s first shift. Check the times.",
-  "money.earlierShort": "+ earlier orders"
+  "money.earlierShort": "+ earlier orders",
+  "stage.cancelPanelDetail": "The customer is told straight away.",
+  "stage.cancelWhatHappens": "What happens",
+  "stage.cancelRefundCustomer": "If the customer already paid, they get all their money back.",
+  "stage.cancelRefundRestaurant": "Because your restaurant cancels, that refund is taken off your next statement.",
+  "stage.cancelDriverTold": "A driver on the way is told to stop and is still paid for the trip."
 }

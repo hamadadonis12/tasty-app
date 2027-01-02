@@ -8,6 +8,7 @@ import { ErrorPanel, FieldError } from "@/components/ui";
 import { printIfAutoPrinting } from "@/components/print-ticket";
 import { Popover } from "@/components/menus";
 import { useT } from "@/components/i18n-provider";
+import { SideSheet } from "@/components/side-sheet";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 /** The reasons the API accepts; the customer reads them translated. */
@@ -128,8 +129,11 @@ export function StageActions({
   const forward = stages.filter((stage) => stage !== "cancelled");
   const canCancel = stages.includes("cancelled");
 
-  const cancelForm = cancelling && (
-    <div className="space-y-3 rounded-xl border border-line bg-muted/50 p-4">
+  // Cancelling is its own panel over the page (it was squeezed into the
+  // timing card), and says plainly who pays the refund: the restaurant.
+  const cancelForm = (
+    <SideSheet open={cancelling} title={t("order.cancelOrder")} detail={t("stage.cancelPanelDetail")} onClose={() => setCancelling(false)}>
+    <div className="space-y-4">
       <fieldset>
         <legend className="mb-2 text-sm font-bold">{t("stage.cancelWhy")}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -171,6 +175,14 @@ export function StageActions({
         className="min-h-10 w-full rounded-control border px-3 text-sm"
       />
       <FieldError id={`cancel-note-${orderId}-error`} message={noteMissing && needsNote ? t("stage.cancelOtherMissing") : null} />
+      <div className="rounded-xl border border-line bg-muted/40 p-3 text-sm">
+        <p className="font-bold text-ink">{t("stage.cancelWhatHappens")}</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-muted">
+          <li>{t("stage.cancelRefundCustomer")}</li>
+          <li>{t("stage.cancelRefundRestaurant")}</li>
+          <li>{t("stage.cancelDriverTold")}</li>
+        </ul>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -195,6 +207,7 @@ export function StageActions({
         </button>
       </div>
     </div>
+    </SideSheet>
   );
 
   const feedback = (

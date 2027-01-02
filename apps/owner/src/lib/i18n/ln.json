@@ -1572,5 +1572,10 @@
   "hours.timezoneNow": "Ngonga nyonso ezali ya Kinshasa. Sikoyo ezali {now}.",
   "hours.nextDay": "mokolo oyo elandi",
   "hours.overlapNextDay": "Mosala ya butu ya {day} eleki ebandeli ya mosala ya liboso ya {next}. Tala lisusu ngonga.",
-  "money.earlierShort": "+ commandes ya kala"
+  "money.earlierShort": "+ commandes ya kala",
+  "stage.cancelPanelDetail": "Bakoyebisa mosombi mbala moko.",
+  "stage.cancelWhatHappens": "Nini ekosalema",
+  "stage.cancelRefundCustomer": "Soki mosombi afutaki, azongeli mbongo na ye nyonso.",
+  "stage.cancelRefundRestaurant": "Lokola restaurant na yo eboyi, mbongo yango ekolongolama na relevé na yo oyo ekoya.",
+  "stage.cancelDriverTold": "Mokumbi oyo azali na nzela bakoyebisa ye atelema, mpe bakofuta ye."
 }

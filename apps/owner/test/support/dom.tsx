@@ -108,6 +108,22 @@ export async function type(element: HTMLElement, value: string): Promise<void> {
   });
 }
 
+/** Pick an option in a <select>: React sees a change event. */
+export async function choose(element: HTMLSelectElement, value: string): Promise<void> {
+  await inAct(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(element, value);
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+/** Set a 24-hour time box (components/date-time-fields.tsx) to "HH:MM". */
+export async function setTime(box: Element, value: string): Promise<void> {
+  const [hour, minutes] = box.querySelectorAll("select");
+  const [h, m] = value.split(":");
+  await choose(hour as HTMLSelectElement, h!);
+  await choose(minutes as HTMLSelectElement, m!);
+}
+
 export async function click(element: HTMLElement): Promise<void> {
   await inAct(() => element.click());
 }

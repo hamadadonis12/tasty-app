@@ -326,8 +326,8 @@ describe("the sales report", () => {
 
     view = await render(await ReportsPage({ searchParams: Promise.resolve({ from: "2026-12-07", to: "2026-12-01" }) }));
 
-    assert.equal((view.get("#report-from") as HTMLInputElement).value, "2026-12-07");
-    assert.equal((view.get("#report-to") as HTMLInputElement).value, "2026-12-01");
+    assert.equal((view.get('input[name="from"]') as HTMLInputElement).value, "2026-12-07");
+    assert.equal((view.get('input[name="to"]') as HTMLInputElement).value, "2026-12-01");
     assert.match(view.get("#report-to-error").textContent ?? "", /on or after the start date/);
     assert.equal(view.container.querySelector('a[href^="/downloads/report"]'), null, "no download for a refused period");
   });
