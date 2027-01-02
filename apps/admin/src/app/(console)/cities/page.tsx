@@ -155,7 +155,15 @@ export default async function CitiesPage() {
         <ul className="mb-3 space-y-1 text-sm">
           {rates.current.map((r) => (
             <li key={`${r.base_currency}${r.quote_currency}`}>
-              1 {currencyName(r.base_currency)} = <span className="tabular-nums">{r.rate ? Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 }).replace(/\u202f|\u00a0/g, " ") : t("ops.noRate")}</span> {r.rate ? currencyName(r.quote_currency) : ""}
+              {r.rate ? (
+                <>
+                  1 {currencyName(r.base_currency)} = <span className="tabular-nums">{Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 }).replace(/\u202f|\u00a0/g, " ")}</span> {currencyName(r.quote_currency)}
+                </>
+              ) : (
+                <>
+                  {currencyName(r.base_currency)} → {currencyName(r.quote_currency)}: <span className="text-ink-muted">{t("ops.noRate")}</span>
+                </>
+              )}
             </li>
           ))}
         </ul>

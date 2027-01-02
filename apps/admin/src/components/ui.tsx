@@ -25,7 +25,7 @@ export function Card({
   flush?: boolean;
 }) {
   return (
-    <section data-card="" className={`rounded-2xl border border-line bg-surface ${flush ? "overflow-hidden" : "p-5 sm:p-6"}`}>
+    <section data-card={flush ? "flush" : ""} className={`rounded-2xl border border-line bg-surface ${flush ? "overflow-hidden" : "p-5 sm:p-6"}`}>
       {(title || action) && (
         <header className={`flex flex-wrap items-start justify-between gap-3 ${flush ? "border-b border-line px-4 py-3 sm:px-6" : "mb-4"}`}>
           <div className="min-w-0">
@@ -177,8 +177,8 @@ export function Table({
     <div className="max-h-[70vh] overflow-auto rounded-xl border border-line bg-surface" data-table="">
       <table className="w-full min-w-[640px] border-collapse text-[13.5px]">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="sticky top-0 z-10 bg-surface text-left text-xs font-medium text-black/60 shadow-[inset_0_-1px_0_var(--tl-border)] [&_th]:py-3 [&_th]:font-medium [&_th:first-child]:pl-3 [&_th:last-child]:pr-3">{head}</thead>
-        <tbody className="divide-y divide-line [&_td]:py-3 [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_tr:hover]:bg-muted/50">{children}</tbody>
+        <thead className="sticky top-0 z-10 bg-surface text-left text-xs font-medium text-black/60 shadow-[inset_0_-1px_0_var(--tl-border)] [&_th]:px-3 [&_th]:py-3 [&_th]:font-medium [&_th:first-child]:pl-4 [&_th:last-child]:pr-4">{head}</thead>
+        <tbody className="divide-y divide-line [&_td]:px-3 [&_td]:py-3 [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_tr:hover]:bg-muted/50">{children}</tbody>
       </table>
     </div>
   );

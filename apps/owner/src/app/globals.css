@@ -788,10 +788,12 @@ body {
 /* Tabs under a page title (the menu's pages): a line under the current one. */
 .tl-tabs {
   display: flex;
+  overflow-x: auto;
   gap: 4px;
   border-bottom: 1px solid var(--tl-border);
 }
-.tl-tabs a {
+.tl-tabs a,
+.tl-tabs button {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -803,10 +805,12 @@ body {
   margin-bottom: -1px;
   white-space: nowrap;
 }
-.tl-tabs a:hover {
+.tl-tabs a:hover,
+.tl-tabs button:hover {
   color: var(--tl-text);
 }
-.tl-tabs a[aria-current="page"] {
+.tl-tabs a[aria-current="page"],
+.tl-tabs button[aria-selected="true"] {
   color: var(--tl-text);
   font-weight: 800;
   border-bottom-color: var(--tl-text);

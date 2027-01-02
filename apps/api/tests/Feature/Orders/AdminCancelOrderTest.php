@@ -157,6 +157,13 @@ final class AdminCancelOrderTest extends TestCase
             ->assertUnprocessable();
         $this->cancel($agent, ['how_much' => 'part', 'reason_code' => 'item_unavailable', 'who_pays' => 'tastylife', 'note' => 'No amount given'])
             ->assertUnprocessable();
+
+        // After delivery the reasons are about the food, not the kitchen; a
+        // whole cancellation still takes only cancellation reasons.
+        $this->cancel($agent, ['how_much' => 'part', 'amount_minor' => 100000, 'reason_code' => 'wrong_item', 'who_pays' => 'restaurant', 'note' => 'Chicken instead of beef'])
+            ->assertOk();
+        $this->cancel($agent, ['reason_code' => 'wrong_item', 'who_pays' => 'restaurant', 'note' => 'Not a cancellation reason'])
+            ->assertUnprocessable();
     }
 
     #[Test]

@@ -156,7 +156,7 @@ export default async function PortalLayout({ children }: { children: React.React
       }}
       topLeft={
         <>
-          <span className="max-w-40 truncate text-sm font-semibold text-ink md:hidden">{restaurantName}</span>
+          <span className="min-w-0 max-w-40 truncate text-sm font-semibold text-ink md:hidden">{restaurantName}</span>
           <span className="md:hidden">
             <BranchSelector branches={branches} selected={branch.id} />
           </span>

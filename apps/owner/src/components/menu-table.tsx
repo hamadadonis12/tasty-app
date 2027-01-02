@@ -306,7 +306,7 @@ function PhotoCell({ branchId, row, canEdit, onUploaded }: { branchId: string; r
   const input = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="w-20">
+    <div className="w-24">
       {row.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
         <img src={row.imageUrl} alt={t("menu.photoAlt", { item: row.name })} className="h-12 w-12 rounded-lg object-cover" />
@@ -314,7 +314,7 @@ function PhotoCell({ branchId, row, canEdit, onUploaded }: { branchId: string; r
         <span className="block h-12 w-12 rounded-lg bg-muted" aria-hidden="true" />
       )}
       {canEdit && (
-        <label className="mt-1 block cursor-pointer text-xs underline">
+        <label className="mt-1 block cursor-pointer whitespace-nowrap text-xs font-semibold text-primary hover:underline">
           {pending ? t("common.saving") : row.imageUrl ? t("menu.changePhoto") : t("menu.addPhoto")}
           <input
             ref={input}

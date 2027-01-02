@@ -287,9 +287,15 @@ final class DemoSeeder extends Seeder
      */
     private function storefronts(array $storefronts): void
     {
+        // Only while empty: once the owner picks their own on the listing
+        // page, a redeploy leaves the choice alone.
         foreach ($storefronts as [$restaurant, $cuisines, $tags]) {
-            $restaurant->cuisines()->sync(Cuisine::whereIn('code', $cuisines)->pluck('id')->all());
-            $restaurant->tags()->sync(Tag::whereIn('code', $tags)->pluck('id')->all());
+            if (! $restaurant->cuisines()->exists()) {
+                $restaurant->cuisines()->sync(Cuisine::whereIn('code', $cuisines)->pluck('id')->all());
+            }
+            if (! $restaurant->tags()->exists()) {
+                $restaurant->tags()->sync(Tag::whereIn('code', $tags)->pluck('id')->all());
+            }
         }
     }
 
@@ -326,13 +332,15 @@ final class DemoSeeder extends Seeder
             DeliveryZoneCell::insert($chunk);
         }
 
+        $phone = '+243 82 000 00'.str_pad((string) ($branch->id % 100), 2, '0', STR_PAD_LEFT);
         $branch->forceFill([
             'delivery_zone_id' => $zone->id,
-            'district_id' => District::where('code', $commune)->value('id'),
-            'public_phone' => $phone = '+243 82 000 00'.str_pad((string) ($branch->id % 100), 2, '0', STR_PAD_LEFT),
+            // The owner's own district and phone, once set, stay on a redeploy.
+            'district_id' => $branch->getAttribute('district_id') ?? District::where('code', $commune)->value('id'),
+            'public_phone' => $branch->getAttribute('public_phone') ?? $phone,
             // The same number for drivers: staging's driver app dialled
             // +243 820 000 000 while the Info tab showed this one (report D6).
-            'contact_phone' => $phone,
+            'contact_phone' => $branch->getAttribute('public_phone') === null || $branch->getAttribute('contact_phone') === '+243820000000' ? $phone : $branch->getAttribute('contact_phone'),
         ])->save();
     }
 
@@ -351,10 +359,17 @@ final class DemoSeeder extends Seeder
 
     private function restaurant(string $name, string $slug): Restaurant
     {
-        return Restaurant::updateOrCreate(
-            ['slug' => $slug],
-            ['name' => $name, 'status' => RestaurantStatus::Active, 'description' => self::STORY[$slug] ?? $name],
-        );
+        // A re-run keeps what the owner wrote in the portal (Jan 2027: every
+        // staging deploy put the demo text back and owners saw their edits
+        // "not reflect"). Only a new demo restaurant gets the demo story.
+        $restaurant = Restaurant::firstOrNew(['slug' => $slug]);
+        $restaurant->fill(['name' => $name, 'status' => RestaurantStatus::Active]);
+        if (! $restaurant->exists) {
+            $restaurant->fill(['description' => self::STORY[$slug] ?? $name]);
+        }
+        $restaurant->save();
+
+        return $restaurant;
     }
 
     /**
@@ -424,21 +439,19 @@ final class DemoSeeder extends Seeder
 
     private function branch(Restaurant $restaurant, string $name, string $address, array $point): Branch
     {
-        $branch = Branch::updateOrCreate(
-            ['restaurant_id' => $restaurant->id, 'name' => $name],
-            [
-                'address' => $address,
-                'lat' => $point[0],
-                'lng' => $point[1],
-                'timezone' => 'Africa/Kinshasa',
-                'status' => 'active',
-                'preparation_minutes' => 20,
-                'contact_phone' => '+243820000000',
-            ],
-        );
+        $branch = Branch::firstOrNew(['restaurant_id' => $restaurant->id, 'name' => $name]);
+        $branch->fill(['lat' => $point[0], 'lng' => $point[1], 'timezone' => 'Africa/Kinshasa', 'status' => 'active']);
+        if (! $branch->exists) {
+            // The owner may change these in the portal; a re-run keeps them.
+            $branch->fill(['address' => $address, 'preparation_minutes' => 20, 'contact_phone' => '+243820000000']);
+        }
+        $branch->save();
 
-        // Open every day, so the walkthrough works whenever it is run.
-        $branch->hours()->delete();
+        // Open every day the first time, so the walkthrough works whenever it
+        // is run. Hours the owner has set since are theirs: left as they are.
+        if ($branch->hours()->exists()) {
+            return $branch->fresh();
+        }
 
         foreach (range(0, 6) as $weekday) {
             BranchHour::create([
@@ -546,29 +559,33 @@ final class DemoSeeder extends Seeder
         $position = 0;
 
         foreach ($categories as $categoryName => $items) {
-            $category = MenuCategory::updateOrCreate(
+            $category = MenuCategory::firstOrCreate(
                 ['restaurant_id' => $restaurant->id, 'name' => $categoryName],
-                ['position' => $position++],
+                ['position' => $position],
             );
+            $position++;
 
             $itemPosition = 0;
 
             foreach ($items as $itemName => [$price, $assetKey]) {
-                $item = MenuItem::updateOrCreate(
-                    ['menu_category_id' => $category->id, 'name' => $itemName],
-                    [
+                // Price, words and order are the owner's once the dish exists:
+                // a re-run of the demo seed does not undo their portal edits.
+                $item = MenuItem::withTrashed()->firstOrNew(['menu_category_id' => $category->id, 'name' => $itemName]);
+                if (! $item->exists) {
+                    $item->fill([
                         // Real words, not "Cheese Burger EK — Burger Lab"
                         // (QA TL-029): the same ones the app's catalogue had.
                         'description' => self::DESCRIPTIONS[$assetKey] ?? $itemName,
                         'dietary' => self::DIETARY[$assetKey] ?? [],
                         'price_centimes' => $price,
-                        'asset_key' => $assetKey,
-                        'position' => $itemPosition++,
-                    ],
-                );
+                        'position' => $itemPosition,
+                    ]);
+                }
+                $item->fill(['asset_key' => $assetKey])->save();
+                $itemPosition++;
 
                 foreach ($branches as $branch) {
-                    BranchMenuItem::updateOrCreate(
+                    BranchMenuItem::firstOrCreate(
                         ['branch_id' => $branch->id, 'menu_item_id' => $item->id],
                         ['availability' => Availability::Available, 'out_of_stock_until' => null],
                     );
@@ -705,6 +722,11 @@ final class DemoSeeder extends Seeder
             $this->driver('+243900000012', 'Nadine Kalala', KycStatus::Approved, 'offline', [-4.3550, 15.3250], VehicleType::Moto, 'KN 6620'),
         ];
 
+        // Approved riders carry approved papers, like the other demo drivers.
+        foreach ($riders as $rider) {
+            $this->approvedPapers($rider);
+        }
+
         $tz = (string) ($city->getAttribute('timezone') ?? 'Africa/Kinshasa');
         $evening = CarbonImmutable::now($tz)->startOfDay()->setTime(18, 0);
         foreach ($riders as $rider) {
@@ -736,8 +758,10 @@ final class DemoSeeder extends Seeder
     private function clearTestData(): void
     {
         $steps = [
-            fn () => DB::table('menu_categories')->where('name', 'like', 'QA-Claude%')
-                ->whereNotExists(fn ($q) => $q->from('menu_items')->whereColumn('menu_items.menu_category_id', 'menu_categories.id'))->delete(),
+            // Soft-deleted like the portal does: old (deleted) dishes may still point at it.
+            fn () => DB::table('menu_categories')->where('name', 'ilike', 'QA-Claude%')->whereNull('deleted_at')
+                ->whereNotExists(fn ($q) => $q->from('menu_items')->whereColumn('menu_items.menu_category_id', 'menu_categories.id')->whereNull('menu_items.deleted_at'))
+                ->update(['deleted_at' => now()]),
             fn () => DB::table('menu_combos')->where('name', 'like', 'QA-Claude%')->delete(),
             fn () => DB::table('discount_codes')->where('code', 'QACLAUDE10')->update(['active' => false]),
             fn () => DB::table('ad_banners')->whereIn('title', ['Hahaha', 'Test', 'Testing 2'])->delete(),
@@ -755,6 +779,9 @@ final class DemoSeeder extends Seeder
                 $this->command?->warn('  Test data clean-up skipped a step: '.$e->getMessage());
             }
         }
+
+        // The steps above skip the model events, so refresh the menus and listings.
+        app(\App\Application\Customers\CatalogueCache::class)->bump();
     }
 
     private function drivers(): array
@@ -798,20 +825,26 @@ final class DemoSeeder extends Seeder
         // "Approved" while the logistics portal said "Papers: Missing" for the
         // same driver. One paper is close to its end date so "renew" shows.
         foreach ([$online, $second, $offline] as $i => $approved) {
-            foreach (['id_card', 'licence', 'insurance', 'photo'] as $type) {
-                DriverDocument::updateOrCreate(
-                    ['driver_id' => $approved->id, 'type' => $type],
-                    [
-                        'file_path' => "demo/kyc/{$type}-placeholder.jpg",
-                        'status' => 'approved',
-                        'reviewed_at' => now()->subDays(30),
-                        'expires_on' => $type === 'photo' ? null : ($i === 0 && $type === 'licence' ? now()->addDays(12)->toDateString() : now()->addYears(2)->toDateString()),
-                    ],
-                );
-            }
+            $this->approvedPapers($approved, $i === 0 ? 12 : null);
         }
 
         return compact('online', 'second', 'offline', 'pending');
+    }
+
+    /** The four papers of an approved driver; the licence ends in $licenceDays when given. */
+    private function approvedPapers(Driver $driver, ?int $licenceDays = null): void
+    {
+        foreach (['id_card', 'licence', 'insurance', 'photo'] as $type) {
+            DriverDocument::updateOrCreate(
+                ['driver_id' => $driver->id, 'type' => $type],
+                [
+                    'file_path' => "demo/kyc/{$type}-placeholder.jpg",
+                    'status' => 'approved',
+                    'reviewed_at' => now()->subDays(30),
+                    'expires_on' => $type === 'photo' ? null : ($type === 'licence' && $licenceDays !== null ? now()->addDays($licenceDays)->toDateString() : now()->addYears(2)->toDateString()),
+                ],
+            );
+        }
     }
 
     private function driver(
@@ -1235,6 +1268,12 @@ final class DemoSeeder extends Seeder
 
     private function auditExamples(User $admin, Restaurant $restaurant, Driver $pendingDriver): void
     {
+        // Once: each staging deploy re-runs the seed, and the audit log
+        // filled up with the same two example lines every time.
+        if (\App\Models\AuditLog::query()->where('action', 'driver.kyc.pending')->where('subject_id', $pendingDriver->getKey())->exists()) {
+            return;
+        }
+
         $audit = app(AuditLogger::class);
 
         $audit->record(
@@ -1256,6 +1295,10 @@ final class DemoSeeder extends Seeder
 
     private function summary(string $password): void
     {
+        // Never in a log: staging deploy logs get pasted into chats and
+        // tickets. The password is the DEMO_PASSWORD setting on the server.
+        $password = 'DEMO_PASSWORD';
+
         $this->command?->newLine();
         $this->command?->info('Demo data seeded.');
         $this->command?->table(

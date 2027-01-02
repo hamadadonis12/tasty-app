@@ -106,12 +106,12 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
                 {flag.resolution_note && <p className="text-sm italic text-black/65">{flag.resolution_note}</p>}
 
                 {flag.status === "open" && (
-                  <div className="flex flex-wrap items-end gap-3 rounded-xl bg-[var(--tl-muted,#f6f4f1)] p-3">
+                  <div className="flex flex-wrap items-end gap-3 rounded-xl bg-muted p-3">
                     <DecisionForm action={resolveRiskFlag} label={t("risk.decideOne")} confirm className="flex flex-1 flex-wrap items-end gap-2">
                       <input type="hidden" name="flag" value={flag.id} />
                       <label className="text-xs font-semibold text-black/70">
                         {t("risk.decision")}
-                        <select name="decision" defaultValue="cleared" className="mt-1 block h-10 rounded-xl border border-black/15 bg-surface px-3 text-sm font-normal">
+                        <select name="decision" defaultValue="cleared" className="mt-1 block h-10 min-w-44 rounded-xl border border-black/15 bg-surface px-3 text-sm font-normal">
                           {(["cleared", "confirmed"] as const).map((decision) => (
                             <option key={decision} value={decision}>{t(`risk.decide.${decision}`)}</option>
                           ))}

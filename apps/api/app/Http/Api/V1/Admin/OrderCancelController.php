@@ -43,6 +43,12 @@ final class OrderCancelController extends Controller
     /** The reasons staff may give, as the customer reads them. */
     public const REASONS = ['operations', 'item_unavailable', 'kitchen_closed', 'too_busy', 'customer_asked', 'no_driver'];
 
+    /**
+     * Reasons for giving part of the money back on a delivered order, where
+     * "the kitchen closed" makes no sense (Jan 2027 staging check).
+     */
+    public const PART_REASONS = ['item_missing', 'wrong_item', 'food_quality', 'arrived_late', 'goodwill'];
+
     public function __construct(
         private readonly OrderStateMachine $machine,
         private readonly AuditLogger $audit,
@@ -52,7 +58,7 @@ final class OrderCancelController extends Controller
     {
         $this->requirePermission($request, Permission::AdminSupportRefund);
         $validated = $request->validate([
-            'reason_code' => ['required', Rule::in(self::REASONS)],
+            'reason_code' => ['required', Rule::in($request->input('how_much') === 'part' ? [...self::REASONS, ...self::PART_REASONS] : self::REASONS)],
             'who_pays' => ['required', Rule::in(['tastylife', 'restaurant', 'driver'])],
             'note' => ['required', 'string', 'min:5', 'max:500'],
             // Whole order (cancelled, the payment goes back the way it came)

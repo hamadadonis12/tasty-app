@@ -39,7 +39,9 @@ final class FleetPartnerController extends Controller
         $fleets = $this->inAdminCities(FleetPartner::query(), 'city_id')
             ->with('city:id,public_id,name')
             ->withCount(['drivers', 'drivers as online_drivers_count' => fn ($q) => $q->where('availability', 'online'), 'members'])
-            ->orderBy('name')->get();
+            ->orderBy('name')->get()
+            // TastyLife's own company first, then working companies, suspended last.
+            ->sortBy(fn (FleetPartner $f): string => ($f->isTastyLife() ? '0' : ($f->getAttribute('status') === 'suspended' ? '2' : '1')).mb_strtolower((string) $f->getAttribute('name')));
 
         return ApiResponse::data($fleets->map(fn (FleetPartner $f): array => $this->summary($f))->values()->all());
     }
