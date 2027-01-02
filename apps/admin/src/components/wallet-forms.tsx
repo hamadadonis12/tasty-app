@@ -1,5 +1,7 @@
 "use client";
 
+import { currencyName } from "@/lib/format";
+
 import { useActionState } from "react";
 
 import { ConfirmSubmit } from "@/components/confirm-submit";
@@ -44,7 +46,7 @@ export function WalletSettingsForm({ settings }: { settings: WalletSettings }) {
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 font-semibold sm:col-span-2">{t("wallet.settings.limits", { currency: settings.currency })}</legend>
+        <legend className="mb-2 font-semibold sm:col-span-2">{t("wallet.settings.limits", { currency: currencyName(settings.currency) })}</legend>
         {WALLET_LIMITS.map(({ key, money }) => {
           const value = limitValue(settings, key);
           return (

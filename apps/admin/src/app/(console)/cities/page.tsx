@@ -1,3 +1,4 @@
+import { currencyName } from "@/lib/format";
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { PanelButton } from "@/components/panel-button";
 import { LoadFailure } from "@/components/load-failure";
@@ -27,7 +28,7 @@ export default async function CitiesPage() {
     return <LoadFailure what={t("ops.cities")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
-  const currencies = rates.currencies.map((c) => ({ value: c, label: c }));
+  const currencies = rates.currencies.map((c) => ({ value: c, label: currencyName(c) }));
 
   return (
     <>
@@ -77,13 +78,13 @@ export default async function CitiesPage() {
                   />
                   {/* Driver cash limit (enterprise gaps B2): empty follows the platform. */}
                   <Field
-                    label={t("cities.cashLimit", { currency: city.currency })}
+                    label={t("cities.cashLimit", { currency: currencyName(city.currency) })}
                     name="cash_limit"
                     defaultValue={majorText(city.cash_limit_minor)}
                     placeholder={t("cities.cashLimit.platform")}
                   />
                   <Field
-                    label={t("cities.cashWarning", { currency: city.currency })}
+                    label={t("cities.cashWarning", { currency: currencyName(city.currency) })}
                     name="cash_warning"
                     defaultValue={majorText(city.cash_warning_minor)}
                     placeholder={t("cities.cashWarning.share")}
@@ -101,7 +102,7 @@ export default async function CitiesPage() {
           }
         >
           <p className="mb-3 text-sm text-black/70">
-            {city.currency === "CDF" ? "FC" : city.currency} · {city.timezone} · {t("ops.cityCounts", { restaurants: city.restaurants, drivers: city.drivers, zones: city.zones.length })}
+            {currencyName(city.currency)} · {city.timezone} · {t("ops.cityCounts", { restaurants: city.restaurants, drivers: city.drivers, zones: city.zones.length })}
           </p>
           <dl className="m-0 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
             <div>
@@ -154,7 +155,7 @@ export default async function CitiesPage() {
         <ul className="mb-3 space-y-1 text-sm">
           {rates.current.map((r) => (
             <li key={`${r.base_currency}${r.quote_currency}`}>
-              1 {r.base_currency} = <span className="tabular-nums">{r.rate ?? t("ops.noRate")}</span> {r.rate ? r.quote_currency : ""}
+              1 {currencyName(r.base_currency)} = <span className="tabular-nums">{r.rate ? Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 }).replace(/\u202f|\u00a0/g, " ") : t("ops.noRate")}</span> {r.rate ? currencyName(r.quote_currency) : ""}
             </li>
           ))}
         </ul>
@@ -179,8 +180,8 @@ export default async function CitiesPage() {
           >
             {rates.history.map((r) => (
               <tr key={r.id}>
-                <td className="py-2 pr-3">{r.base_currency}/{r.quote_currency}</td>
-                <td className="py-2 pr-3 tabular-nums">{r.rate}</td>
+                <td className="py-2 pr-3">{currencyName(r.base_currency)}/{currencyName(r.quote_currency)}</td>
+                <td className="py-2 pr-3 tabular-nums">{Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 }).replace(/\u202f|\u00a0/g, " ")}</td>
                 <td className="py-2 pr-3">{shortDateTime(r.effective_at, locale)}</td>
                 <td className="py-2 pr-3">{r.entered_by ?? "—"}{r.note ? ` · ${r.note}` : ""}</td>
               </tr>

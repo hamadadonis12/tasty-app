@@ -1,3 +1,4 @@
+import { currencyName } from "@/lib/format";
 import Link from "next/link";
 
 import { LoadFailure } from "@/components/load-failure";
@@ -52,7 +53,7 @@ export default async function ReconciliationPage({ params }: { params: Promise<{
         >
           {Object.entries(r.totals).map(([currency, row]) => (
             <tr key={currency}>
-              <td className="py-2 pr-3">{currency}</td>
+              <td className="py-2 pr-3">{currencyName(currency)}</td>
               <td className="py-2 pr-3 tabular-nums">{row.orders_delivered} · {money(row.delivered_total_minor, currency)}</td>
               <td className="py-2 pr-3 tabular-nums">{money(row.payments_recorded_minor, currency)}</td>
               <td className="py-2 pr-3 tabular-nums">{money(row.cash_collected_minor, currency)}</td>

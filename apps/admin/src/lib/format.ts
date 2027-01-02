@@ -37,6 +37,11 @@ export function money(centimes: number, currency: string = "CDF"): string {
   return `${digits} FC`;
 }
 
+/** A currency as people in Kinshasa write it: francs are "FC", never "CDF". */
+export function currencyName(currency: string | null | undefined): string {
+  return !currency || currency === "CDF" ? "FC" : currency;
+}
+
 /**
  * The city named after a time, so nobody mistakes it for their own clock
  * (staging report, findings 10, P10, D15): "07:35 Kinshasa". The header

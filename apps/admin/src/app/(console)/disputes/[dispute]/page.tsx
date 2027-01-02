@@ -1,3 +1,4 @@
+import { currencyName } from "@/lib/format";
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { DeliveryProof } from "@/components/delivery-proof";
 import { DisputePhotos } from "@/components/dispute-photos";
@@ -222,7 +223,7 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
               name="resolution_code"
               options={(["refund_customer", "credit_restaurant", "no_action"] as const).map((c) => ({ value: c, label: t(`ops.resolutionCode.${c}`) }))}
             />
-            <Field label={t("ops.amount", { currency: d.currency })} name="amount" placeholder="0.00" />
+            <Field label={t("ops.amount", { currency: currencyName(d.currency) })} name="amount" placeholder="0.00" />
             <Field label={t("ops.note")} name="note" />
           </ActionForm>
           <p className="mt-2 text-xs text-black/65">{t("ops.resolveNote")}</p>

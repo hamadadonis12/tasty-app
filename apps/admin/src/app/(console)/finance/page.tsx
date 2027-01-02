@@ -1,3 +1,4 @@
+import { currencyName } from "@/lib/format";
 import Link from "next/link";
 
 import { ActionForm, Choice, Field } from "@/components/action-form";
@@ -66,7 +67,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   }
 
   const cityOptions = cities.map((c) => ({ value: c.id, label: c.name }));
-  const currencies = [...new Set(cities.map((c) => c.currency)).add("CDF").add("USD")].map((c) => ({ value: c, label: c }));
+  const currencies = [...new Set(cities.map((c) => c.currency)).add("CDF").add("USD")].map((c) => ({ value: c, label: currencyName(c) }));
 
   // What is still owed, per currency: francs and dollars are never added.
   // What TastyLife pays out and what parties owe it (a restaurant's cash
