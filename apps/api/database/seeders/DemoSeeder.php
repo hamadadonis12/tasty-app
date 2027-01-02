@@ -1289,6 +1289,10 @@ final class DemoSeeder extends Seeder
 
     private function summary(string $password): void
     {
+        // Never in a log: staging deploy logs get pasted into chats and
+        // tickets. The password is the DEMO_PASSWORD setting on the server.
+        $password = 'DEMO_PASSWORD';
+
         $this->command?->newLine();
         $this->command?->info('Demo data seeded.');
         $this->command?->table(
