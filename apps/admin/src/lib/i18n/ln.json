@@ -4078,5 +4078,10 @@
   "needs.next.noCommission": "Tia commission na bango na lokasa Finance",
   "needs.next.cashLimit": "Senga bango bapesa mbongo liboso ya ba commande ya sika",
   "fleets.tastylifeDrivers": "Ba-livreur nyonso ya TastyLife na engumba oyo bamonanaka awa mpe na portail logistique na yango. Mpo na kolongola livreur, tinda ye na kompanyi ya livraison.",
-  "setup.step.compliance": "Mikanda, kontra mpe compte ya kofuta"
+  "setup.step.compliance": "Mikanda, kontra mpe compte ya kofuta",
+  "cancel.refundTitle": "Kozongisela mosombi mbongo",
+  "cancel.refundDrawerTitle": "Kozongisa mbongo ya komandi {reference}",
+  "ops.caseMessage": "Oyo bakomaki",
+  "ops.tabReply": "Kozongisa",
+  "ops.tabNote": "Noti ya basali"
 }

@@ -4078,5 +4078,10 @@
   "needs.next.noCommission": "Teka commission wabu ku dibeji dia Finance",
   "needs.next.cashLimit": "Balombe bafile makuta kumpala kua ba commande mipiamupia",
   "fleets.tastylifeDrivers": "Bena kutwala bionso ba TastyLife mu tshimenga etshi badi bamoneka muaba eu ne mu portail logistique wayi. Bua kumuumusha, umutume ku kompanyi wa kutwala.",
-  "setup.step.compliance": "Mikanda, kontra ne kampte wa difuta"
+  "setup.step.compliance": "Mikanda, kontra ne kampte wa difuta",
+  "cancel.refundTitle": "Kupingajila mulondi makuta",
+  "cancel.refundDrawerTitle": "Kupingaja makuta a komande {reference}",
+  "ops.caseMessage": "Bualu buvuabu bafunde",
+  "ops.tabReply": "Kuandamuna",
+  "ops.tabNote": "Diyi dia bena mudimu"
 }

@@ -4078,5 +4078,10 @@
   "needs.next.noCommission": "Set their commission on the Finance page",
   "needs.next.cashLimit": "Ask them to hand in cash before new orders",
   "fleets.tastylifeDrivers": "Every TastyLife driver in this city shows here and in its logistics portal. To take a driver out, move them to a delivery company.",
-  "setup.step.compliance": "Papers, contract and payout account"
+  "setup.step.compliance": "Papers, contract and payout account",
+  "cancel.refundTitle": "Refund customer",
+  "cancel.refundDrawerTitle": "Refund order {reference}",
+  "ops.caseMessage": "What they wrote",
+  "ops.tabReply": "Reply",
+  "ops.tabNote": "Staff note"
 }

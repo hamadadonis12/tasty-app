@@ -80,8 +80,13 @@ export function CancelDrawer({
 
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); setStep(1); }} className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-xl bg-[#b3261e] px-3 text-[13px] font-bold text-white hover:bg-[#9c2019]">
-        {t("cancel.title")}
+      <button type="button" onClick={() => { setOpen(true); setStep(1); }} className={
+          cancellable
+            ? "inline-flex h-10 items-center justify-center whitespace-nowrap rounded-xl border border-[#b3261e] bg-white px-3 text-[13px] font-bold text-[#b3261e] hover:bg-[#fbeceb]"
+            : "tl-btn-quiet !h-10 !rounded-xl"
+        }
+      >
+        {t(cancellable ? "cancel.title" : "cancel.refundTitle")}
       </button>
       {open && (
         <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
@@ -99,7 +104,7 @@ export function CancelDrawer({
             <header className="border-b border-[var(--kit-field-line)] px-6 pb-3.5 pt-5">
               <div className="flex items-start gap-3">
                 <h2 id="cancel-title" className="m-0 flex-1 text-[22px] font-extrabold tracking-[-0.4px]">
-                  {t("cancel.drawerTitle", { reference })}
+                  {t(cancellable ? "cancel.drawerTitle" : "cancel.refundDrawerTitle", { reference })}
                 </h2>
                 <button type="button" aria-label={t("cancel.close")} onClick={() => setOpen(false)} className="-mr-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-muted">
                   <Icon name="close" size={18} />

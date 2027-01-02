@@ -4078,5 +4078,10 @@
   "needs.next.noCommission": "Weka kamisheni yao kwenye ukurasa wa Fedha",
   "needs.next.cashLimit": "Waombe walete pesa kabla ya maagizo mapya",
   "fleets.tastylifeDrivers": "Kila dereva wa TastyLife katika mji huu anaonekana hapa na kwenye portal yake ya usafirishaji. Kumtoa dereva, mhamishie kampuni ya usafirishaji.",
-  "setup.step.compliance": "Nyaraka, mkataba na akaunti ya malipo"
+  "setup.step.compliance": "Nyaraka, mkataba na akaunti ya malipo",
+  "cancel.refundTitle": "Rudisha pesa kwa mteja",
+  "cancel.refundDrawerTitle": "Rudisha pesa ya oda {reference}",
+  "ops.caseMessage": "Walichoandika",
+  "ops.tabReply": "Jibu",
+  "ops.tabNote": "Maelezo ya wafanyakazi"
 }
