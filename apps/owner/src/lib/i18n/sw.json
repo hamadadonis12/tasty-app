@@ -1583,5 +1583,6 @@
   "integrations.sendsTo": "Inatuma oda kwa",
   "integrations.state": "Hali",
   "integrations.unknown": "Haikuweza kuangalia",
-  "integrations.byBranchHint": "Kila tawi lina muunganisho wake wa mashine ya malipo. Chagua tawi juu kuuweka."
+  "integrations.byBranchHint": "Kila tawi lina muunganisho wake wa mashine ya malipo. Chagua tawi juu kuuweka.",
+  "menu.editorParts": "Sehemu za chakula"
 }

@@ -1583,5 +1583,6 @@
   "integrations.sendsTo": "Idi itumina mitumina kudi",
   "integrations.state": "Muaba",
   "integrations.unknown": "Katuakakumbana kutangila",
-  "integrations.byBranchHint": "Branche yonso idi ne connexion wayi. Sungula branche kulu bua kuyilongolola."
+  "integrations.byBranchHint": "Branche yonso idi ne connexion wayi. Sungula branche kulu bua kuyilongolola.",
+  "menu.editorParts": "Bitupa bia tshiakudia"
 }
