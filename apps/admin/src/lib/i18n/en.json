@@ -4097,5 +4097,7 @@
   "cancel.reason.wrong_item": "Wrong dish delivered",
   "cancel.reason.food_quality": "Food was not right (cold, spilled, spoiled)",
   "cancel.reason.arrived_late": "Arrived very late",
-  "cancel.reason.goodwill": "Goodwill, to keep the customer"
+  "cancel.reason.goodwill": "Goodwill, to keep the customer",
+  "ops.tabAcknowledge": "Take it",
+  "ops.tabResolve": "Close"
 }

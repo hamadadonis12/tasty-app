@@ -4097,5 +4097,7 @@
   "cancel.reason.wrong_item": "Mauvais plat livré",
   "cancel.reason.food_quality": "Repas pas correct (froid, renversé, abîmé)",
   "cancel.reason.arrived_late": "Arrivé très en retard",
-  "cancel.reason.goodwill": "Geste commercial, pour garder le client"
+  "cancel.reason.goodwill": "Geste commercial, pour garder le client",
+  "ops.tabAcknowledge": "Prendre",
+  "ops.tabResolve": "Clôturer"
 }

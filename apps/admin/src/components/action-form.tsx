@@ -91,6 +91,14 @@ export function Field({
       </label>
     );
   }
+  if (type === "textarea") {
+    return (
+      <label className={`flex flex-col gap-1 text-xs ${className}`}>
+        <span className="text-black/65">{label}</span>
+        <textarea name={name} defaultValue={defaultValue} required={required} placeholder={placeholder} rows={4} className="rounded-lg border border-black/20 px-3 py-2 text-sm leading-5" />
+      </label>
+    );
+  }
   return (
     <label className={`flex flex-col text-xs ${className}`}>
       <span className="text-black/65">{label}</span>

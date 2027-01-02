@@ -4097,5 +4097,7 @@
   "cancel.reason.wrong_item": "Chakula kisicho sahihi kililetwa",
   "cancel.reason.food_quality": "Chakula hakikuwa sawa (baridi, kimemwagika, kimeharibika)",
   "cancel.reason.arrived_late": "Ilifika kwa kuchelewa sana",
-  "cancel.reason.goodwill": "Nia njema, kumhifadhi mteja"
+  "cancel.reason.goodwill": "Nia njema, kumhifadhi mteja",
+  "ops.tabAcknowledge": "Chukua",
+  "ops.tabResolve": "Funga"
 }

@@ -4097,5 +4097,7 @@
   "cancel.reason.wrong_item": "Badi balete biakudia bikadi bia bualu",
   "cancel.reason.food_quality": "Biakudia kabivua bimpe to (bitalale, bipanduke, binyanguke)",
   "cancel.reason.arrived_late": "Bivua bifike ne ditungunuka dikole",
-  "cancel.reason.goodwill": "Dipa dia muoyo, bua kulama mulondi"
+  "cancel.reason.goodwill": "Dipa dia muoyo, bua kulama mulondi",
+  "ops.tabAcknowledge": "Kuangata",
+  "ops.tabResolve": "Kujika"
 }

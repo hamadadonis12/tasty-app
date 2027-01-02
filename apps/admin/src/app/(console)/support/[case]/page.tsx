@@ -36,7 +36,7 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
         description={<>{t(`ops.priorityName.${c.priority}`)} · {codeLabel(t, "supportTopic", c.topic_code)} · {c.requester ?? "—"}</>}
         actions={c.order_id ? <ActionLink href={`/orders/${c.order_id}`}>{c.order_reference}</ActionLink> : undefined}
       />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="min-w-0 space-y-4">
           {c.message && (
             <Card title={t("ops.caseMessage")}>
@@ -96,7 +96,7 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
                           <ActionForm className="grid gap-3 pt-3 text-sm" action={actOnCase} submitLabel={t("ops.replyToCustomer")}>
                             <input type="hidden" name="case" value={c.id} />
                             <input type="hidden" name="action" value="reply" />
-                            <Field label={t("ops.replyHint")} name="note" required className="w-full" />
+                            <Field type="textarea" label={t("ops.replyHint")} name="note" required className="w-full" />
                           </ActionForm>
                         ),
                       }]
@@ -108,7 +108,7 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
                       <ActionForm className="grid gap-3 pt-3 text-sm" action={actOnCase} submitLabel={t("ops.addNote")} tone="quiet">
                         <input type="hidden" name="case" value={c.id} />
                         <input type="hidden" name="action" value="note" />
-                        <Field label={t("ops.note")} name="note" required className="w-full" />
+                        <Field type="textarea" label={t("ops.note")} name="note" required className="w-full" />
                       </ActionForm>
                     ),
                   },
@@ -131,7 +131,7 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
                   ...(c.status === "open"
                     ? [{
                         id: "acknowledge",
-                        label: t("ops.acknowledge"),
+                        label: t("ops.tabAcknowledge"),
                         content: (
                           <ActionForm className="grid gap-3 pt-3 text-sm" action={actOnCase} submitLabel={t("ops.acknowledge")}>
                             <input type="hidden" name="case" value={c.id} />
@@ -143,7 +143,7 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
                     : []),
                   {
                     id: "resolve",
-                    label: t("ops.resolve"),
+                    label: t("ops.tabResolve"),
                     content: (
                       <ActionForm className="grid gap-3 pt-3 text-sm" action={actOnCase} submitLabel={t("ops.resolve")}>
                         <input type="hidden" name="case" value={c.id} />
