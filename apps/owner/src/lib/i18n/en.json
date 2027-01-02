@@ -1588,5 +1588,9 @@
   "listing.saveAll": "Save listing",
   "extras.servedAlways": "Served whenever the branch is open",
   "extras.servedOn": "Served {days}, {from} – {until}",
-  "extras.changeTimes": "Serving times"
+  "extras.changeTimes": "Serving times",
+  "menu.colDish": "Dish",
+  "menu.colPrice": "Price",
+  "menu.colStatus": "Today",
+  "menu.colOnSale": "On sale"
 }

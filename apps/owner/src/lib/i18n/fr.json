@@ -1588,5 +1588,9 @@
   "listing.saveAll": "Enregistrer la fiche",
   "extras.servedAlways": "Servi dès que la succursale est ouverte",
   "extras.servedOn": "Servi {days}, {from} – {until}",
-  "extras.changeTimes": "Heures de service"
+  "extras.changeTimes": "Heures de service",
+  "menu.colDish": "Plat",
+  "menu.colPrice": "Prix",
+  "menu.colStatus": "Aujourd’hui",
+  "menu.colOnSale": "En vente"
 }
