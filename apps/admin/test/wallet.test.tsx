@@ -75,7 +75,7 @@ describe("the wallet pages", () => {
     assert.match(text, /Banque Centrale du Congo/);
     assert.equal(view.get('input[name="transfers_enabled"]')?.hasAttribute("checked") ?? false, false);
     // Amounts are shown in francs.
-    assert.equal(view.get('input[name="transfer.max_centimes"]')?.getAttribute("value"), "200000");
+    assert.equal(view.get('input[name="transfer.max_centimes"]')?.getAttribute("value"), "200 000");
   });
 
   it("shows the money held, the flows and a reverse button on completed transfers", async () => {

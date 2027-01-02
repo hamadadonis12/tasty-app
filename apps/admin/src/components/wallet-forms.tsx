@@ -52,12 +52,19 @@ export function WalletSettingsForm({ settings }: { settings: WalletSettings }) {
           return (
             <label key={key} className="block">
               <span className="text-black/70">{t(`wallet.limit.${key}`)}</span>
-              <input
-                name={key}
-                inputMode={money ? "decimal" : "numeric"}
-                defaultValue={money ? String(value / 100) : String(value)}
-                className={field}
-              />
+              <span className="relative block">
+                <input
+                  name={key}
+                  inputMode={money ? "decimal" : "numeric"}
+                  defaultValue={money ? (value / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/\u202f|\u00a0/g, " ") : String(value)}
+                  className={`${field} tabular-nums ${money ? "pr-12" : ""}`}
+                />
+                {money && (
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-black/50">
+                    {currencyName(settings.currency)}
+                  </span>
+                )}
+              </span>
             </label>
           );
         })}
