@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LoadFailure } from "@/components/load-failure";
@@ -56,24 +55,9 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
       <PageHeader
         title={t("ops.growth")}
         description={t("desc.growth")}
-        actions={<ActionLink href="/points-rules">{t("nav.pointsRules")}</ActionLink>}
+        actions={<><ActionLink href="/vouchers" plain>{t("nav.vouchers")}</ActionLink><ActionLink href="/points-rules">{t("nav.pointsRules")}</ActionLink></>}
       />
 
-      {/* Discount codes live on Vouchers, tiers on Points rules (staging report, S21). */}
-      <p role="note" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-muted px-4 py-2.5 text-sm text-black/70">
-        <span>
-          {t("growth.codesMoved")}{" "}
-          <Link href="/vouchers" className="font-medium text-ink underline">
-            {t("nav.vouchers")}
-          </Link>
-        </span>
-        <span>
-          {t("growth.tiersMoved")}{" "}
-          <Link href="/points-rules" className="font-medium text-ink underline">
-            {t("nav.pointsRules")}
-          </Link>
-        </span>
-      </p>
 
       <StatStrip
         label={t("page.figures")}
@@ -81,7 +65,8 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
           {
             label: t("growth.newThisMonth"),
             value: summary ? summary.new_this_month.toLocaleString(locale) : "—",
-            tone: "good",
+            // Only a rise is good news: a fall is not shown in green.
+            tone: change !== null && change > 0 ? "good" : undefined,
             hint: change === null ? undefined : t("growth.vsLastMonth", { change: `${change > 0 ? "+" : ""}${change} %` }),
           },
           {

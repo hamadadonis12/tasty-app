@@ -1585,5 +1585,12 @@
   "integrations.unknown": "Haikuweza kuangalia",
   "integrations.byBranchHint": "Kila tawi lina muunganisho wake wa mashine ya malipo. Chagua tawi juu kuuweka.",
   "menu.editorParts": "Sehemu za chakula",
-  "listing.saveAll": "Hifadhi maelezo"
+  "listing.saveAll": "Hifadhi maelezo",
+  "extras.servedAlways": "Served whenever the branch is open",
+  "extras.servedOn": "Served {days}, {from} – {until}",
+  "extras.changeTimes": "Serving times",
+  "menu.colDish": "Dish",
+  "menu.colPrice": "Price",
+  "menu.colStatus": "Today",
+  "menu.colOnSale": "On sale"
 }

@@ -223,7 +223,16 @@ export function MenuCatalogue({
             {items.length === 0 ? (
               <p className="rounded-panel border border-dashed border-line-strong px-4 py-6 text-sm text-ink-muted">{t("menu.categoryEmpty")}</p>
             ) : (
-              <ul className="space-y-2.5">
+              <div className="overflow-hidden rounded-panel border bg-surface">
+              {/* One ruled list with column names, like the quick edit table, not a pile of cards. */}
+              <div aria-hidden="true" className="hidden items-center gap-4 border-b border-line px-4 py-2 text-xs font-semibold text-ink-muted sm:flex">
+                <span className="w-5 shrink-0" />
+                <span className="min-w-0 flex-1 pl-[4.5rem]">{t("menu.colDish")}</span>
+                <span className="shrink-0">{t("menu.colPrice")}</span>
+                <span className="w-[7.5rem] shrink-0 text-right">{t("menu.colStatus")}</span>
+                <span className="w-11 shrink-0 text-right">{t("menu.colOnSale")}</span>
+              </div>
+              <ul className="divide-y divide-line">
                 {items.map((dish) => {
                   const availability = availabilityOf(dish);
                   const on = availability === "available";
@@ -240,9 +249,7 @@ export function MenuCatalogue({
                       key={dish.id}
                       data-dish-row
                       data-selected={isSelected ? "true" : undefined}
-                      className={`group flex items-center gap-4 rounded-panel border p-3 pr-4 transition-shadow hover:shadow-[0_8px_24px_rgba(31,26,20,0.08)] data-[selected=true]:border-ink ${
-                        noPhoto && canEdit ? "bg-surface outline-1 outline-offset-[-1px] outline-dashed outline-warning/70" : "bg-surface"
-                      }`}
+                      className="group flex items-center gap-4 px-4 py-2.5 transition-colors hover:bg-muted/50 data-[selected=true]:bg-muted"
                     >
                       <label
                         className={`flex h-8 w-5 shrink-0 cursor-pointer items-center justify-center transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${
@@ -298,6 +305,7 @@ export function MenuCatalogue({
                   );
                 })}
               </ul>
+              </div>
             )}
           </section>
         ))}
@@ -385,7 +393,7 @@ export function MenuCatalogue({
 
 /** A dish's photo at 72 px, its first letter when it has none, or "!" when the owner should add one. */
 function DishPhoto({ url, name, dimmed, warn = false }: { url: string | null; name: string; dimmed: boolean; warn?: boolean }) {
-  const box = "h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl";
+  const box = "h-14 w-14 shrink-0 rounded-xl";
   if (url) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host

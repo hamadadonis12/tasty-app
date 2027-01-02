@@ -103,7 +103,6 @@ export const HUBS: HubSection[] = [
         pages: [
           { href: "/finance/payouts", label: "nav.financeBoard", needs: "admin.finance.manage" },
           { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
-          { href: "/finance/overview", label: "nav.financeOverview", needs: "admin.finance.manage" },
           { href: "/analytics", label: "nav.analytics", needs: "admin.report.view" },
         ],
       },
@@ -114,11 +113,12 @@ export const HUBS: HubSection[] = [
         pages: [
           { href: "/growth/summary", label: "nav.growthBoard", needs: "admin.growth.manage" },
           { href: "/growth", label: "ops.growth", needs: "admin.growth.manage" },
+          // Money off first (offers, codes, points, Plus), then reaching customers (banners, messages, campaigns).
           { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
           { href: "/vouchers", label: "nav.vouchers", needs: "admin.growth.manage" },
-          { href: "/ads", label: "nav.ads", needs: "admin.ads.manage" },
-          { href: "/plus", label: "nav.plus", needs: "admin.growth.manage" },
           { href: "/points-rules", label: "nav.pointsRules", needs: "admin.growth.manage" },
+          { href: "/plus", label: "nav.plus", needs: "admin.growth.manage" },
+          { href: "/ads", label: "nav.ads", needs: "admin.ads.manage" },
           { href: "/messages", label: "nav.messages", needs: "admin.broadcast.send" },
           { href: "/marketing", label: "nav.marketing", needs: "admin.marketing.manage" },
         ],

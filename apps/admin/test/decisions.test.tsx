@@ -79,7 +79,8 @@ describe("delivery fees and tax (G-115)", () => {
     assert.equal(apiCalls[0]?.path, "/admin/pricing");
     assert.match(view.text(), /Where no rule applies/);
     assert.match(view.text(), /Kinshasa/);
-    assert.match(view.text(), /TVA · CD/);
+    assert.match(view.text(), /TVACD/);
+    assert.match(view.text(), /up to 3 rings: 1 000 FC/);
     assert.equal((view.get('[data-card] textarea[name="distance_bands"]') as HTMLTextAreaElement).value, "3: 1000");
   });
 
