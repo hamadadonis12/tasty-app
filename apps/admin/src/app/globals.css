@@ -364,6 +364,11 @@
     padding-right: 1.5rem;
   }
 }
+/* A flush card has no padding of its own: its table keeps to the card's edges. */
+[data-card="flush"] [data-table] {
+  margin-inline: 0;
+}
+
 [data-table] td a.underline {
   font-weight: 600;
   text-decoration-line: none;
