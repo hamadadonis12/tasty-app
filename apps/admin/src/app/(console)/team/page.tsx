@@ -1,5 +1,6 @@
 import { ActionForm } from "@/components/action-form";
 import { DecisionForm } from "@/components/decision-form";
+import { PanelButton } from "@/components/panel-button";
 import { LoadFailure } from "@/components/load-failure";
 import { PageHeader } from "@/components/page";
 import { Card, Empty, Pill, Who } from "@/components/ui";
@@ -41,22 +42,15 @@ export default async function TeamPage() {
 
   return (
     <>
-      <PageHeader title={t("team.title")} description={t("team.intro")} />
-
-      <Card title={t("team.membersTitle")}>
-        {members.length === 0 ? (
-          <Empty title={t("team.noMembers")} />
-        ) : (
-          <ul className="divide-y divide-black/10">
-            {members.map((member) => (
-              <Member key={member.id} member={member} catalogue={catalogue} locale={locale} t={t} />
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card title={t("team.inviteTitle")}>
-        <p className="mb-3 text-sm text-black/65">{t("team.inviteIntro")}</p>
+      <PageHeader
+        title={t("team.title")}
+        description={t("team.intro")}
+        actions={
+          <>
+            <PanelButton quiet label={t("team.newRoleTitle")} title={t("team.newRoleTitle")}>
+              <RoleEditor role={null} catalogue={catalogue} t={t} />
+            </PanelButton>
+            <PanelButton label={t("team.inviteTitle")} title={t("team.inviteTitle")} detail={t("team.inviteIntro")}>
         <DecisionForm action={inviteAdministrator} label={t("team.invite")} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">
@@ -71,6 +65,21 @@ export default async function TeamPage() {
           <RolePicker roles={catalogue.roles} chosen={[]} t={t} />
           <CityPicker cities={catalogue.cities} chosen={[]} limited={catalogue.limited_to_cities} t={t} />
         </DecisionForm>
+            </PanelButton>
+          </>
+        }
+      />
+
+      <Card title={t("team.membersTitle")}>
+        {members.length === 0 ? (
+          <Empty title={t("team.noMembers")} />
+        ) : (
+          <ul className="divide-y divide-black/10">
+            {members.map((member) => (
+              <Member key={member.id} member={member} catalogue={catalogue} locale={locale} t={t} />
+            ))}
+          </ul>
+        )}
       </Card>
 
       <Card title={t("team.rolesTitle")}>
@@ -82,9 +91,6 @@ export default async function TeamPage() {
         </ul>
       </Card>
 
-      <Card title={t("team.newRoleTitle")}>
-        <RoleEditor role={null} catalogue={catalogue} t={t} />
-      </Card>
     </>
   );
 }
