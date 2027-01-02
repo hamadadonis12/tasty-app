@@ -741,8 +741,10 @@ final class DemoSeeder extends Seeder
     private function clearTestData(): void
     {
         $steps = [
-            fn () => DB::table('menu_categories')->where('name', 'like', 'QA-Claude%')
-                ->whereNotExists(fn ($q) => $q->from('menu_items')->whereColumn('menu_items.menu_category_id', 'menu_categories.id'))->delete(),
+            // Soft-deleted like the portal does: old (deleted) dishes may still point at it.
+            fn () => DB::table('menu_categories')->where('name', 'ilike', 'QA-Claude%')->whereNull('deleted_at')
+                ->whereNotExists(fn ($q) => $q->from('menu_items')->whereColumn('menu_items.menu_category_id', 'menu_categories.id')->whereNull('menu_items.deleted_at'))
+                ->update(['deleted_at' => now()]),
             fn () => DB::table('menu_combos')->where('name', 'like', 'QA-Claude%')->delete(),
             fn () => DB::table('discount_codes')->where('code', 'QACLAUDE10')->update(['active' => false]),
             fn () => DB::table('ad_banners')->whereIn('title', ['Hahaha', 'Test', 'Testing 2'])->delete(),
@@ -760,6 +762,9 @@ final class DemoSeeder extends Seeder
                 $this->command?->warn('  Test data clean-up skipped a step: '.$e->getMessage());
             }
         }
+
+        // The steps above skip the model events, so refresh the menus and listings.
+        app(\App\Application\Customers\CatalogueCache::class)->bump();
     }
 
     private function drivers(): array
