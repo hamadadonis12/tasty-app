@@ -308,7 +308,9 @@ export async function cancelOrder(_s: OperationResult | null, form: FormData): P
   const whoPays = text(form, "who_pays");
   if (!uuid(order)) return refuse("ops.failed");
   if (note.length < 5) return refuse("cancel.noteNeeded");
-  if (!["operations", "item_unavailable", "kitchen_closed", "too_busy", "customer_asked", "no_driver"].includes(reason)) return refuse("cancel.reasonNeeded");
+  const reasons = ["operations", "item_unavailable", "kitchen_closed", "too_busy", "customer_asked", "no_driver"];
+  const partReasons = ["item_missing", "wrong_item", "food_quality", "arrived_late", "goodwill"];
+  if (!(reasons.includes(reason) || (text(form, "how_much") === "part" && partReasons.includes(reason)))) return refuse("cancel.reasonNeeded");
   if (!["tastylife", "restaurant", "driver"].includes(whoPays)) return refuse("cancel.whoPaysNeeded");
 
   const t = await getT();

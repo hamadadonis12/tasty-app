@@ -4092,5 +4092,10 @@
   "ops.saveDecision": "Hifadhi uamuzi",
   "chat.titleRestaurantDriver": "Mazungumzo kati ya mgahawa na dereva",
   "chat.titleRestaurantCustomer": "Ujumbe wa mgahawa kwa mteja",
-  "calls.role.restaurant": "mgahawa"
+  "calls.role.restaurant": "mgahawa",
+  "cancel.reason.item_missing": "Kitu kilikosekana",
+  "cancel.reason.wrong_item": "Chakula kisicho sahihi kililetwa",
+  "cancel.reason.food_quality": "Chakula hakikuwa sawa (baridi, kimemwagika, kimeharibika)",
+  "cancel.reason.arrived_late": "Ilifika kwa kuchelewa sana",
+  "cancel.reason.goodwill": "Nia njema, kumhifadhi mteja"
 }

@@ -4092,5 +4092,10 @@
   "ops.saveDecision": "Enregistrer la décision",
   "chat.titleRestaurantDriver": "Discussion entre le restaurant et le livreur",
   "chat.titleRestaurantCustomer": "Messages du restaurant au client",
-  "calls.role.restaurant": "restaurant"
+  "calls.role.restaurant": "restaurant",
+  "cancel.reason.item_missing": "Il manquait quelque chose",
+  "cancel.reason.wrong_item": "Mauvais plat livré",
+  "cancel.reason.food_quality": "Repas pas correct (froid, renversé, abîmé)",
+  "cancel.reason.arrived_late": "Arrivé très en retard",
+  "cancel.reason.goodwill": "Geste commercial, pour garder le client"
 }

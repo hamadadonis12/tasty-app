@@ -9,6 +9,9 @@ import { money, waitLength } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 const REASONS = ["operations", "item_unavailable", "kitchen_closed", "too_busy", "customer_asked", "no_driver"] as const;
+/** After delivery only part of the money can go back, for reasons about the food itself. */
+const REFUND_REASONS = ["item_missing", "wrong_item", "food_quality", "arrived_late", "goodwill"] as const;
+type Reason = (typeof REASONS)[number] | (typeof REFUND_REASONS)[number];
 const PAYERS = ["driver", "restaurant", "tastylife"] as const;
 
 /**
@@ -52,7 +55,7 @@ export function CancelDrawer({
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
-  const [reason, setReason] = useState<(typeof REASONS)[number]>(late !== null ? "operations" : "operations");
+  const [reason, setReason] = useState<Reason>(cancellable ? "operations" : "item_missing");
   const [payer, setPayer] = useState<(typeof PAYERS)[number]>(driver && late !== null ? "driver" : "tastylife");
   const [note, setNote] = useState("");
   // Whole order (cancelled, back the way it was paid) or a part (to the wallet).
@@ -128,7 +131,7 @@ export function CancelDrawer({
               ) : step === 1 ? (
                 <fieldset className="min-w-0 space-y-2 border-0 p-0">
                   <legend className="mb-2 font-bold">{t("cancel.why")}</legend>
-                  {REASONS.map((r) => (
+                  {(cancellable ? REASONS : REFUND_REASONS).map((r) => (
                     <label key={r} className={card(reason === r)}>
                       <input type="radio" name="reason_pick" checked={reason === r} onChange={() => setReason(r)} className="mt-0.5" />
                       <span className="font-semibold">{t(`cancel.reason.${r}` as MessageKey)}</span>

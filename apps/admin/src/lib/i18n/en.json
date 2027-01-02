@@ -4092,5 +4092,10 @@
   "ops.saveDecision": "Save decision",
   "chat.titleRestaurantDriver": "Chat between restaurant and driver",
   "chat.titleRestaurantCustomer": "Messages from the restaurant to the customer",
-  "calls.role.restaurant": "restaurant"
+  "calls.role.restaurant": "restaurant",
+  "cancel.reason.item_missing": "Something was missing",
+  "cancel.reason.wrong_item": "Wrong dish delivered",
+  "cancel.reason.food_quality": "Food was not right (cold, spilled, spoiled)",
+  "cancel.reason.arrived_late": "Arrived very late",
+  "cancel.reason.goodwill": "Goodwill, to keep the customer"
 }

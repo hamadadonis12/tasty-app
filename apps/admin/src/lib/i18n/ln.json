@@ -4092,5 +4092,10 @@
   "ops.saveDecision": "Bomba mokano",
   "chat.titleRestaurantDriver": "Lisolo kati ya restora mpe motambwisi",
   "chat.titleRestaurantCustomer": "Bansango ya restora epai ya mosombi",
-  "calls.role.restaurant": "restora"
+  "calls.role.restaurant": "restora",
+  "cancel.reason.item_missing": "Eloko moko ezalaki te",
+  "cancel.reason.wrong_item": "Bamemaki bilei ya mabe",
+  "cancel.reason.food_quality": "Bilei ezalaki malamu te (malili, esopani, ebebi)",
+  "cancel.reason.arrived_late": "Ekómaki na retard makasi",
+  "cancel.reason.goodwill": "Likabo, mpo na kobatela mosombi"
 }
