@@ -1577,5 +1577,11 @@
   "stage.cancelWhatHappens": "Ce qui se passe",
   "stage.cancelRefundCustomer": "Si le client a déjà payé, il est remboursé en totalité.",
   "stage.cancelRefundRestaurant": "Comme votre restaurant annule, ce remboursement est déduit de votre prochain relevé.",
-  "stage.cancelDriverTold": "Le livreur en route est prévenu et reste payé pour la course."
+  "stage.cancelDriverTold": "Le livreur en route est prévenu et reste payé pour la course.",
+  "integrations.byBranch": "Chaque branche",
+  "integrations.branch": "Branche",
+  "integrations.sendsTo": "Envoie les commandes à",
+  "integrations.state": "État",
+  "integrations.unknown": "Vérification impossible",
+  "integrations.byBranchHint": "Chaque branche a sa propre connexion de caisse. Choisissez une branche en haut pour la configurer."
 }

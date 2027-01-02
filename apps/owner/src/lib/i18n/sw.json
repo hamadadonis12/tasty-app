@@ -1577,5 +1577,11 @@
   "stage.cancelWhatHappens": "Kitakachotokea",
   "stage.cancelRefundCustomer": "Kama mteja alishalipa, anarudishiwa pesa zake zote.",
   "stage.cancelRefundRestaurant": "Kwa kuwa mgahawa wako unaghairi, marejesho hayo yanatolewa kwenye taarifa yako ijayo.",
-  "stage.cancelDriverTold": "Dereva aliye njiani anaambiwa asimame na bado analipwa safari."
+  "stage.cancelDriverTold": "Dereva aliye njiani anaambiwa asimame na bado analipwa safari.",
+  "integrations.byBranch": "Kila tawi",
+  "integrations.branch": "Tawi",
+  "integrations.sendsTo": "Inatuma oda kwa",
+  "integrations.state": "Hali",
+  "integrations.unknown": "Haikuweza kuangalia",
+  "integrations.byBranchHint": "Kila tawi lina muunganisho wake wa mashine ya malipo. Chagua tawi juu kuuweka."
 }

@@ -325,6 +325,7 @@ describe("menu extras (G-125)", () => {
     });
 
     view = await render(await ExtrasPage({ searchParams: Promise.resolve({ show: "combos" }) }));
+    await click(view.byText("+ New combo", "button") as HTMLButtonElement);
     const name = view.get('input[name="name"]') as HTMLInputElement;
     const price = view.get('input[name="price"]') as HTMLInputElement;
     const add = view.byText("Add combo", "button") as HTMLButtonElement;

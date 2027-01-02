@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useT } from "./i18n-provider";
 import { ErrorPanel } from "./ui";
+import { SideSheet } from "./side-sheet";
 import { useIntentKey } from "@/lib/intent-key";
 import { EMPTY_FIELDS, draftFrom, fieldsFrom, offerActions, type OfferFields } from "@/lib/offer-form";
 import { previewOffer, saveOffer, setOfferState } from "@/lib/portal-actions";
@@ -369,16 +370,31 @@ export function OfferChange(props: Omit<Parameters<typeof OfferEditor>[0], "onDo
 
   if (props.offer.state === "stopped" || props.offer.state === "expired") return null;
 
-  return open ? (
-    <div className="mt-3 border-t border-black/10 pt-3">
-      <OfferEditor {...props} onDone={() => setOpen(false)} />
-      <button type="button" onClick={() => setOpen(false)} className="mt-2 min-h-11 text-sm underline">
-        {t("offers.closeForm")}
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-semibold">
+        {props.offer.review_status === "rejected" ? t("offers.editResend") : t("offers.change")}
       </button>
-    </div>
-  ) : (
-    <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-semibold">
-      {props.offer.review_status === "rejected" ? t("offers.editResend") : t("offers.change")}
-    </button>
+      <SideSheet open={open} title={props.offer.name} detail={t("offers.change")} onClose={() => setOpen(false)}>
+        <OfferEditor {...props} onDone={() => setOpen(false)} />
+      </SideSheet>
+    </>
+  );
+}
+
+/** "+ New offer" in the page header; the form opens in a side panel. */
+export function OfferNew(props: Omit<Parameters<typeof OfferEditor>[0], "onDone">) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary">
+        + {t("offers.new")}
+      </button>
+      <SideSheet open={open} title={t("offers.new")} detail={t("offers.intro")} onClose={() => setOpen(false)}>
+        <OfferEditor {...props} onDone={() => setOpen(false)} />
+      </SideSheet>
+    </>
   );
 }

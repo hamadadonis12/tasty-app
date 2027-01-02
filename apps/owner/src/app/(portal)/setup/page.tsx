@@ -34,7 +34,7 @@ export default async function SetupPage() {
     <>
       <PageHeader title={t("setup.titleShort")} detail={t("setup.introShort")} />
 
-      <div className="max-w-4xl space-y-6">
+      <div className="space-y-6">
         {setups.map((setup) =>
           "failed" in setup ? (
             <ErrorPanel key={setup.name} title={t("setup.loadFailed")} detail={setup.failed} />

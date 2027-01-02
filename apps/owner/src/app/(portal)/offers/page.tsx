@@ -1,7 +1,7 @@
 import { ApiError, api, apiPage, money } from "@/lib/api";
 import { shortDateTime } from "@/lib/format";
 import { Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
-import { OfferChange, OfferEditor, OfferStateButtons } from "@/components/offers";
+import { OfferChange, OfferNew, OfferStateButtons } from "@/components/offers";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Menu } from "@/lib/types";
 import type { Offer, OffersMeta } from "@/lib/portal-types";
@@ -74,9 +74,9 @@ export default async function OffersPage() {
 
   return (
     <>
-      <PageHeader title={t("offers.title")} detail={t("offers.intro")} />
+      <PageHeader title={t("offers.title")} detail={t("offers.intro")} actions={<OfferNew {...editor} />} />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid items-start gap-4">
         <section aria-label={t("offers.yours")} className="space-y-3">
           {offers.length === 0 ? (
             <Empty title={t("offers.none")} detail={t("offers.noneDetail")} />
@@ -142,12 +142,6 @@ export default async function OffersPage() {
           )}
         </section>
 
-        <section id="new-offer" aria-labelledby="new-offer-title" className="scroll-mt-28 rounded-panel border bg-surface p-5 xl:sticky xl:top-[calc(var(--tl-topbar-height)+1.5rem)]">
-          <h2 id="new-offer-title" className="mb-3 text-lg font-extrabold text-ink">
-            {t("offers.new")}
-          </h2>
-          <OfferEditor {...editor} />
-        </section>
       </div>
     </>
   );

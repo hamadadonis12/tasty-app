@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it } from "node:test";
 
 import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated, type ApiCall } from "./support/next.ts";
-import { render, settle, type Rendered } from "./support/dom.tsx";
+import { click, render, settle, type Rendered } from "./support/dom.tsx";
 
 /**
  * The restaurant portal's advanced pages: offers, reviews, the menu table
@@ -139,7 +139,9 @@ describe("the offers page", () => {
     assert.match(text, /Every branch/);
     assert.match(text, /Refused by TastyLife/);
     assert.match(text, /Why: Too generous/);
-    assert.match(text, /TastyLife checks new offers/);
+    // The new-offer form opens in a side panel from the page header.
+    await click(view.byText("+ New offer", "button") as HTMLButtonElement);
+    assert.match(view.text(), /TastyLife checks new offers/);
     assert.ok(view.byText("Pause", "button"));
     // TastyLife checks offers here, so the button says where it goes (agreed design).
     assert.ok(view.byText("Send to TastyLife", "button"));
