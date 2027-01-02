@@ -8,6 +8,7 @@ import { useIntentKey } from "@/lib/intent-key";
 import { ErrorPanel } from "@/components/ui";
 import { useLocale, useT } from "@/components/i18n-provider";
 import { intlTag } from "@/lib/format";
+import { DateField, TimeField } from "@/components/date-time-fields";
 
 type Slot = { opens_at: string; closes_at: string };
 
@@ -100,7 +101,7 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">
             <span className="block font-medium">{t("specialDays.date")}</span>
-            <input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} className={`mt-1 ${input}`} />
+            <DateField  min={today} value={date} onChange={(e) => setDate(e.target.value)} className={`mt-1 ${input}`} />
           </label>
           <label className="text-sm">
             <span className="block font-medium">{t("specialDays.for")}</span>
@@ -120,16 +121,14 @@ export function SpecialDays({ branchId, days, today }: { branchId: string; days:
           <div className="space-y-2">
             {slots.map((slot, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2">
-                <input
-                  type="time"
+                <TimeField
                   aria-label={t("specialDays.opens")}
                   value={slot.opens_at}
                   onChange={(e) => setSlots(slots.map((s, j) => (j === i ? { ...s, opens_at: e.target.value } : s)))}
                   className={input}
                 />
                 <span className="text-ink-muted">{t("hours.to")}</span>
-                <input
-                  type="time"
+                <TimeField
                   aria-label={t("specialDays.closes")}
                   value={slot.closes_at}
                   onChange={(e) => setSlots(slots.map((s, j) => (j === i ? { ...s, closes_at: e.target.value } : s)))}

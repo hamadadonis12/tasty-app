@@ -21,7 +21,8 @@ export function intlTag(locale: Locale): string {
 
 /** Francs, from the centimes the backend works in. Dollars when it says so. */
 export function money(centimes: number, currency: string = "CDF"): string {
-  const whole = Math.trunc(centimes / 100);
+  // "+ 0" turns a negative zero into 0, so nothing ever shows "-0 FC".
+  const whole = Math.trunc(centimes / 100) + 0;
 
   // Thin and non-breaking spaces from the locale are replaced with ordinary
   // ones, so the string is the same wherever it is compared or tested.
@@ -87,6 +88,13 @@ export function shortDate(iso: string | null | undefined, locale: Locale = "fr")
   if (!iso) return "—";
 
   return new Date(iso).toLocaleDateString(INTL[locale], { timeZone: BUSINESS_TIME_ZONE });
+}
+
+/** "21 Dec": a period edge without the year, so a statement row stays one line. */
+export function dayMonth(iso: string | null | undefined, locale: Locale = "fr"): string {
+  if (!iso) return "—";
+
+  return new Date(iso).toLocaleDateString(INTL[locale], { day: "numeric", month: "short", timeZone: BUSINESS_TIME_ZONE });
 }
 
 /** How long ago, for a freshness badge. */

@@ -51,6 +51,86 @@ export default async function FleetPage({ params, searchParams }: { params: Prom
         </p>
       )}
 
+      <Card title={t("fleets.driversTitle", { count: fleet.drivers })} description={t("fleets.driversIntro")}>
+        {fleet.drivers_list.length === 0 ? (
+          <Empty title={t("fleets.noDrivers")} />
+        ) : (
+          <Table
+            caption={t("fleets.driversTitle", { count: fleet.drivers })}
+            head={
+              <tr>
+                <th>{t("fleets.name")}</th>
+                <th>{t("fleets.kyc")}</th>
+                <th>{t("fleets.availability")}</th>
+                <th />
+              </tr>
+            }
+          >
+            {fleet.drivers_list.map((d) => (
+              <tr key={d.id}>
+                <td className="py-2.5"><Who name={d.name ?? "—"} size={30} /></td>
+                <td>
+                  <Pill tone={d.kyc_status === "approved" ? "good" : "warn"}>{(["pending", "approved", "rejected", "suspended"] as const).includes(d.kyc_status as "pending") ? t(`kyc.${d.kyc_status as "pending"}`) : d.kyc_status}</Pill>
+                </td>
+                <td>
+                  {d.paused ? <Pill tone="warn">{t("fleets.paused")}</Pill> : <Pill tone={d.availability === "online" ? "good" : "neutral"}>{d.availability === "online" ? t("src_page.online") : d.availability === "offline" ? t("src_page.offline") : d.availability}</Pill>}
+                </td>
+                <td className="text-right">
+                  {!fleet.is_tastylife && (
+                  <DecisionForm action={assignFleetDriver} label={t("fleets.moveBack")} confirm className="inline-flex items-end gap-2">
+                    <input type="hidden" name="id" value={fleet.id} />
+                    <input type="hidden" name="target" value="tastylife" />
+                    <input type="hidden" name="driver_id" value={d.id} />
+                    <input type="hidden" name="reason" value="Moved back to TastyLife from the console" />
+                  </DecisionForm>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+
+        {fleet.is_tastylife ? (
+          <p className="mt-5 border-t border-line pt-4 text-sm text-ink-subtle">{t("fleets.tastylifeDrivers")}</p>
+        ) : (
+        <div className="mt-5 border-t border-line pt-4">
+          <h3 className="text-sm font-medium">{t("fleets.addDriver")}</h3>
+          <form className="mt-2 flex flex-wrap items-end gap-2" method="get">
+            <label className="min-w-64 flex-1 text-sm">
+              {t("fleets.findDriver")}
+              <input name="q" defaultValue={q} className={box} placeholder={t("fleets.findDriverHint")} />
+            </label>
+            <button type="submit" className="rounded-xl border border-black/15 px-3 py-2 text-sm">
+              {t("fleets.search")}
+            </button>
+          </form>
+          {q.trim().length >= 2 && found.length === 0 && <p className="mt-2 text-sm text-black/60">{t("fleets.noMatch")}</p>}
+          {found.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {found.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-3 text-sm">
+                  <span className="min-w-48 flex-1">
+                    <Who name={d.name} size={30} />
+                    <span className="ml-2 text-xs text-black/60">
+                      {(["pending", "approved", "rejected", "suspended"] as const).includes(d.kyc_status as "pending") ? t(`kyc.${d.kyc_status as "pending"}`) : d.kyc_status}
+                    </span>
+                  </span>
+                  <DecisionForm action={assignFleetDriver} label={t("fleets.moveHere")} confirm className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="id" value={fleet.id} />
+                    <input type="hidden" name="driver_id" value={d.id} />
+                    <label className="text-xs">
+                      {t("fleets.reason")}
+                      <input name="reason" required minLength={3} className={box} />
+                    </label>
+                  </DecisionForm>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        )}
+      </Card>
+
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card title={t("fleets.details")}>
           <DecisionForm action={updateFleet} label={t("pricing.save")} className="grid gap-3 sm:grid-cols-2">
@@ -181,85 +261,6 @@ export default async function FleetPage({ params, searchParams }: { params: Prom
         </DecisionForm>
       </Card>
 
-      <Card title={t("fleets.driversTitle", { count: fleet.drivers })} description={t("fleets.driversIntro")}>
-        {fleet.drivers_list.length === 0 ? (
-          <Empty title={t("fleets.noDrivers")} />
-        ) : (
-          <Table
-            caption={t("fleets.driversTitle", { count: fleet.drivers })}
-            head={
-              <tr>
-                <th>{t("fleets.name")}</th>
-                <th>{t("fleets.kyc")}</th>
-                <th>{t("fleets.availability")}</th>
-                <th />
-              </tr>
-            }
-          >
-            {fleet.drivers_list.map((d) => (
-              <tr key={d.id}>
-                <td className="py-2.5"><Who name={d.name ?? "—"} size={30} /></td>
-                <td>
-                  <Pill tone={d.kyc_status === "approved" ? "good" : "warn"}>{d.kyc_status}</Pill>
-                </td>
-                <td>
-                  {d.paused ? <Pill tone="warn">{t("fleets.paused")}</Pill> : <Pill tone={d.availability === "online" ? "good" : "neutral"}>{d.availability}</Pill>}
-                </td>
-                <td className="text-right">
-                  {!fleet.is_tastylife && (
-                  <DecisionForm action={assignFleetDriver} label={t("fleets.moveBack")} confirm className="inline-flex items-end gap-2">
-                    <input type="hidden" name="id" value={fleet.id} />
-                    <input type="hidden" name="target" value="tastylife" />
-                    <input type="hidden" name="driver_id" value={d.id} />
-                    <input type="hidden" name="reason" value="Moved back to TastyLife from the console" />
-                  </DecisionForm>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
-
-        {fleet.is_tastylife ? (
-          <p className="mt-5 border-t border-line pt-4 text-sm text-ink-subtle">{t("fleets.tastylifeDrivers")}</p>
-        ) : (
-        <div className="mt-5 border-t border-line pt-4">
-          <h3 className="text-sm font-medium">{t("fleets.addDriver")}</h3>
-          <form className="mt-2 flex flex-wrap items-end gap-2" method="get">
-            <label className="min-w-64 flex-1 text-sm">
-              {t("fleets.findDriver")}
-              <input name="q" defaultValue={q} className={box} placeholder={t("fleets.findDriverHint")} />
-            </label>
-            <button type="submit" className="rounded-xl border border-black/15 px-3 py-2 text-sm">
-              {t("fleets.search")}
-            </button>
-          </form>
-          {q.trim().length >= 2 && found.length === 0 && <p className="mt-2 text-sm text-black/60">{t("fleets.noMatch")}</p>}
-          {found.length > 0 && (
-            <ul className="mt-3 space-y-2">
-              {found.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-3 text-sm">
-                  <span className="min-w-48 flex-1">
-                    <Who name={d.name} size={30} />
-                    <span className="ml-2 text-xs text-black/60">
-                      {d.kyc_status} · {String((d as unknown as { managed_by?: string }).managed_by ?? "")}
-                    </span>
-                  </span>
-                  <DecisionForm action={assignFleetDriver} label={t("fleets.moveHere")} confirm className="flex flex-wrap items-end gap-2">
-                    <input type="hidden" name="id" value={fleet.id} />
-                    <input type="hidden" name="driver_id" value={d.id} />
-                    <label className="text-xs">
-                      {t("fleets.reason")}
-                      <input name="reason" required minLength={3} className={box} />
-                    </label>
-                  </DecisionForm>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        )}
-      </Card>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
 
+import { DateField, DateTimeField, TimeField } from "@/components/date-time-fields";
 import { useT } from "@/components/i18n-provider";
 import type { OperationResult } from "@/lib/operations-actions";
 
@@ -78,6 +79,18 @@ export function Field({
   step?: string;
   className?: string;
 }) {
+  // Dates and times always show the day first and the 24-hour clock,
+  // whatever the computer's region is set to.
+  const dated = { date: DateField, time: TimeField, "datetime-local": DateTimeField }[type];
+  if (dated) {
+    const Dated = dated;
+    return (
+      <label className={`flex flex-col gap-1 text-xs ${className}`}>
+        <span className="text-black/65">{label}</span>
+        <Dated name={name} defaultValue={defaultValue === undefined ? undefined : String(defaultValue)} required={required} aria-label={label} />
+      </label>
+    );
+  }
   return (
     <label className={`flex flex-col text-xs ${className}`}>
       <span className="text-black/65">{label}</span>

@@ -55,9 +55,11 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       <div className="kpis">
         <Kpi
           dark
-          label={four ? t("money.paidLast4") : t("money.paidNext", { date: shortDate(data.next_statement_at, locale, tz) })}
-          value={money(paid, currency)}
-          note={four ? t("money.weeksCount", { count: recent.length }) : t("money.soFar")}
+          label={four ? t("money.paidLast4") : paid < 0 ? t("money.cashOwed") : t("money.paidNext", { date: shortDate(data.next_statement_at, locale, tz) })}
+          // A negative payout means the drivers hold more cash than was earned:
+          // said as cash to hand in, not as a minus amount "paid".
+          value={money(!four && paid < 0 ? -paid : paid, currency)}
+          note={four ? t("money.weeksCount", { count: recent.length }) : paid < 0 ? t("money.cashOwedNote") : t("money.soFar")}
           trend={paid >= 0 ? "up" : "down"}
           series={four ? series : undefined}
         />
@@ -69,7 +71,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <section className="panel overflow-x-auto">
           <h2 className="panel-title px-4 pt-4 pb-1">{t("money.statements")}</h2>
-          <table className="tbl min-w-[640px]">
+          <table className="tbl">
             <thead>
               <tr>
                 <th scope="col">{t("money.week")}</th>

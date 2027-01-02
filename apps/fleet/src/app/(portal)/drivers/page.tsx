@@ -107,9 +107,9 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
 
       {waiting.length > 0 && <WaitingDrivers invites={waiting} />}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <section className="panel overflow-x-auto">
-          <table className="tbl min-w-[600px]">
+          <table className="tbl min-w-[540px]">
             <thead>
               <tr>
                 <th scope="col">{t("drivers.colDriver")}</th>

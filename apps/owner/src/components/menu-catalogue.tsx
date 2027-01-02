@@ -13,6 +13,7 @@ import { BranchPriceField } from "@/components/branch-price";
 import { SheetSection, SideSheet } from "@/components/side-sheet";
 import { Switch } from "@/components/switch";
 import { ErrorPanel, Pill } from "@/components/ui";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 type Dish = MenuItem & { branch_price_centimes?: number | null };
 type Availability = MenuItem["availability"];
@@ -44,7 +45,13 @@ export function MenuCatalogue({
   openDish?: string;
 }) {
   const t = useT();
-  const [openId, setOpenId] = useState<string | null>(openDish ?? null);
+  const [openId, setOpenIdRaw] = useState<string | null>(openDish ?? null);
+  const [sheetPart, setSheetPart] = useState<"details" | "availability" | "options" | "photo">("details");
+  // Every dish opens on its details.
+  const setOpenId = (id: string | null) => {
+    setSheetPart("details");
+    setOpenIdRaw(id);
+  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [overrides, setOverrides] = useState<Record<string, Availability>>({});
   const [rowError, setRowError] = useState<{ id: string; message: string | null } | null>(null);
@@ -311,6 +318,25 @@ export function MenuCatalogue({
       >
         {open && (
           <div key={open.id}>
+            {/* One part of the dish at a time, each with its own Save, instead
+                of one long scroll with a Save under every block. */}
+            <div role="tablist" aria-label={t("menu.editorParts")} className="tl-tabs mb-4 min-w-max">
+              {(["details", "availability", "options", "photo"] as const)
+                .filter((part) => (part === "options" ? canEdit || open.modifier_groups.length > 0 : part === "photo" ? canEdit : true))
+                .map((part) => (
+                  <button
+                    key={part}
+                    type="button"
+                    role="tab"
+                    aria-selected={part === sheetPart}
+                    aria-current={part === sheetPart ? "page" : undefined}
+                    onClick={() => setSheetPart(part)}
+                  >
+                    {t(`menu.section.${part}` as MessageKey)}
+                  </button>
+                ))}
+            </div>
+            {sheetPart === "details" && (
             <SheetSection title={t("menu.section.details")}>
               {canEdit ? (
                 <MenuItemRow branchId={branchId} item={open} canEdit />
@@ -322,6 +348,8 @@ export function MenuCatalogue({
                 </div>
               )}
             </SheetSection>
+            )}
+            {sheetPart === "availability" && (
             <SheetSection title={t("menu.section.availability")} detail={t("menu.section.availabilityDetail", { branch: branchName })}>
               <div className="space-y-5">
                 <DishAvailability branchId={branchId} item={open} />
@@ -337,12 +365,13 @@ export function MenuCatalogue({
                 )}
               </div>
             </SheetSection>
-            {(canEdit || open.modifier_groups.length > 0) && (
+            )}
+            {sheetPart === "options" && (canEdit || open.modifier_groups.length > 0) && (
               <SheetSection title={t("menu.section.options")} detail={t("menu.section.optionsDetail")}>
                 <OptionsEditor branchId={branchId} item={open} canEdit={canEdit} withRemove={false} />
               </SheetSection>
             )}
-            {canEdit && (
+            {sheetPart === "photo" && canEdit && (
               <SheetSection title={t("menu.section.photo")} detail={t("menu.section.photoDetail")}>
                 <PhotoUpload branchId={branchId} itemId={open.id} itemName={open.name} imageUrl={open.image_url} />
               </SheetSection>

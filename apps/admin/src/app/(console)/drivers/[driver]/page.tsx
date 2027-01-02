@@ -15,6 +15,7 @@ import { mayRevealPhone } from "@/lib/contact";
 import { currentUser } from "@/lib/session";
 import { PageHeader, SummaryCard } from "@/components/page";
 import { Tabs } from "@/components/tabs";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,9 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
   }
 
   const documents = driver.documents;
+  // A company name, never the raw "tastylife" / "fleet" value.
+  const extra = driver as unknown as { managed_by?: string | null; company?: { name?: string | null } | null };
+  const managedBy = extra.company?.name ?? (extra.managed_by === "tastylife" ? t("lmap.tastylifeOwn") : (extra.managed_by ?? "—"));
   // The number comes masked; "Show number" for those allowed (audited).
   const reveal = mayRevealPhone((await currentUser())?.permissions ?? null);
 
@@ -84,7 +88,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
         items={[
           { label: t("src_drivers_page.last_position"), value: driver.location?.recorded_at ? ago(driver.location.recorded_at, locale) : t("drivers.never") },
           { label: t("src_drivers_page.vehicle"), value: driver.vehicles.find((v) => v.active) ? codeLabel(t, "vehicle", driver.vehicles.find((v) => v.active)?.type) : null },
-          { label: t("src_drivers_driver_page.managed_by"), value: driver.managed_by },
+          { label: t("src_drivers_driver_page.managed_by"), value: managedBy },
           { label: t("src_drivers_driver_page.kyc_decided"), value: driver.kyc_decided_at ? shortDateTime(driver.kyc_decided_at, locale) : null },
         ]}
       />
@@ -133,8 +137,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                                 <input type="hidden" name="decision" value="approved" />
                                 <label className="text-xs">
                                   {t("documents.expires")}
-                                  <input
-                                    type="date"
+                                  <DateField
                                     name="expires_on"
                                     defaultValue={doc.expires_on ?? ""}
                                     className="mt-1 block rounded-xl border border-black/15 bg-surface px-2 py-1 text-sm"
@@ -212,14 +215,13 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                     <dl className="space-y-2 text-sm">
                       <Row label={t("src_drivers_page.availability")} value={driver.is_online ? t("src_page.online") : t("src_page.offline")} />
                       <Row label={t("src_page.suspended")} value={driver.suspended ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")} />
-                      <Row label={t("src_drivers_driver_page.managed_by")} value={driver.managed_by ?? "—"} />
+                      <Row label={t("src_drivers_driver_page.managed_by")} value={managedBy} />
                       <Row label={t("src_drivers_driver_page.kyc_decided")} value={shortDateTime(driver.kyc_decided_at, locale)} />
                       {driver.kyc_reason && <Row label={t("src_drivers_driver_page.reason_on_file")} value={driver.kyc_reason} />}
                       <Row
                         label={t("src_drivers_page.last_position")}
                         value={driver.location?.recorded_at ? ago(driver.location.recorded_at, locale) : "never"}
                       />
-                      <Row label={t("src_drivers_driver_page.dispatch_cell")} value={driver.location?.h3_cell ?? "—"} />
                     </dl>
 
                     {driver.location && !driver.location.is_fresh && (
@@ -332,14 +334,13 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                     <dl className="space-y-2 text-sm">
                       <Row label={t("src_drivers_page.availability")} value={driver.is_online ? t("src_page.online") : t("src_page.offline")} />
                       <Row label={t("src_page.suspended")} value={driver.suspended ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")} />
-                      <Row label={t("src_drivers_driver_page.managed_by")} value={driver.managed_by ?? "—"} />
+                      <Row label={t("src_drivers_driver_page.managed_by")} value={managedBy} />
                       <Row label={t("src_drivers_driver_page.kyc_decided")} value={shortDateTime(driver.kyc_decided_at, locale)} />
                       {driver.kyc_reason && <Row label={t("src_drivers_driver_page.reason_on_file")} value={driver.kyc_reason} />}
                       <Row
                         label={t("src_drivers_page.last_position")}
                         value={driver.location?.recorded_at ? ago(driver.location.recorded_at, locale) : "never"}
                       />
-                      <Row label={t("src_drivers_driver_page.dispatch_cell")} value={driver.location?.h3_cell ?? "—"} />
                     </dl>
 
                     {driver.location && !driver.location.is_fresh && (
@@ -478,8 +479,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                                 <input type="hidden" name="decision" value="approved" />
                                 <label className="text-xs">
                                   {t("documents.expires")}
-                                  <input
-                                    type="date"
+                                  <DateField
                                     name="expires_on"
                                     defaultValue={doc.expires_on ?? ""}
                                     className="mt-1 block rounded-xl border border-black/15 bg-surface px-2 py-1 text-sm"

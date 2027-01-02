@@ -3,12 +3,13 @@ import { ActionForm } from "@/components/action-form";
 import { Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { ApiError, api, money } from "@/lib/api";
 import { addPhoto, removePhoto, saveMarks, saveServingTimes, setComboActive } from "@/lib/catalogue-actions";
-import { ComboForm } from "@/components/combo-form";
+import { ComboNew } from "@/components/combo-form";
 import { ALLERGENS, DIETARY, type Combo, type MenuCategory, type ServingTime } from "@/lib/catalogue-types";
 import { getT } from "@/lib/i18n/server";
 import type { ModifierGroup } from "@/lib/types";
 import type { MessageKey, Translator } from "@/lib/i18n/translate";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
+import { TimeField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -122,9 +123,12 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
       )}
 
       {combosOnly && (
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-4">
         <section aria-labelledby="combos-title" className="space-y-2.5">
-          <h2 id="combos-title" className="text-lg font-extrabold text-ink">{t("extras.combos")}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="combos-title" className="text-lg font-extrabold text-ink">{t("extras.combos")}</h2>
+            <ComboNew branchId={branch.id} currency={currency} dishes={dishes.map((d) => ({ id: d.id, name: d.name, price_centimes: d.price_centimes }))} />
+          </div>
           {combos.length === 0 && <Empty title={t("extras.noCombos")} />}
           <ul className="space-y-2.5">
             {combos.map((combo) => (
@@ -154,14 +158,6 @@ export default async function MenuExtrasPage(props: { searchParams?: Promise<{ s
               </li>
             ))}
           </ul>
-        </section>
-        <section aria-labelledby="new-combo" className="rounded-panel border bg-surface p-5">
-          <h2 id="new-combo" className="mb-3 text-[0.9375rem] font-extrabold text-ink">{t("extras.newCombo")}</h2>
-          <ComboForm
-            branchId={branch.id}
-            currency={currency}
-            dishes={dishes.map((d) => ({ id: d.id, name: d.name, price_centimes: d.price_centimes }))}
-          />
         </section>
       </div>
       )}
@@ -303,8 +299,8 @@ function ServingTimesForm({
           </label>
         ))}
       </fieldset>
-      <input type="time" name="starts_at" defaultValue={first?.starts_at ?? "07:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.from")} />
-      <input type="time" name="ends_at" defaultValue={first?.ends_at ?? "11:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.until")} />
+      <TimeField  name="starts_at" defaultValue={first?.starts_at ?? "07:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.from")} />
+      <TimeField  name="ends_at" defaultValue={first?.ends_at ?? "11:00"} className="min-h-11 rounded-xl border border-black/15 bg-white px-2" aria-label={t("extras.until")} />
     </ActionForm>
   );
 }

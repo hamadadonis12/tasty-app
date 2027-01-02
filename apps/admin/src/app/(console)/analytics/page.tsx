@@ -6,6 +6,7 @@ import { dayLabel } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { Analytics, CityOption } from "@/lib/support-types";
 import { PageHeader, FilterBar, FilterField, filterControl, ViewTabs } from "@/components/page";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -89,10 +90,10 @@ export default async function AnalyticsPage({
 
       <FilterBar action="/analytics" active={Boolean(kept.from || kept.to || kept.city_id)} submitLabel={t("analytics.show")}>
         <FilterField label={t("analytics.from")}>
-          <input type="date" name="from" defaultValue={kept.from ?? data.period.from} className={filterControl} />
+          <DateField  name="from" defaultValue={kept.from ?? data.period.from} className={filterControl} />
         </FilterField>
         <FilterField label={t("analytics.to")}>
-          <input type="date" name="to" defaultValue={kept.to ?? data.period.to} className={filterControl} />
+          <DateField  name="to" defaultValue={kept.to ?? data.period.to} className={filterControl} />
         </FilterField>
         <FilterField label={t("analytics.city")}>
           <select name="city_id" defaultValue={kept.city_id ?? ""} className={filterControl}>

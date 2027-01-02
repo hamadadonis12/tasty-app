@@ -1568,5 +1568,22 @@
   "listing.look.greyedDetail": "Ukurasa wako unafifia, na kadi inayosema utafungua lini.",
   "listing.look.busyBannerDetail": "Mstari unasema oda zinachukua muda zaidi. Wateja bado wanaweza kuagiza.",
   "listing.look.badgeDetail": "Beji ndogo tu karibu na jina. Wateja bado wanaweza kuagiza.",
-  "listing.seeMenu": "Tazama menyu"
+  "listing.seeMenu": "Tazama menyu",
+  "hours.timezoneNow": "Saa zote ni za Kinshasa. Sasa ni {now} huko.",
+  "hours.nextDay": "siku inayofuata",
+  "hours.overlapNextDay": "Zamu ya usiku ya {day} inapita mwanzo wa zamu ya kwanza ya {next}. Angalia saa.",
+  "money.earlierShort": "+ oda za awali",
+  "stage.cancelPanelDetail": "Mteja ataarifiwa mara moja.",
+  "stage.cancelWhatHappens": "Kitakachotokea",
+  "stage.cancelRefundCustomer": "Kama mteja alishalipa, anarudishiwa pesa zake zote.",
+  "stage.cancelRefundRestaurant": "Kwa kuwa mgahawa wako unaghairi, marejesho hayo yanatolewa kwenye taarifa yako ijayo.",
+  "stage.cancelDriverTold": "Dereva aliye njiani anaambiwa asimame na bado analipwa safari.",
+  "integrations.byBranch": "Kila tawi",
+  "integrations.branch": "Tawi",
+  "integrations.sendsTo": "Inatuma oda kwa",
+  "integrations.state": "Hali",
+  "integrations.unknown": "Haikuweza kuangalia",
+  "integrations.byBranchHint": "Kila tawi lina muunganisho wake wa mashine ya malipo. Chagua tawi juu kuuweka.",
+  "menu.editorParts": "Sehemu za chakula",
+  "listing.saveAll": "Hifadhi maelezo"
 }

@@ -84,6 +84,13 @@ services:
   #  - Test builds of the Driver app report a fixed position in Gombe
   #    (DRIVER_SIMULATE_LOCATION), so "the driver must be at the restaurant"
   #    can be switched off here. On unless deploy/.env.staging says false.
+  # The demo seeder links dish, cover and banner pictures on images.unsplash.com
+  # (tl=demo). Without this the portals' content policy blocked every one and
+  # staging showed empty photo boxes everywhere. Production never sets it.
+  caddy:
+    environment:
+      PORTAL_EXTRA_IMAGE_ORIGINS: ${PORTAL_EXTRA_IMAGE_ORIGINS:-https://images.unsplash.com}
+
   app:
     environment:
       OTP_EXPOSE_IN_RESPONSES: ${OTP_EXPOSE_IN_RESPONSES:-false}

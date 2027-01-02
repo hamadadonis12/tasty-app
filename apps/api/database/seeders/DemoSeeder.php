@@ -13,6 +13,7 @@ use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
 use App\Application\Menus\AvailabilityService;
 use App\Application\Restaurants\RestaurantKyc;
+use App\Application\Settlements\Commission;
 use App\Domain\Accounts\AdminRole;
 use App\Domain\Accounts\Role;
 use App\Domain\Deliveries\DeliveryStage;
@@ -25,6 +26,7 @@ use App\Domain\Promotions\PromotionPlacement;
 use App\Domain\Promotions\PromotionState;
 use App\Domain\Providers\H3Index;
 use App\Domain\Restaurants\RestaurantStatus;
+use App\Events\RestaurantContractAccepted;
 use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
@@ -61,6 +63,7 @@ use App\Models\Tag;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -253,6 +256,7 @@ final class DemoSeeder extends Seeder
 
         $drivers = $this->drivers();
         $this->fleetDemo($admin, $password);
+        $this->clearTestData();
 
         $this->readyOrder($gombe);
 
@@ -393,6 +397,12 @@ final class DemoSeeder extends Seeder
         RestaurantContractAcceptance::firstOrCreate(
             ['restaurant_id' => $restaurant->id, 'restaurant_contract_id' => $contract->id],
             ['accepted_by_user_id' => $acceptedBy->id, 'accepted_at' => now()->subDay()],
+        );
+        // What accepting a contract does for real: the commission rule follows
+        // the contract. Without it the demo contract said 15% while Payments
+        // said "no fee set" and every statement showed 0 FC commission.
+        app(Commission::class)->onContractAccepted(
+            new RestaurantContractAccepted((int) $restaurant->id, (string) $contract->version, (int) $contract->commission_bps),
         );
 
         if (! RestaurantPayoutAccount::where('restaurant_id', $restaurant->id)->where('status', 'verified')->exists()) {
@@ -667,24 +677,32 @@ final class DemoSeeder extends Seeder
     private function fleetDemo(User $admin, string $password): void
     {
         $city = City::query()->where('is_default', true)->firstOrFail();
-        $fleet = FleetPartner::updateOrCreate(
-            ['name' => 'Kin Express Logistics (demo)', 'city_id' => $city->id],
-            ['contact_name' => 'Héritier Lukusa', 'contact_email' => 'fleet@kinexpress.test', 'require_shift' => false, 'created_by' => $admin->id],
-        );
 
-        $manager = $this->account('fleet@kinexpress.test', 'Héritier Lukusa', Role::FleetManager, $password, '+243810000010');
-        FleetMember::updateOrCreate(['fleet_partner_id' => $fleet->id, 'user_id' => $manager->id], ['role' => FleetMember::OWNER]);
-
-        // TastyLife's own logistics team: its portal shows every TastyLife driver of the city.
+        // Every driver works for TastyLife: its own logistics team has one
+        // company per city, and its portal shows every TastyLife driver.
         $house = FleetPartner::tastyLifeIn((int) $city->id);
-        if ($house !== null) {
-            $logistics = $this->account('logistics@tastylife.test', 'Merveille Tshibola', Role::FleetManager, $password, '+243810000020');
-            FleetMember::updateOrCreate(['user_id' => $logistics->id], ['fleet_partner_id' => $house->id, 'role' => FleetMember::OWNER]);
+        if ($house === null) {
+            return;
         }
+        $logistics = $this->account('logistics@tastylife.test', 'Merveille Tshibola', Role::FleetManager, $password, '+243810000020');
+        FleetMember::updateOrCreate(['user_id' => $logistics->id], ['fleet_partner_id' => $house->id, 'role' => FleetMember::OWNER]);
+        $house->forceFill(['contact_name' => 'Merveille Tshibola', 'contact_email' => 'logistics@tastylife.test', 'contact_phone' => '+243810000020'])->save();
+
+        // The demo courier company of earlier releases and the QA test
+        // company are closed; their drivers join TastyLife Logistics.
+        FleetPartner::query()
+            ->where('city_id', $city->id)
+            ->where(fn ($q) => $q->where('name', 'Kin Express Logistics (demo)')->orWhere('name', 'like', 'QA Fleet%'))
+            ->get()
+            ->each(function (FleetPartner $old): void {
+                Driver::query()->where('fleet_partner_id', $old->id)->update(['fleet_partner_id' => null, 'managed_by' => 'tastylife']);
+                DriverShift::query()->where('fleet_partner_id', $old->id)->where('starts_at', '>', now())->delete();
+                $old->forceFill(['status' => 'suspended', 'suspended_at' => now(), 'suspended_reason' => 'Demo company closed: all drivers work for TastyLife Logistics.'])->save();
+            });
 
         $riders = [
-            $this->driver('+243900000011', 'Christian Ngoy', KycStatus::Approved, 'online', [-4.3900, 15.3400], VehicleType::Moto, 'KN 5512', $fleet),
-            $this->driver('+243900000012', 'Nadine Kalala', KycStatus::Approved, 'offline', [-4.3550, 15.3250], VehicleType::Moto, 'KN 6620', $fleet),
+            $this->driver('+243900000011', 'Christian Ngoy', KycStatus::Approved, 'online', [-4.3900, 15.3400], VehicleType::Moto, 'KN 5512'),
+            $this->driver('+243900000012', 'Nadine Kalala', KycStatus::Approved, 'offline', [-4.3550, 15.3250], VehicleType::Moto, 'KN 6620'),
         ];
 
         $tz = (string) ($city->getAttribute('timezone') ?? 'Africa/Kinshasa');
@@ -692,7 +710,7 @@ final class DemoSeeder extends Seeder
         foreach ($riders as $rider) {
             DriverShift::updateOrCreate(
                 ['driver_id' => $rider->id, 'starts_at' => $evening->utc()],
-                ['fleet_partner_id' => $fleet->id, 'ends_at' => $evening->addHours(4)->utc(), 'status' => 'booked', 'created_by' => $manager->id],
+                ['fleet_partner_id' => $house->id, 'ends_at' => $evening->addHours(4)->utc(), 'status' => 'booked', 'created_by' => $logistics->id],
             );
         }
 
@@ -700,9 +718,41 @@ final class DemoSeeder extends Seeder
         for ($weekday = 1; $weekday <= 7; $weekday++) {
             foreach (range(0, 23) as $hour) {
                 FleetShiftTarget::updateOrCreate(
-                    ['fleet_partner_id' => $fleet->id, 'weekday' => $weekday, 'hour' => $hour],
+                    ['fleet_partner_id' => $house->id, 'weekday' => $weekday, 'hour' => $hour],
                     ['drivers_needed' => $hour >= 18 && $hour < 22 ? 3 : 0],
                 );
+            }
+        }
+    }
+
+    /**
+     * What hand testing left on staging, cleared on every staging release.
+     *
+     * Test categories and combos named "QA-Claude…", the test voucher, the
+     * "Hahaha / Test / Testing 2" banners, the "QA neg fee" delivery rule
+     * (it had become the active default), the campaign called "test" and a
+     * test reply showing raw <i> tags. Switched off or removed, never orders.
+     */
+    private function clearTestData(): void
+    {
+        $steps = [
+            fn () => DB::table('menu_categories')->where('name', 'like', 'QA-Claude%')
+                ->whereNotExists(fn ($q) => $q->from('menu_items')->whereColumn('menu_items.menu_category_id', 'menu_categories.id'))->delete(),
+            fn () => DB::table('menu_combos')->where('name', 'like', 'QA-Claude%')->delete(),
+            fn () => DB::table('discount_codes')->where('code', 'QACLAUDE10')->update(['active' => false]),
+            fn () => DB::table('ad_banners')->whereIn('title', ['Hahaha', 'Test', 'Testing 2'])->delete(),
+            fn () => DB::table('delivery_fee_rules')->where('name', 'QA neg fee')->update(['active' => false]),
+            fn () => DB::table('marketing_campaigns')->where('name', 'test')->whereIn('status', ['draft', 'finished', 'cancelled', 'paused'])->delete(),
+            fn () => DB::table('order_ratings')->where('reply', 'like', '%QA-Claude%')->update(['reply' => null, 'replied_at' => null, 'replied_by' => null]),
+            fn () => DB::table('restaurants')->where('name', 'like', 'QA-Claude%')->update(['status' => 'suspended', 'status_reason' => 'Test data']),
+        ];
+
+        foreach ($steps as $step) {
+            try {
+                $step();
+            } catch (\Throwable $e) {
+                // One table shaped differently must not stop the demo seed.
+                $this->command?->warn('  Test data clean-up skipped a step: '.$e->getMessage());
             }
         }
     }
@@ -743,6 +793,23 @@ final class DemoSeeder extends Seeder
             ['driver_id' => $pending->id, 'type' => 'id_card'],
             ['file_path' => 'demo/kyc/id-card-placeholder.jpg', 'status' => 'pending'],
         );
+
+        // Approved drivers carry approved papers. Without them the admin said
+        // "Approved" while the logistics portal said "Papers: Missing" for the
+        // same driver. One paper is close to its end date so "renew" shows.
+        foreach ([$online, $second, $offline] as $i => $approved) {
+            foreach (['id_card', 'licence', 'insurance', 'photo'] as $type) {
+                DriverDocument::updateOrCreate(
+                    ['driver_id' => $approved->id, 'type' => $type],
+                    [
+                        'file_path' => "demo/kyc/{$type}-placeholder.jpg",
+                        'status' => 'approved',
+                        'reviewed_at' => now()->subDays(30),
+                        'expires_on' => $type === 'photo' ? null : ($i === 0 && $type === 'licence' ? now()->addDays(12)->toDateString() : now()->addYears(2)->toDateString()),
+                    ],
+                );
+            }
+        }
 
         return compact('online', 'second', 'offline', 'pending');
     }
@@ -1203,8 +1270,7 @@ final class DemoSeeder extends Seeder
                 ['Driver — approved, offline', '+243900000003', $password],
                 ['Driver — awaiting KYC', '+243900000004', $password],
                 ['Logistics portal (TastyLife Logistics, all TastyLife drivers)', 'logistics@tastylife.test', $password],
-                ['Fleet portal owner (Kin Express Logistics)', 'fleet@kinexpress.test', $password],
-                ['Fleet driver — online', '+243900000011', $password],
+                ['Driver — approved, online (TastyLife Logistics)', '+243900000011', $password],
             ],
         );
         $this->command?->newLine();

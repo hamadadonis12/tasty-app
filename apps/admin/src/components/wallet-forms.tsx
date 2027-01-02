@@ -1,5 +1,7 @@
 "use client";
 
+import { currencyName } from "@/lib/format";
+
 import { useActionState } from "react";
 
 import { ConfirmSubmit } from "@/components/confirm-submit";
@@ -44,18 +46,25 @@ export function WalletSettingsForm({ settings }: { settings: WalletSettings }) {
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 font-semibold sm:col-span-2">{t("wallet.settings.limits", { currency: settings.currency })}</legend>
+        <legend className="mb-2 font-semibold sm:col-span-2">{t("wallet.settings.limits", { currency: currencyName(settings.currency) })}</legend>
         {WALLET_LIMITS.map(({ key, money }) => {
           const value = limitValue(settings, key);
           return (
             <label key={key} className="block">
               <span className="text-black/70">{t(`wallet.limit.${key}`)}</span>
-              <input
-                name={key}
-                inputMode={money ? "decimal" : "numeric"}
-                defaultValue={money ? String(value / 100) : String(value)}
-                className={field}
-              />
+              <span className="relative block">
+                <input
+                  name={key}
+                  inputMode={money ? "decimal" : "numeric"}
+                  defaultValue={money ? (value / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/\u202f|\u00a0/g, " ") : String(value)}
+                  className={`${field} tabular-nums ${money ? "pr-12" : ""}`}
+                />
+                {money && (
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-black/50">
+                    {currencyName(settings.currency)}
+                  </span>
+                )}
+              </span>
             </label>
           );
         })}

@@ -1,5 +1,6 @@
 import { getLocale, getT } from "@/lib/i18n/server";
 import { CONTACT_EXPORT_PERMISSION, EXPORT_MAX_DAYS, hasCustomerContacts, lastThirtyDays, needsPeriod, type ExportKind } from "@/lib/exports";
+import { DateField } from "@/components/date-time-fields";
 
 /**
  * "Download as a spreadsheet" under a list (tracker G-129).
@@ -43,11 +44,11 @@ export async function ExportForm({
         <>
           <label className="block">
             <span className="text-black/60">{t("exports.from")}</span>
-            <input type="date" name="from" required defaultValue={filters.from ?? fallback.from} className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5" />
+            <DateField  name="from" required defaultValue={filters.from ?? fallback.from} className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5" />
           </label>
           <label className="block">
             <span className="text-black/60">{t("exports.to")}</span>
-            <input type="date" name="to" required defaultValue={filters.to ?? fallback.to} className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5" />
+            <DateField  name="to" required defaultValue={filters.to ?? fallback.to} className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5" />
           </label>
         </>
       )}

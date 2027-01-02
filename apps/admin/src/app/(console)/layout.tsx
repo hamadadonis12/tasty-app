@@ -79,7 +79,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   if (waitingRequests > 0) notices.push({ href: "/network", text: t("network.waitingNotice", { count: waitingRequests }), tone: "info" });
   if (user?.two_factor_grace_ends_at && !user.two_factor_enabled) {
     notices.push({
-      href: "/security",
+      href: "/account-security",
       text: t("security.graceReminder", { date: shortDate(user.two_factor_grace_ends_at, locale) }),
       tone: "warn",
     });
@@ -96,7 +96,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
         detail: user?.role_label,
         menu: (
           <div className="space-y-2 p-1">
-            <Link href="/security" className="flex min-h-10 items-center gap-2 rounded-[10px] px-2 text-sm hover:bg-muted">
+            <Link href="/account-security" className="flex min-h-10 items-center gap-2 rounded-[10px] px-2 text-sm hover:bg-muted">
               {t("security.title")}
             </Link>
             <ThemeSwitcher />
@@ -131,7 +131,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
             <div role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 sm:px-6">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>{t("security.graceReminder", { date: shortDate(user.two_factor_grace_ends_at, locale) })}</span>
-                <Link href="/security" className="font-medium underline">
+                <Link href="/account-security" className="font-medium underline">
                   {t("security.turnOnNow")}
                 </Link>
               </div>

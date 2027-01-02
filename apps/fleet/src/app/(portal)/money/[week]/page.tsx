@@ -31,6 +31,7 @@ export default async function StatementPage({ params }: { params: Promise<{ week
   }
   const range = weekRange(s.period_start, s.period_end, locale, tz);
   const perDelivery = s.deliveries > 0 ? Math.round(s.fees_minor / s.deliveries) : 0;
+  const cashTaken = Math.max(0, s.fees_minor + s.refunds_minor + (s.lines.filter((l) => l.kind === "bonus").reduce((n, l) => n + l.amount_minor, 0)) - s.net_minor);
   const reason = (code: string | null) => {
     if (!code) return "";
     const known = ["never_delivered", "late", "missing_items", "damaged", "goodwill", "covered_slot", "carried_forward"];
@@ -84,6 +85,20 @@ export default async function StatementPage({ params }: { params: Promise<{ week
               <span className={`num font-extrabold ${l.amount_minor < 0 ? "text-[var(--pill-red)]" : "text-[var(--strong)]"}`}>{money(l.amount_minor, s.currency)}</span>
             </div>
           ))}
+          {/* Cash the drivers kept from cash orders is taken off what is paid.
+              Without this line "fees 4 500 FC" and "you got 0 FC" did not add up. */}
+          {cashTaken > 0 && (
+            <div className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2.5 text-[13px]">
+              <span className="w-[70px] shrink-0" />
+              <span className="min-w-0 flex-1">{t("statement.cashTakenOff")}</span>
+              <span className="num font-extrabold text-[var(--pill-red)]">{money(-cashTaken, s.currency)}</span>
+            </div>
+          )}
+          <div className="flex items-center gap-3 border-t border-[var(--kit-row)] py-2.5 text-[13px] font-extrabold">
+            <span className="w-[70px] shrink-0" />
+            <span className="min-w-0 flex-1">{t("statement.youGot")}</span>
+            <span className="num text-[var(--strong)]">{money(s.net_minor, s.currency)}</span>
+          </div>
           <div className="mt-3 flex items-center gap-2">
             <span className="flex-1 text-[12px] text-[var(--kit-muted)]">{t("money.refundNote")}</span>
             <DisagreeButton week={week} line={null} />

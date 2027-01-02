@@ -1568,5 +1568,22 @@
   "listing.look.greyedDetail": "Dibeji diebe didi dipola, ne kâte udi wamba padiwu wabuluka.",
   "listing.look.busyBannerDetail": "Mulongo udi wamba ne bintu bidi bikengela tshikondo. Bakiliya badi mua kutuma.",
   "listing.look.badgeDetail": "Anu tshimanyinu tshikese ku luseke lua dîna. Bakiliya badi mua kutuma.",
-  "listing.seeMenu": "Tangila menu"
+  "listing.seeMenu": "Tangila menu",
+  "hours.timezoneNow": "Mêba onso adi a Kinshasa. Mpindieu mbu {now}.",
+  "hours.nextDay": "dituku dilonda",
+  "hours.overlapNextDay": "Mudimu wa butuku wa {day} udi upita mbangilu wa mudimu wa kumpala wa {next}. Tangila mêba kabidi.",
+  "money.earlierShort": "+ mitumina ya kale",
+  "stage.cancelPanelDetail": "Mupeti neamanye diakamue.",
+  "stage.cancelWhatHappens": "Tshidi tshienzeka",
+  "stage.cancelRefundCustomer": "Bikala mupeti mufute, udi upingadibua makuta ende onso.",
+  "stage.cancelRefundRestaurant": "Bu restaurant wenu udi ubenga, makuta au adi ambushibua mu relevé udi ulonda.",
+  "stage.cancelDriverTold": "Mukumbi udi mu njila neamanye ne nebamufute bua luendu.",
+  "integrations.byBranch": "Branche yonso",
+  "integrations.branch": "Branche",
+  "integrations.sendsTo": "Idi itumina mitumina kudi",
+  "integrations.state": "Muaba",
+  "integrations.unknown": "Katuakakumbana kutangila",
+  "integrations.byBranchHint": "Branche yonso idi ne connexion wayi. Sungula branche kulu bua kuyilongolola.",
+  "menu.editorParts": "Bitupa bia tshiakudia",
+  "listing.saveAll": "Lama mukanda wa restora"
 }

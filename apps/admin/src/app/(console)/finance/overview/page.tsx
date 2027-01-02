@@ -6,6 +6,7 @@ import type { FinanceOverview } from "@/lib/advanced-types";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { ActionLink, PageHeader, FilterBar, FilterField, filterControl } from "@/components/page";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -51,10 +52,10 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
 
       <FilterBar action="/finance/overview" active={Boolean(from || to)} submitLabel={t("fin.show")}>
         <FilterField label={t("fin.from")}>
-          <input type="date" name="from" defaultValue={from ?? data.from.slice(0, 10)} className={filterControl} />
+          <DateField  name="from" defaultValue={from ?? data.from.slice(0, 10)} className={filterControl} />
         </FilterField>
         <FilterField label={t("fin.to")}>
-          <input type="date" name="to" defaultValue={to ?? data.to.slice(0, 10)} className={filterControl} />
+          <DateField  name="to" defaultValue={to ?? data.to.slice(0, 10)} className={filterControl} />
         </FilterField>
       </FilterBar>
 

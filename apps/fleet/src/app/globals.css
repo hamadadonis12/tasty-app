@@ -787,8 +787,14 @@ body {
   color: #141414;
 }
 .btn-ink:disabled {
-  opacity: 0.55;
-  cursor: default;
+  /* A clear "not now" look instead of a faded dark button that read as broken. */
+  background: #e7e1da;
+  color: #8a847e;
+  cursor: not-allowed;
+}
+:root[data-theme="dark"] .btn-ink:disabled {
+  background: #2a2724;
+  color: #8a847e;
 }
 .btn-red {
   height: 40px;
@@ -1231,4 +1237,107 @@ dialog.sheet::backdrop {
 }
 .live.live-card .leaflet-control-zoom {
   margin-bottom: 186px;
+}
+
+/* --- Solid surfaces ------------------------------------------------------ */
+/* Bars and menus that sit over the page must never be see-through: page text
+   showing through the top bar or an open menu read as overlapping content. */
+:root {
+  --kit-solid: #f6f2ed;
+  --kit-solid-raised: #ffffff;
+  --kit-solid-line: rgba(20, 20, 20, 0.08);
+}
+:root[data-theme="dark"] {
+  --kit-solid: #141210;
+  --kit-solid-raised: #1c1a18;
+  --kit-solid-line: rgba(255, 255, 255, 0.08);
+}
+.tl-topbar,
+.topbar {
+  background: var(--kit-solid) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: var(--kit-solid-line) !important;
+}
+.absolute.bg-surface,
+.fixed.bg-surface,
+[role="menu"],
+[role="listbox"],
+.dropdown {
+  background: var(--kit-solid-raised) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* --- Date and time boxes (components/date-time-fields.tsx) --------------- */
+.tl-dtf {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--kit-field-line, #e2dbd3);
+  border-radius: 10px;
+  background: var(--kit-field, #fff);
+  color: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.tl-dtf:focus-within {
+  outline: 2px solid #ff9930;
+  outline-offset: 1px;
+}
+.tl-dtf-part {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 6px 3px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.tl-dtf-part:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tl-dtf-sep {
+  color: var(--kit-muted, #6b655f);
+}
+.tl-dtf-clear {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--kit-muted, #6b655f);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+.tl-dtf-pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A serious action that is not the page's main one (pause a driver): red outline, white inside. */
+.btn-red-line {
+  height: 40px;
+  border: 1px solid #b3261e;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #b3261e;
+  font: 700 13px var(--ui);
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.btn-red-line:hover {
+  background: #fbeceb;
 }

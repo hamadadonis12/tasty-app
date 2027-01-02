@@ -21,6 +21,7 @@ export default async function DeliveryPage({
   params: Promise<{ delivery: string }>;
 }) {
   const t = await getT();
+  const vehicleName = (v: string) => (["moto", "bicycle", "car"].includes(v) ? t(`vehicle.${v}` as "vehicle.moto") : v);
   const locale = await getLocale();
   const { delivery: id } = await params;
 
@@ -57,7 +58,7 @@ export default async function DeliveryPage({
       <SummaryCard
         items={[
           { label: t("src_c_promotion_create.restaurant"), value: delivery.restaurant, hint: delivery.branch ?? undefined },
-          { label: t("src_drivers_page.driver"), value: delivery.driver?.name ?? t("src_deliveries_page.not_assigned"), hint: delivery.driver?.vehicle ?? undefined },
+          { label: t("src_drivers_page.driver"), value: delivery.driver?.name ?? t("src_deliveries_page.not_assigned"), hint: delivery.driver?.vehicle ? vehicleName(delivery.driver.vehicle) : undefined },
           { label: t("src_deliveries_delivery_page.dropoff_eta"), value: shortDateTime(delivery.dropoff_eta_at, locale) },
           { label: t("src_deliveries_page.payout"), value: money(delivery.payout_centimes) },
         ]}
@@ -101,7 +102,7 @@ export default async function DeliveryPage({
                     <dl className="space-y-2 text-sm">
                       <Row label={t("src_c_promotion_create.restaurant")} value={`${delivery.restaurant ?? "—"} · ${delivery.branch ?? "—"}`} />
                       <Row label={t("src_drivers_page.driver")} value={delivery.driver?.name ?? t("src_deliveries_page.not_assigned")} />
-                      <Row label={t("src_drivers_page.vehicle")} value={delivery.driver?.vehicle ?? "—"} />
+                      <Row label={t("src_drivers_page.vehicle")} value={delivery.driver?.vehicle ? vehicleName(delivery.driver.vehicle) : "—"} />
                       <Row label={t("src_deliveries_page.payout")} value={money(delivery.payout_centimes)} />
                       <Row label={t("src_deliveries_delivery_page.assigned")} value={shortDateTime(delivery.assigned_at, locale)} />
                       <Row label={t("src_deliveries_delivery_page.delivered")} value={shortDateTime(delivery.delivered_at, locale)} />
@@ -131,17 +132,12 @@ export default async function DeliveryPage({
                     </p>
                   </Card>
 
-                  <Card title={t("src_deliveries_delivery_page.dispatch_geography")}>
+                  {/* Times only: the map cell numbers were for engineers, not staff. */}
+                  <Card title={t("src_deliveries_delivery_page.pickup_eta")}>
                     <dl className="space-y-2 text-sm">
-                      <Row label={t("src_deliveries_delivery_page.restaurant_cell")} value={delivery.branch_h3 ?? "—"} />
-                      <Row label={t("src_deliveries_delivery_page.customer_cell")} value={delivery.customer_h3 ?? "—"} />
                       <Row label={t("src_deliveries_delivery_page.pickup_eta")} value={shortDateTime(delivery.pickup_eta_at, locale)} />
                       <Row label={t("src_deliveries_delivery_page.dropoff_eta")} value={shortDateTime(delivery.dropoff_eta_at, locale)} />
                     </dl>
-
-                    <p className="mt-4 text-xs text-black/65">
-                      {t("src_deliveries_delivery_page.cells_are_h3_hexagons_which_is_how_dispa")}
-                    </p>
                   </Card>
                 </div>
               </>

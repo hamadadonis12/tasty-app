@@ -6,6 +6,7 @@ import type { FullReport } from "@/lib/portal-types";
 import { Card, Empty, ErrorPanel, FieldError, PageHeader } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -34,9 +35,8 @@ export default async function ReportsPage({
     <form method="get" className="flex flex-wrap items-start gap-2 text-sm">
       <div className="flex flex-col">
         <label htmlFor="report-from" className="text-ink-muted">{t("reports.from")}</label>
-        <input
+        <DateField
           id="report-from"
-          type="date"
           name="from"
           defaultValue={values.from}
           aria-invalid={errors.from ? true : undefined}
@@ -47,9 +47,8 @@ export default async function ReportsPage({
       </div>
       <div className="flex flex-col">
         <label htmlFor="report-to" className="text-ink-muted">{t("reports.to")}</label>
-        <input
+        <DateField
           id="report-to"
-          type="date"
           name="to"
           defaultValue={values.to}
           aria-invalid={errors.to ? true : undefined}

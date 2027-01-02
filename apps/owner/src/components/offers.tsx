@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useT } from "./i18n-provider";
 import { ErrorPanel } from "./ui";
+import { SideSheet } from "./side-sheet";
 import { useIntentKey } from "@/lib/intent-key";
 import { EMPTY_FIELDS, draftFrom, fieldsFrom, offerActions, type OfferFields } from "@/lib/offer-form";
 import { previewOffer, saveOffer, setOfferState } from "@/lib/portal-actions";
 import { OFFER_KINDS, OFFER_SCOPES, type CustomerText, type Offer } from "@/lib/portal-types";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { DateTimeField, TimeField } from "@/components/date-time-fields";
 
 const INPUT = "min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm";
 const LABEL = "block text-sm font-medium";
@@ -227,11 +229,11 @@ export function OfferEditor({
               <div className="flex flex-wrap items-end gap-2">
                 <label className="text-sm">
                   {t("offers.from")}
-                  <input type="time" value={fields.from} onChange={(e) => set("from", e.target.value)} className={INPUT} />
+                  <TimeField  value={fields.from} onChange={(e) => set("from", e.target.value)} className={INPUT} />
                 </label>
                 <label className="text-sm">
                   {t("offers.to")}
-                  <input type="time" value={fields.to} onChange={(e) => set("to", e.target.value)} className={INPUT} />
+                  <TimeField  value={fields.to} onChange={(e) => set("to", e.target.value)} className={INPUT} />
                 </label>
               </div>
               <p className="text-xs text-ink-muted">{t("offers.happyHoursHint")}</p>
@@ -244,14 +246,14 @@ export function OfferEditor({
             <label htmlFor={id("starts")} className={LABEL}>
               {t("offers.startsAt")}
             </label>
-            <input id={id("starts")} type="datetime-local" value={fields.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={INPUT} />
+            <DateTimeField id={id("starts")}  value={fields.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={INPUT} />
             <span className={HINT}>{t("offers.startsHint")}</span>
           </div>
           <div>
             <label htmlFor={id("ends")} className={LABEL}>
               {t("offers.endsAt")}
             </label>
-            <input id={id("ends")} type="datetime-local" value={fields.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={INPUT} />
+            <DateTimeField id={id("ends")}  value={fields.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={INPUT} />
             <span className={HINT}>{t("offers.endsHint")}</span>
           </div>
           <div>
@@ -368,16 +370,31 @@ export function OfferChange(props: Omit<Parameters<typeof OfferEditor>[0], "onDo
 
   if (props.offer.state === "stopped" || props.offer.state === "expired") return null;
 
-  return open ? (
-    <div className="mt-3 border-t border-black/10 pt-3">
-      <OfferEditor {...props} onDone={() => setOpen(false)} />
-      <button type="button" onClick={() => setOpen(false)} className="mt-2 min-h-11 text-sm underline">
-        {t("offers.closeForm")}
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-semibold">
+        {props.offer.review_status === "rejected" ? t("offers.editResend") : t("offers.change")}
       </button>
-    </div>
-  ) : (
-    <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-semibold">
-      {props.offer.review_status === "rejected" ? t("offers.editResend") : t("offers.change")}
-    </button>
+      <SideSheet open={open} title={props.offer.name} detail={t("offers.change")} onClose={() => setOpen(false)}>
+        <OfferEditor {...props} onDone={() => setOpen(false)} />
+      </SideSheet>
+    </>
+  );
+}
+
+/** "+ New offer" in the page header; the form opens in a side panel. */
+export function OfferNew(props: Omit<Parameters<typeof OfferEditor>[0], "onDone">) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary">
+        + {t("offers.new")}
+      </button>
+      <SideSheet open={open} title={t("offers.new")} detail={t("offers.intro")} onClose={() => setOpen(false)}>
+        <OfferEditor {...props} onDone={() => setOpen(false)} />
+      </SideSheet>
+    </>
   );
 }

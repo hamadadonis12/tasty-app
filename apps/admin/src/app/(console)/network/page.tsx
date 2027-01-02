@@ -6,6 +6,7 @@ import { addAllowance, decideRequest, removeAllowance } from "@/lib/network-acti
 import type { AdminAccessRequest, NetworkAccess, NetworkAllowance } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { ActionPanel, PageHeader } from "@/components/page";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export default async function NetworkPage() {
           </label>
           <label className="text-sm">
             {t("network.until")}
-            <input name="expires_on" type="date" className={box} />
+            <DateField name="expires_on"  className={box} />
           </label>
         </DecisionForm>
           </ActionPanel>

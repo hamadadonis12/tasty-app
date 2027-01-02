@@ -1,3 +1,4 @@
+import { currencyName } from "@/lib/format";
 import { ActionForm, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Stat, StatRow, Table } from "@/components/ui";
@@ -36,7 +37,7 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
         badges={<StatementStatus status={s.status} t={t} />}
         description={
           <>
-            {s.party_name} · {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {s.currency}
+            {s.party_name} · {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {currencyName(s.currency)}
             {/* Everything not settled before is settled here, so say what is older (QA S1). */}
             {s.earlier && (
               <span className="block font-medium" data-testid="statement-earlier">

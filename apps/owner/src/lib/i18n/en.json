@@ -1568,5 +1568,22 @@
   "listing.look.greyedDetail": "Your page fades, with a card saying when you open.",
   "listing.look.busyBannerDetail": "A line saying orders take longer. Customers can still order.",
   "listing.look.badgeDetail": "Only a small busy badge by your name. Customers can still order.",
-  "listing.seeMenu": "See the menu"
+  "listing.seeMenu": "See the menu",
+  "hours.timezoneNow": "All times are Kinshasa time. It is {now} there now.",
+  "hours.nextDay": "next day",
+  "hours.overlapNextDay": "{day}'s late shift runs past the start of {next}'s first shift. Check the times.",
+  "money.earlierShort": "+ earlier orders",
+  "stage.cancelPanelDetail": "The customer is told straight away.",
+  "stage.cancelWhatHappens": "What happens",
+  "stage.cancelRefundCustomer": "If the customer already paid, they get all their money back.",
+  "stage.cancelRefundRestaurant": "Because your restaurant cancels, that refund is taken off your next statement.",
+  "stage.cancelDriverTold": "A driver on the way is told to stop and is still paid for the trip.",
+  "integrations.byBranch": "Each branch",
+  "integrations.branch": "Branch",
+  "integrations.sendsTo": "Sends orders to",
+  "integrations.state": "Status",
+  "integrations.unknown": "Could not check",
+  "integrations.byBranchHint": "Each branch has its own till connection. Choose a branch at the top to set up its connection.",
+  "menu.editorParts": "Parts of the dish",
+  "listing.saveAll": "Save listing"
 }

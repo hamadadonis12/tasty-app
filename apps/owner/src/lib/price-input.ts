@@ -2,9 +2,14 @@
  * Price boxes in the owner portal take francs with their cents (audit NF-121).
  */
 
-/** 12.5 francs as "12.50"; whole amounts without decimals. */
+/**
+ * 12.5 francs as "12.50"; whole amounts without decimals, thousands spaced
+ * ("33 750", never "33750"). {@link toCentimes} reads the spaces back.
+ */
 export function formatFrancs(centimes: number): string {
-  return centimes % 100 === 0 ? String(centimes / 100) : (centimes / 100).toFixed(2);
+  const [whole, cents] = (centimes % 100 === 0 ? String(centimes / 100) : (centimes / 100).toFixed(2)).split(".");
+  const spaced = whole!.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return cents === undefined ? spaced : `${spaced}.${cents}`;
 }
 
 /** Spaces between thousands ("12 500") are allowed; a comma may mark the cents. */

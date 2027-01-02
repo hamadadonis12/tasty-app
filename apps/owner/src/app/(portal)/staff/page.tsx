@@ -49,7 +49,7 @@ export default async function StaffPage() {
     <>
       <PageHeader title={t("staff.title")} detail={t("staff.introShort")} />
 
-      <div className="max-w-4xl space-y-4">
+      <div className="space-y-4">
         {sections.map(({ restaurant, members, error }) => (
           <section key={restaurant.id} aria-label={restaurant.name} className="rounded-panel border bg-surface p-5">
             {sections.length > 1 && <h2 className="mb-1 text-[0.9375rem] font-extrabold text-ink">{restaurant.name}</h2>}

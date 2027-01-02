@@ -5,7 +5,7 @@ import { ApiError, api, apiPage, money } from "@/lib/api";
 import { commentOnDispute } from "@/lib/catalogue-actions";
 import type { CommissionRule, Dispute, Statement } from "@/lib/catalogue-types";
 import type { Report } from "@/lib/types";
-import { intlTag, shortDate } from "@/lib/format";
+import { dayMonth, intlTag, shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 
@@ -57,7 +57,7 @@ export default async function MoneyPage() {
   const rows: StatementRow[] = statements.map((s) => ({
     id: s.id,
     number: s.number,
-    period: `${shortDate(s.period_start, locale)} – ${shortDate(s.period_end, locale)}`,
+    period: `${dayMonth(s.period_start, locale)} – ${dayMonth(s.period_end, locale)}`,
     orders: s.line_count,
     gross: money(s.gross_minor, s.currency),
     commission: money(s.commission_minor, s.currency),

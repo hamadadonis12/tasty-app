@@ -4,6 +4,7 @@ import { IntegrationPanel } from "@/components/integration-panel";
 import type { PosIntegration } from "@/lib/integration-types";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,8 @@ export default async function IntegrationsPage() {
     return <ErrorPanel title={t("integrations.title")} detail={t("integrations.notAllowed")} />;
   }
 
-  const branch = await selectedBranch(await ownedRestaurants());
+  const restaurants = await ownedRestaurants();
+  const branch = await selectedBranch(restaurants);
 
   if (branch.isAll || branch.id === "") {
     return (
@@ -37,6 +39,16 @@ export default async function IntegrationsPage() {
   }
 
   let data: PosIntegration;
+  // Every branch of this restaurant, with its own till connection: each
+  // branch has its own webhook, and the owner sees them side by side.
+  const mine = restaurants.find((r) => r.branches.some((b) => b.id === branch.id));
+  const siblings = await Promise.all(
+    (mine?.branches ?? []).map(async (b) => ({
+      id: b.id,
+      name: b.name,
+      connection: await api<PosIntegration>(`/owner/branches/${b.id}/integration`).then((x) => x.connection, () => undefined),
+    })),
+  );
 
   try {
     data = await api<PosIntegration>(`/owner/branches/${branch.id}/integration`);
@@ -57,6 +69,40 @@ export default async function IntegrationsPage() {
         <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${data.connection === null ? "bg-line-strong" : "bg-success"}`} />
         {data.connection === null ? t("integrations.bannerNone") : <b className="font-semibold text-success">{t("integrations.bannerConnected")}</b>}
       </p>
+
+      {siblings.length > 1 && (
+        <Card title={t("integrations.byBranch")}>
+          <table className="tl-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("integrations.branch")}</th>
+                <th scope="col">{t("integrations.tilePos")}</th>
+                <th scope="col">{t("integrations.sendsTo")}</th>
+                <th scope="col">{t("integrations.state")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {siblings.map((b) => (
+                <tr key={b.id} data-selected={b.id === branch.id ? "true" : undefined}>
+                  <td className="font-semibold">{b.name}</td>
+                  <td>{b.connection?.provider?.name ?? "—"}</td>
+                  <td className="max-w-[18rem] truncate text-ink-muted">{b.connection?.webhook?.url ?? "—"}</td>
+                  <td>
+                    {b.connection === undefined
+                      ? t("integrations.unknown")
+                      : b.connection === null
+                        ? t("integrations.notConnected")
+                        : b.connection.status === "active"
+                          ? t("integrations.connected")
+                          : t(`integrations.status.${b.connection.status}` as MessageKey)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-ink-muted">{t("integrations.byBranchHint")}</p>
+        </Card>
+      )}
 
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Tile

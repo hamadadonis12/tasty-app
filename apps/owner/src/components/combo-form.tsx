@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { PRICE_PROBLEM_KEYS, priceProblem, toCentimes } from "@/lib/price-input";
 import { FieldError } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
+import { SideSheet } from "@/components/side-sheet";
 
 type Dish = { id: string; name: string; price_centimes?: number };
 
@@ -136,5 +137,22 @@ export function ComboForm({ branchId, currency, dishes }: { branchId: string; cu
         </p>
       )}
     </form>
+  );
+}
+
+/** "+ New combo" beside the list; the form opens in a side panel. */
+export function ComboNew(props: { branchId: string; currency: string; dishes: Dish[] }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary">
+        + {t("extras.newCombo")}
+      </button>
+      <SideSheet open={open} title={t("extras.newCombo")} detail={t("extras.combosIntro")} onClose={() => setOpen(false)}>
+        <ComboForm {...props} />
+      </SideSheet>
+    </>
   );
 }

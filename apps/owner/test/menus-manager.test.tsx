@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it, mock } from "node:test";
 
-import { click, render, settle, type, type Rendered } from "./support/dom.tsx";
+import { click, render, settle, setTime, type Rendered } from "./support/dom.tsx";
 import type { MenusPayload } from "../src/lib/ops-types.ts";
 
 /** The Menus page (staging report, S12): answers beside the button, questions on the page. */
@@ -60,16 +60,16 @@ describe("the Menus page", () => {
     await click(button("Edit"));
 
     await click(button("Add a time"));
-    const [from, until] = Array.from(view.container.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
-    await type(from!, "07:00");
-    await type(until!, "11:00");
+    const [from, until] = Array.from(view.container.querySelectorAll(".tl-dtf"));
+    await setTime(from!, "07:00");
+    await setTime(until!, "11:00");
     await click(button("Save times"));
     await settle();
     assert.equal(calls[0]?.name, "saveMenuServingTimes");
     assert.match(view.text(), /Saved\./);
 
     nextResult = { ok: false, message: "A serving time must end after it starts." };
-    await type(until!, "10:30");
+    await setTime(until!, "10:30");
     await click(button("Save times"));
     await settle();
     assert.match(view.text(), /A serving time must end after it starts\./);

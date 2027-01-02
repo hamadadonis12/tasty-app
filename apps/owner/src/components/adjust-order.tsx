@@ -6,6 +6,7 @@ import { adjustOrder } from "@/lib/actions";
 import { useIntentKey } from "@/lib/intent-key";
 import { ErrorPanel } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
+import { SideSheet } from "@/components/side-sheet";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 /** The reasons the API accepts. */
@@ -43,24 +44,6 @@ export function AdjustOrder({
   const line = lines.find((l) => l.id === lineId) ?? lines[0];
   const max = line?.quantity ?? 1;
 
-  if (!open) {
-    return (
-      <div className="space-y-2">
-        {done && <p className="text-sm text-black/65">{t("adjust.done")}</p>}
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(true);
-            setDone(false);
-          }}
-          className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-medium"
-        >
-          {t("adjust.open")}
-        </button>
-      </div>
-    );
-  }
-
   function submit() {
     if (!line) return;
     // Asked on the page, not in the browser's pop-up (staging report, S12).
@@ -93,92 +76,111 @@ export function AdjustOrder({
     });
   }
 
+  // The button stays on the card; the form opens in a panel over the page
+  // (it used to push the card open inline, under the items).
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-black/65">{t("adjust.intro")}</p>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm">
-          <span className="block font-medium">{t("adjust.item")}</span>
-          <select
-            value={line?.id}
-            onChange={(event) => {
-              setLineId(event.target.value);
-              setQuantity(1);
+    <>
+      <div className="space-y-2">
+          {done && <p className="text-sm text-black/65">{t("adjust.done")}</p>}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+              setDone(false);
             }}
-            className="mt-1 min-h-11 rounded-xl border border-black/15 bg-white px-3"
+            className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-medium"
           >
-            {lines.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.quantity}× {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="text-sm">
-          <span className="block font-medium">{t("adjust.quantity")}</span>
-          <input
-            type="number"
-            min={1}
-            max={max}
-            value={quantity}
-            onChange={(event) => setQuantity(Math.max(1, Math.min(max, Number(event.target.value) || 1)))}
-            className="mt-1 min-h-11 w-24 rounded-xl border border-black/15 bg-white px-3"
-          />
-        </label>
-
-        <label className="text-sm">
-          <span className="block font-medium">{t("adjust.reason")}</span>
-          <select
-            value={reason}
-            onChange={(event) => setReason(event.target.value as (typeof REASONS)[number])}
-            className="mt-1 min-h-11 rounded-xl border border-black/15 bg-white px-3"
-          >
-            {REASONS.map((r) => (
-              <option key={r} value={r}>
-                {t(`adjust.reason.${r}` as MessageKey)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <label className="block text-sm">
-        <span className="font-medium">{t("adjust.note")}</span>
-        <input
-          value={note}
-          maxLength={255}
-          onChange={(event) => setNote(event.target.value)}
-          className="mt-1 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3"
-        />
-      </label>
-
-      {asking && line && (
-        <p role="alert" className="text-sm font-medium text-red-900">
-          {t("adjust.confirm", { quantity, item: line.name })}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={pending}
-          onClick={submit}
-          className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${asking ? "bg-red-700 text-white" : "bg-primary text-on-primary"}`}
-        >
-          {pending ? t("common.working") : asking ? t("adjust.confirmYes") : t("adjust.submit")}
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => (asking ? setAsking(false) : setOpen(false))}
-          className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-medium"
-        >
-          {t("common.cancel")}
-        </button>
-      </div>
-
-      {error && <ErrorPanel title={t("adjust.failed")} detail={error} />}
-    </div>
+            {t("adjust.open")}
+          </button>
+        </div>
+      <SideSheet open={open} title={t("adjust.open")} onClose={() => setOpen(false)}>
+    <div className="space-y-3">
+          <p className="text-sm text-black/65">{t("adjust.intro")}</p>
+    
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">
+              <span className="block font-medium">{t("adjust.item")}</span>
+              <select
+                value={line?.id}
+                onChange={(event) => {
+                  setLineId(event.target.value);
+                  setQuantity(1);
+                }}
+                className="mt-1 min-h-11 rounded-xl border border-black/15 bg-white px-3"
+              >
+                {lines.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.quantity}× {l.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+    
+            <label className="text-sm">
+              <span className="block font-medium">{t("adjust.quantity")}</span>
+              <input
+                type="number"
+                min={1}
+                max={max}
+                value={quantity}
+                onChange={(event) => setQuantity(Math.max(1, Math.min(max, Number(event.target.value) || 1)))}
+                className="mt-1 min-h-11 w-24 rounded-xl border border-black/15 bg-white px-3"
+              />
+            </label>
+    
+            <label className="text-sm">
+              <span className="block font-medium">{t("adjust.reason")}</span>
+              <select
+                value={reason}
+                onChange={(event) => setReason(event.target.value as (typeof REASONS)[number])}
+                className="mt-1 min-h-11 rounded-xl border border-black/15 bg-white px-3"
+              >
+                {REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {t(`adjust.reason.${r}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+    
+          <label className="block text-sm">
+            <span className="font-medium">{t("adjust.note")}</span>
+            <input
+              value={note}
+              maxLength={255}
+              onChange={(event) => setNote(event.target.value)}
+              className="mt-1 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3"
+            />
+          </label>
+    
+          {asking && line && (
+            <p role="alert" className="text-sm font-medium text-red-900">
+              {t("adjust.confirm", { quantity, item: line.name })}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={submit}
+              className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${asking ? "bg-red-700 text-white" : "bg-primary text-on-primary"}`}
+            >
+              {pending ? t("common.working") : asking ? t("adjust.confirmYes") : t("adjust.submit")}
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => (asking ? setAsking(false) : setOpen(false))}
+              className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-medium"
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+    
+          {error && <ErrorPanel title={t("adjust.failed")} detail={error} />}
+        </div>
+      </SideSheet>
+    </>
   );
 }

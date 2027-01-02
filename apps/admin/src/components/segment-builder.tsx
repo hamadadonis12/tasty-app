@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { useT } from "@/components/i18n-provider";
 import { previewAudience, rulesFromForm, saveSegment } from "@/lib/advanced-actions";
 import type { AudienceCount, Option, Segment } from "@/lib/advanced-types";
+import { DateField as DayBox } from "@/components/date-time-fields";
 
 const LANGUAGES = ["en", "fr", "ln", "sw"];
 const PLATFORMS = ["android", "ios", "huawei"];
@@ -151,7 +152,7 @@ function DateField({ name, label, value }: { name: string; label: string; value?
   return (
     <label className="flex flex-col text-xs">
       <span className="text-black/65">{label}</span>
-      <input name={name} type="date" defaultValue={value} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
+      <DayBox name={name} defaultValue={value} aria-label={label} />
     </label>
   );
 }

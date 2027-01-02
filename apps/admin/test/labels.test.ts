@@ -11,8 +11,8 @@ describe("words for codes (AP-10)", () => {
   });
 
   it("makes an unknown code readable instead of raw", () => {
-    assert.equal(humanise("delivery.handover_unlocked"), "Delivery · handover unlocked");
-    assert.equal(codeLabel(translatorFor("en"), "audit", "some.new_action"), "Some · new action");
+    assert.equal(humanise("delivery.handover_unlocked"), "Delivery handover unlocked");
+    assert.equal(codeLabel(translatorFor("en"), "audit", "some.new_action"), "Some new action");
     assert.equal(codeLabel(translatorFor("en"), "kyc", null), "—");
   });
 });

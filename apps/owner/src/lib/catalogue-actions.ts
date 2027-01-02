@@ -77,6 +77,33 @@ export async function saveDistrict(_s: FormResult | null, form: FormData): Promi
   return send(`/owner/branches/${branch}/district`, "PUT", { district_id: text(form, "district") || null }, ["/listing"]);
 }
 
+/**
+ * The whole listing page in one save (portal redesign, Jan 2027): cuisines and
+ * tags, how "closed" and "busy" look, and each branch's district. Each part
+ * goes to its own endpoint; the first refusal is what the owner sees.
+ */
+export async function saveListingPage(_s: FormResult | null, form: FormData): Promise<FormResult> {
+  const listing = await saveListing(null, form);
+  if (!listing.ok) return listing;
+
+  if (text(form, "closed") !== "" || text(form, "busy") !== "") {
+    const look = await saveStatusLook(null, form);
+    if (!look.ok) return look;
+  }
+
+  let last = listing;
+  for (const branch of form.getAll("branch").map(String)) {
+    if (!form.has(`district_${branch}`)) continue;
+    const one = new FormData();
+    one.set("branch", branch);
+    one.set("district", text(form, `district_${branch}`));
+    last = await saveDistrict(null, one);
+    if (!last.ok) return last;
+  }
+
+  return last;
+}
+
 // --- Cover photo and logo (owner request, like HungerStation) ----------------
 
 const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];

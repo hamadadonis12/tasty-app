@@ -78,6 +78,8 @@
 # console's zone map loads map pictures from a tile server (enterprise gaps
 # A4, ADMIN_MAP_TILE_ORIGINS, one address), and the restaurant portal's
 # new-branch map does too (staging report S13, OWNER_MAP_TILE_ORIGINS).
+# PORTAL_EXTRA_IMAGE_ORIGINS (empty in production) lets staging show the demo
+# pictures its seeder links to, which the portals otherwise blocked.
 (portal) {
 	import common
 	header >X-Frame-Options DENY
@@ -86,7 +88,7 @@
 	# upstream answered). Driver documents opened in the admin console are
 	# files, not pages, and keep the browser's own viewer working.
 	@page not path /documents/*
-	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST} {args[0]}; font-src 'self' data:; connect-src 'self' wss://{$API_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST} {args[0]} {$PORTAL_EXTRA_IMAGE_ORIGINS:}; font-src 'self' data:; connect-src 'self' wss://{$API_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
 	# Sign-in, password and invitation forms post here: few per address.
 	rate_limit {

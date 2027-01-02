@@ -1,4 +1,6 @@
+import { currencyName } from "@/lib/format";
 import { ActionForm, Choice, Field } from "@/components/action-form";
+import { PanelButton } from "@/components/panel-button";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
@@ -26,7 +28,7 @@ export default async function CitiesPage() {
     return <LoadFailure what={t("ops.cities")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
-  const currencies = rates.currencies.map((c) => ({ value: c, label: c }));
+  const currencies = rates.currencies.map((c) => ({ value: c, label: currencyName(c) }));
 
   return (
     <>
@@ -45,57 +47,77 @@ export default async function CitiesPage() {
       {cities.map((city) => (
         <Card
           key={city.id}
-          title={`${city.name} · ${city.currency} · ${city.timezone}`}
-          action={city.is_default ? <Pill tone="info">{t("ops.defaultCity")}</Pill> : city.active ? null : <Pill tone="warn">{t("ops.inactive")}</Pill>}
+          title={city.name}
+          action={
+            <div className="flex items-center gap-2">
+              {city.is_default ? <Pill tone="info">{t("ops.defaultCity")}</Pill> : city.active ? null : <Pill tone="warn">{t("ops.inactive")}</Pill>}
+              <PanelButton quiet label={t("cities.edit")} title={t("cities.editTitle", { city: city.name })}>
+                <ActionForm action={updateCity} submitLabel={t("common.save")} className="grid gap-3 text-sm">
+                  <input type="hidden" name="city" value={city.id} />
+                  <Field label={t("ops.supportPhone")} name="support_phone" defaultValue={city.support.phone ?? ""} />
+                  <Field label={t("ops.supportEmail")} name="support_email" type="email" defaultValue={city.support.email ?? ""} />
+                  <Field label={t("ops.supportWhatsapp")} name="support_whatsapp" defaultValue={city.support.whatsapp ?? ""} />
+                  <label className="flex items-center gap-1 text-xs">
+                    <input type="checkbox" name="active" defaultChecked={city.active} /> {t("ops.active")}
+                  </label>
+                  {/* A photo before the hand-over code, for this city (feature #41). */}
+                  <Choice
+                    label={t("cities.proofPhoto")}
+                    name="proof_photo_required"
+                    defaultValue={city.proof_photo_required === true ? "required" : city.proof_photo_required === false ? "optional" : "platform"}
+                    options={[
+                      {
+                        value: "platform",
+                        label: t("cities.proofPhoto.platform", {
+                          state: t(city.proof_photo_required_by_platform ? "cities.proofPhoto.required" : "cities.proofPhoto.optional"),
+                        }),
+                      },
+                      { value: "required", label: t("cities.proofPhoto.required") },
+                      { value: "optional", label: t("cities.proofPhoto.optional") },
+                    ]}
+                  />
+                  {/* Driver cash limit (enterprise gaps B2): empty follows the platform. */}
+                  <Field
+                    label={t("cities.cashLimit", { currency: currencyName(city.currency) })}
+                    name="cash_limit"
+                    defaultValue={majorText(city.cash_limit_minor)}
+                    placeholder={t("cities.cashLimit.platform")}
+                  />
+                  <Field
+                    label={t("cities.cashWarning", { currency: currencyName(city.currency) })}
+                    name="cash_warning"
+                    defaultValue={majorText(city.cash_warning_minor)}
+                    placeholder={t("cities.cashWarning.share")}
+                  />
+                  <Field
+                    label={t("cities.cashHandInNote")}
+                    name="cash_hand_in_note"
+                    defaultValue={city.cash_hand_in_note ?? ""}
+                    placeholder={t("cities.cashHandInNote.example")}
+                   
+                  />
+                </ActionForm>
+              </PanelButton>
+            </div>
+          }
         >
           <p className="mb-3 text-sm text-black/70">
-            {t("ops.cityCounts", { restaurants: city.restaurants, drivers: city.drivers, zones: city.zones.length })}
+            {currencyName(city.currency)} · {city.timezone} · {t("ops.cityCounts", { restaurants: city.restaurants, drivers: city.drivers, zones: city.zones.length })}
           </p>
-          <ActionForm action={updateCity} submitLabel={t("common.save")}>
-            <input type="hidden" name="city" value={city.id} />
-            <Field label={t("ops.supportPhone")} name="support_phone" defaultValue={city.support.phone ?? ""} />
-            <Field label={t("ops.supportEmail")} name="support_email" type="email" defaultValue={city.support.email ?? ""} />
-            <Field label={t("ops.supportWhatsapp")} name="support_whatsapp" defaultValue={city.support.whatsapp ?? ""} />
-            <label className="flex items-center gap-1 text-xs">
-              <input type="checkbox" name="active" defaultChecked={city.active} /> {t("ops.active")}
-            </label>
-            {/* A photo before the hand-over code, for this city (feature #41). */}
-            <Choice
-              label={t("cities.proofPhoto")}
-              name="proof_photo_required"
-              defaultValue={city.proof_photo_required === true ? "required" : city.proof_photo_required === false ? "optional" : "platform"}
-              options={[
-                {
-                  value: "platform",
-                  label: t("cities.proofPhoto.platform", {
-                    state: t(city.proof_photo_required_by_platform ? "cities.proofPhoto.required" : "cities.proofPhoto.optional"),
-                  }),
-                },
-                { value: "required", label: t("cities.proofPhoto.required") },
-                { value: "optional", label: t("cities.proofPhoto.optional") },
-              ]}
-            />
-            {/* Driver cash limit (enterprise gaps B2): empty follows the platform. */}
-            <Field
-              label={t("cities.cashLimit", { currency: city.currency })}
-              name="cash_limit"
-              defaultValue={majorText(city.cash_limit_minor)}
-              placeholder={t("cities.cashLimit.platform")}
-            />
-            <Field
-              label={t("cities.cashWarning", { currency: city.currency })}
-              name="cash_warning"
-              defaultValue={majorText(city.cash_warning_minor)}
-              placeholder={t("cities.cashWarning.share")}
-            />
-            <Field
-              label={t("cities.cashHandInNote")}
-              name="cash_hand_in_note"
-              defaultValue={city.cash_hand_in_note ?? ""}
-              placeholder={t("cities.cashHandInNote.example")}
-              className="min-w-72"
-            />
-          </ActionForm>
+          <dl className="m-0 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-ink-muted">{t("ops.supportPhone")}</dt>
+              <dd className="m-0 font-semibold">{city.support.phone ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">{t("ops.supportEmail")}</dt>
+              <dd className="m-0 font-semibold">{city.support.email ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">{t("ops.supportWhatsapp")}</dt>
+              <dd className="m-0 font-semibold">{city.support.whatsapp ?? "—"}</dd>
+            </div>
+          </dl>
           {city.cash_limit_in_force && (
             <p className="mt-1 text-xs text-black/65" data-testid="cash-limit-in-force">
               {city.cash_limit_in_force.limit_minor === null
@@ -107,14 +129,24 @@ export default async function CitiesPage() {
             </p>
           )}
 
-          <h3 className="mt-4 text-sm font-semibold">{t("ops.districts")}</h3>
-          <p className="mt-1 text-sm text-black/70">{city.districts.map((d) => d.name).join(", ") || t("ops.none")}</p>
-          <div className="mt-2">
-            <ActionForm action={addDistrict} submitLabel={t("ops.addDistrict")}>
-              <input type="hidden" name="city" value={city.id} />
-              <Field label={t("ops.name")} name="name" required />
-            </ActionForm>
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
+            <h3 className="m-0 text-sm font-semibold">{t("ops.districts")}</h3>
+            <ActionPanel label={t("ops.addDistrict")} title={t("ops.addDistrict")}>
+              <ActionForm action={addDistrict} submitLabel={t("ops.addDistrict")}>
+                <input type="hidden" name="city" value={city.id} />
+                <Field label={t("ops.name")} name="name" required />
+              </ActionForm>
+            </ActionPanel>
           </div>
+          {city.districts.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-muted">{t("ops.none")}</p>
+          ) : (
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {city.districts.map((d) => (
+                <li key={d.name} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{d.name}</li>
+              ))}
+            </ul>
+          )}
         </Card>
       ))}
 
@@ -123,7 +155,7 @@ export default async function CitiesPage() {
         <ul className="mb-3 space-y-1 text-sm">
           {rates.current.map((r) => (
             <li key={`${r.base_currency}${r.quote_currency}`}>
-              1 {r.base_currency} = <span className="tabular-nums">{r.rate ?? t("ops.noRate")}</span> {r.rate ? r.quote_currency : ""}
+              1 {currencyName(r.base_currency)} = <span className="tabular-nums">{r.rate ? Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 }).replace(/\u202f|\u00a0/g, " ") : t("ops.noRate")}</span> {r.rate ? currencyName(r.quote_currency) : ""}
             </li>
           ))}
         </ul>
@@ -148,8 +180,8 @@ export default async function CitiesPage() {
           >
             {rates.history.map((r) => (
               <tr key={r.id}>
-                <td className="py-2 pr-3">{r.base_currency}/{r.quote_currency}</td>
-                <td className="py-2 pr-3 tabular-nums">{r.rate}</td>
+                <td className="py-2 pr-3">{currencyName(r.base_currency)}/{currencyName(r.quote_currency)}</td>
+                <td className="py-2 pr-3 tabular-nums">{Number(r.rate).toLocaleString("fr-FR", { maximumFractionDigits: 4 }).replace(/\u202f|\u00a0/g, " ")}</td>
                 <td className="py-2 pr-3">{shortDateTime(r.effective_at, locale)}</td>
                 <td className="py-2 pr-3">{r.entered_by ?? "—"}{r.note ? ` · ${r.note}` : ""}</td>
               </tr>

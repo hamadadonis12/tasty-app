@@ -15,7 +15,7 @@ export function codeLabel(t: Translator, kind: string, code: string | null | und
   return humanise(code);
 }
 
-/** "delivery.handover_unlocked" -> "Delivery · handover unlocked". */
+/** "delivery.handover_unlocked" -> "Delivery handover unlocked": plain words, no dots or separators. */
 export function humanise(code: string): string {
   const words = code
     .split(".")
@@ -23,7 +23,7 @@ export function humanise(code: string): string {
     .filter(Boolean);
 
   if (words.length === 0) return code;
-  const text = words.join(" · ");
+  const text = words.join(" ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

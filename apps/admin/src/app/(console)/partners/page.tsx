@@ -14,6 +14,7 @@ import {
 import type { PartnerApp, Partners, RestaurantRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { PageHeader, ActionPanel } from "@/components/page";
+import { DateField } from "@/components/date-time-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +121,7 @@ export default async function PartnersPage() {
               </label>
               <label className="text-sm">
                 {t("partners.keyExpires")}
-                <input name="expires_at" type="date" className={box} />
+                <DateField name="expires_at"  className={box} />
               </label>
             </DecisionForm>
 

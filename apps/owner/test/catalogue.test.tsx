@@ -102,6 +102,19 @@ describe("the listing (G-111)", () => {
     assert.equal(refused.ok, false);
     assert.equal(apiCalls.length, 1);
   });
+
+  it("saves the whole listing page with one button: codes, the closed and busy look, and each branch's district", async () => {
+    const B1 = "7d1f0c2e-5b7a-4c1e-9a55-0c9f7a1b2c3d";
+    const D1 = "8e2a1d3f-6c8b-4d2f-8b66-1d0a8b2c3d4e";
+    const result = await actions.saveListingPage(
+      null,
+      form({ restaurant: RESTAURANT, cuisines: ["grill"], tags: [], closed: "greyed", busy: "badge", branch: [B1], [`district_${B1}`]: D1 }),
+    );
+
+    assert.equal(result.ok, true);
+    assert.deepEqual(apiCalls.map((c) => c.path.replace(/^.*\/(profile|status-look|district)$/, "$1")), ["profile", "status-look", "district"]);
+    assert.deepEqual(apiCalls[2].body, { district_id: D1 });
+  });
 });
 
 function pictures(overrides: Record<string, unknown> = {}) {
@@ -325,6 +338,7 @@ describe("menu extras (G-125)", () => {
     });
 
     view = await render(await ExtrasPage({ searchParams: Promise.resolve({ show: "combos" }) }));
+    await click(view.byText("+ New combo", "button") as HTMLButtonElement);
     const name = view.get('input[name="name"]') as HTMLInputElement;
     const price = view.get('input[name="price"]') as HTMLInputElement;
     const add = view.byText("Add combo", "button") as HTMLButtonElement;

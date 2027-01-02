@@ -27,16 +27,20 @@ export default async function AccountPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-4">
+    // Left-aligned in two columns like every other page (it was a narrow
+    // column in the middle of the screen).
+    <div className="space-y-4">
       <PageHeader title={t("account.title")} detail={t("account.signedInAs", { name: me.user.name, email: me.user.email })} />
 
-      <Card title={t("account.changePassword")}>
-        <ChangePasswordForm />
-      </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card title={t("account.changePassword")}>
+          <ChangePasswordForm />
+        </Card>
 
-      <Card title={t("account.twoStep")}>
-        <TwoFactorSettings enabled={me.user.two_factor_enabled === true} />
-      </Card>
+        <Card title={t("account.twoStep")}>
+          <TwoFactorSettings enabled={me.user.two_factor_enabled === true} />
+        </Card>
+      </div>
     </div>
   );
 }

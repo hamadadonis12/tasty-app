@@ -21,7 +21,8 @@ export function intlTag(locale: Locale): string {
 
 /** Francs, from the centimes the backend works in. Dollars when it says so. */
 export function money(centimes: number, currency: string = "CDF"): string {
-  const whole = Math.trunc(centimes / 100);
+  // "+ 0" turns a negative zero into 0, so nothing ever shows "-0 FC".
+  const whole = Math.trunc(centimes / 100) + 0;
 
   // Thin and non-breaking spaces from the locale are replaced with ordinary
   // ones, so the string is the same wherever it is compared or tested.
@@ -34,6 +35,11 @@ export function money(centimes: number, currency: string = "CDF"): string {
   }
 
   return `${digits} FC`;
+}
+
+/** A currency as people in Kinshasa write it: francs are "FC", never "CDF". */
+export function currencyName(currency: string | null | undefined): string {
+  return !currency || currency === "CDF" ? "FC" : currency;
 }
 
 /**
@@ -133,7 +139,8 @@ export function waitLength(minutes: number, locale: Locale = "fr"): string {
  * "10,5 M FC" or "1,04 M FC" (three figures) from a million francs up, the full amount below that.
  */
 export function shortMoney(centimes: number, currency: string = "CDF", locale: Locale = "fr"): string {
-  const whole = Math.trunc(centimes / 100);
+  // "+ 0" turns a negative zero into 0, so nothing ever shows "-0 FC".
+  const whole = Math.trunc(centimes / 100) + 0;
   if (currency === "USD" || Math.abs(whole) < 1_000_000) return money(centimes, currency);
   return `${new Intl.NumberFormat(INTL[locale], { maximumSignificantDigits: 3 }).format(whole / 1_000_000)} M FC`;
 }
