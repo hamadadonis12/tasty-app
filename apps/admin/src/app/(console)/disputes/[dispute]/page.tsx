@@ -1,3 +1,4 @@
+import { codeLabel } from "@/lib/labels";
 import { currencyName } from "@/lib/format";
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { DeliveryProof } from "@/components/delivery-proof";
@@ -194,7 +195,7 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
           {(d.events ?? []).map((e, i) => (
             <tr key={i}>
               <td className="py-2 pr-3">{shortDateTime(e.occurred_at, locale)}</td>
-              <td className="py-2 pr-3">{e.action}{e.to_status ? ` → ${e.to_status}` : ""}</td>
+              <td className="py-2 pr-3">{codeLabel(t, "disputeEvent", e.action)}{e.to_status ? ` → ${codeLabel(t, "ops.disputeStatus", e.to_status)}` : ""}</td>
               <td className="py-2 pr-3">{e.actor ?? e.actor_party}</td>
               <td className="py-2 pr-3">
                 {e.note}
