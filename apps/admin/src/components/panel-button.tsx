@@ -57,29 +57,49 @@ export function PanelButton({
       >
         {label}
       </button>
-      {open && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-          <button type="button" aria-label={t("cancel.close")} onClick={() => setOpen(false)} className="absolute inset-0 bg-black/30" />
-          <div
-            ref={panel}
-            tabIndex={-1}
-            className="absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col bg-white shadow-2xl outline-none"
-          >
-            <div className="flex items-start gap-3 border-b border-line px-6 py-5">
-              <div className="min-w-0 flex-1">
-                <h2 id={titleId} className="m-0 text-[20px] font-extrabold tracking-[-0.3px]">
-                  {title}
-                </h2>
-                {detail && <p className="m-0 mt-1 text-[13px] text-ink-muted">{detail}</p>}
-              </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label={t("cancel.close")} className="tl-btn-quiet !h-9 !w-9 !rounded-full !p-0">
-                ×
-              </button>
+      {/* Kept on the page while closed, so a half-filled form is still there when reopened. */}
+      <div
+        hidden={!open}
+        className="fixed inset-0 z-50"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <button
+          type="button"
+          aria-label={t("cancel.close")}
+          onClick={() => setOpen(false)}
+          className="absolute inset-0 bg-black/30"
+        />
+        <div
+          ref={panel}
+          tabIndex={-1}
+          className="absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col bg-white shadow-2xl outline-none"
+        >
+          <div className="flex items-start gap-3 border-b border-line px-6 py-5">
+            <div className="min-w-0 flex-1">
+              <h2
+                id={titleId}
+                className="m-0 text-[20px] font-extrabold tracking-[-0.3px]"
+              >
+                {title}
+              </h2>
+              {detail && (
+                <p className="m-0 mt-1 text-[13px] text-ink-muted">{detail}</p>
+              )}
             </div>
-            <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={t("cancel.close")}
+              className="tl-btn-quiet !h-9 !w-9 !rounded-full !p-0"
+            >
+              ×
+            </button>
           </div>
+          <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         </div>
-      )}
+      </div>
     </>
   );
 }

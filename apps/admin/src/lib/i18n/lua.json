@@ -4086,5 +4086,7 @@
   "ops.tabNote": "Diyi dia bena mudimu",
   "risk.decideOne": "Lama dipangadika",
   "risk.decision": "Dipangadika",
-  "risk.moreActions": "Midimu mikuabu"
+  "risk.moreActions": "Midimu mikuabu",
+  "cities.edit": "Kulongolola tshimenga",
+  "cities.editTitle": "Kulongolola {city}"
 }

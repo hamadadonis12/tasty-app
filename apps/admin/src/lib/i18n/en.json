@@ -4086,5 +4086,7 @@
   "ops.tabNote": "Staff note",
   "risk.decideOne": "Save decision",
   "risk.decision": "Decision",
-  "risk.moreActions": "More actions"
+  "risk.moreActions": "More actions",
+  "cities.edit": "Edit city",
+  "cities.editTitle": "Edit {city}"
 }

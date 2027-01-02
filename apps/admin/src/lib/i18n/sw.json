@@ -4086,5 +4086,7 @@
   "ops.tabNote": "Maelezo ya wafanyakazi",
   "risk.decideOne": "Hifadhi uamuzi",
   "risk.decision": "Uamuzi",
-  "risk.moreActions": "Hatua zaidi"
+  "risk.moreActions": "Hatua zaidi",
+  "cities.edit": "Hariri mji",
+  "cities.editTitle": "Hariri {city}"
 }

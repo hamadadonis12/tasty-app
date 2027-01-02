@@ -4086,5 +4086,7 @@
   "ops.tabNote": "Noti ya basali",
   "risk.decideOne": "Bomba mokano",
   "risk.decision": "Mokano",
-  "risk.moreActions": "Misala mosusu"
+  "risk.moreActions": "Misala mosusu",
+  "cities.edit": "Kobongisa engumba",
+  "cities.editTitle": "Kobongisa {city}"
 }

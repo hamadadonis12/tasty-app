@@ -4086,5 +4086,7 @@
   "ops.tabNote": "Note interne",
   "risk.decideOne": "Enregistrer la décision",
   "risk.decision": "Décision",
-  "risk.moreActions": "Autres actions"
+  "risk.moreActions": "Autres actions",
+  "cities.edit": "Modifier la ville",
+  "cities.editTitle": "Modifier {city}"
 }

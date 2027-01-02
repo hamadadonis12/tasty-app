@@ -54,7 +54,7 @@ describe("drivers and delivery companies", () => {
     assert.match(text, /Documents to check 5/);
     assert.match(text, /15 drivers · 11 online/);
     assert.match(text, /96%/);
-    assert.match(text, /TastyLife own/);
+    assert.match(text, /TastyLife Logistics/);
     assert.match(text, /Delivering 41/);
     assert.match(text, /Cash to hand in 9/);
     assert.match(text, /Jean Mukendi/);

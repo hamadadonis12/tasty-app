@@ -423,7 +423,8 @@ describe("cities and rates (G-117, G-122)", () => {
 
     view = await render(await CitiesPage());
 
-    assert.match(view.text(), /Kinshasa · CDF · Africa\/Kinshasa/);
+    assert.match(view.text(), /KinshasaDefault city/);
+    assert.match(view.text(), /FC · Africa\/Kinshasa/);
     assert.match(view.text(), /Gombe/);
     assert.match(view.text(), /1 USD = 2850\.00000000 CDF/);
     assert.match(view.text(), /Default city/);
