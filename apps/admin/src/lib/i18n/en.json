@@ -4083,5 +4083,8 @@
   "cancel.refundDrawerTitle": "Refund order {reference}",
   "ops.caseMessage": "What they wrote",
   "ops.tabReply": "Reply",
-  "ops.tabNote": "Staff note"
+  "ops.tabNote": "Staff note",
+  "risk.decideOne": "Save decision",
+  "risk.decision": "Decision",
+  "risk.moreActions": "More actions"
 }

@@ -4083,5 +4083,8 @@
   "cancel.refundDrawerTitle": "Kupingaja makuta a komande {reference}",
   "ops.caseMessage": "Bualu buvuabu bafunde",
   "ops.tabReply": "Kuandamuna",
-  "ops.tabNote": "Diyi dia bena mudimu"
+  "ops.tabNote": "Diyi dia bena mudimu",
+  "risk.decideOne": "Lama dipangadika",
+  "risk.decision": "Dipangadika",
+  "risk.moreActions": "Midimu mikuabu"
 }

@@ -4083,5 +4083,8 @@
   "cancel.refundDrawerTitle": "Kozongisa mbongo ya komandi {reference}",
   "ops.caseMessage": "Oyo bakomaki",
   "ops.tabReply": "Kozongisa",
-  "ops.tabNote": "Noti ya basali"
+  "ops.tabNote": "Noti ya basali",
+  "risk.decideOne": "Bomba mokano",
+  "risk.decision": "Mokano",
+  "risk.moreActions": "Misala mosusu"
 }

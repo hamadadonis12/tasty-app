@@ -4083,5 +4083,8 @@
   "cancel.refundDrawerTitle": "Rembourser la commande {reference}",
   "ops.caseMessage": "Ce qu’ils ont écrit",
   "ops.tabReply": "Répondre",
-  "ops.tabNote": "Note interne"
+  "ops.tabNote": "Note interne",
+  "risk.decideOne": "Enregistrer la décision",
+  "risk.decision": "Décision",
+  "risk.moreActions": "Autres actions"
 }

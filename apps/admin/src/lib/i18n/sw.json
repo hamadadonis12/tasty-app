@@ -4083,5 +4083,8 @@
   "cancel.refundDrawerTitle": "Rudisha pesa ya oda {reference}",
   "ops.caseMessage": "Walichoandika",
   "ops.tabReply": "Jibu",
-  "ops.tabNote": "Maelezo ya wafanyakazi"
+  "ops.tabNote": "Maelezo ya wafanyakazi",
+  "risk.decideOne": "Hifadhi uamuzi",
+  "risk.decision": "Uamuzi",
+  "risk.moreActions": "Hatua zaidi"
 }
