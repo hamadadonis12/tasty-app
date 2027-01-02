@@ -4089,5 +4089,8 @@
   "risk.moreActions": "Misala mosusu",
   "cities.edit": "Kobongisa engumba",
   "cities.editTitle": "Kobongisa {city}",
-  "ops.saveDecision": "Bomba mokano"
+  "ops.saveDecision": "Bomba mokano",
+  "chat.titleRestaurantDriver": "Lisolo kati ya restora mpe motambwisi",
+  "chat.titleRestaurantCustomer": "Bansango ya restora epai ya mosombi",
+  "calls.role.restaurant": "restora"
 }

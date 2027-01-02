@@ -409,7 +409,9 @@ export type AutoResolutionRules = {
 /** One message of an order's chat, as support reads it. */
 export type AdminChatMessage = {
   id: number;
-  from: "customer" | "driver";
+  from: "customer" | "driver" | "restaurant";
+  /** On the restaurant's messages: "driver" or "customer". */
+  thread?: "driver" | "customer";
   sender_name: string;
   text: string;
   quick_reply: string | null;

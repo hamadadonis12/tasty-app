@@ -4089,5 +4089,8 @@
   "risk.moreActions": "Midimu mikuabu",
   "cities.edit": "Kulongolola tshimenga",
   "cities.editTitle": "Kulongolola {city}",
-  "ops.saveDecision": "Lama dipangadika"
+  "ops.saveDecision": "Lama dipangadika",
+  "chat.titleRestaurantDriver": "Muyuki pankatshi pa restora ne mutambuishi",
+  "chat.titleRestaurantCustomer": "Mikenji ya restora kudi mulondi",
+  "calls.role.restaurant": "restora"
 }

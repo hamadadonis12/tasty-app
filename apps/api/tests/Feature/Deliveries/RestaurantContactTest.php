@@ -97,6 +97,23 @@ final class RestaurantContactTest extends TestCase
     }
 
     #[Test]
+    public function support_sees_the_restaurants_threads_on_the_order_chat(): void
+    {
+        $this->actingAs($this->owner)->postJson($this->owner('driver'), ['text' => 'Ready in 5'])->assertCreated();
+        $this->actingAs($this->driver->user)->postJson("/api/v1/driver/delivery/{$this->delivery->public_id}/restaurant-chat", ['text' => 'On my way'])->assertCreated();
+        $this->actingAs($this->owner)->postJson($this->owner('customer'), ['text' => 'No more fries, chips instead?'])->assertCreated();
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson("/api/v1/admin/orders/{$this->order->public_id}/chat?reason=Complaint")
+            ->assertOk()
+            ->assertJsonCount(3, 'data.restaurant_messages')
+            ->assertJsonPath('data.restaurant_messages.0.thread', 'driver')
+            ->assertJsonPath('data.restaurant_messages.0.sender_name', 'Burger Lab')
+            ->assertJsonPath('data.restaurant_messages.1.sender_name', 'Sylvie')
+            ->assertJsonPath('data.restaurant_messages.2.thread', 'customer');
+    }
+
+    #[Test]
     public function the_driver_may_write_first_to_the_restaurant(): void
     {
         $this->actingAs($this->driver->user)->postJson("/api/v1/driver/delivery/{$this->delivery->public_id}/restaurant-chat", ['text' => 'Where do I park?'])

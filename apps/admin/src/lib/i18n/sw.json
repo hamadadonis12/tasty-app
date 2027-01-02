@@ -4089,5 +4089,8 @@
   "risk.moreActions": "Hatua zaidi",
   "cities.edit": "Hariri mji",
   "cities.editTitle": "Hariri {city}",
-  "ops.saveDecision": "Hifadhi uamuzi"
+  "ops.saveDecision": "Hifadhi uamuzi",
+  "chat.titleRestaurantDriver": "Mazungumzo kati ya mgahawa na dereva",
+  "chat.titleRestaurantCustomer": "Ujumbe wa mgahawa kwa mteja",
+  "calls.role.restaurant": "mgahawa"
 }

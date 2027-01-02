@@ -40,6 +40,10 @@ describe("an order's chat", () => {
             { id: 1, from: "customer", sender_name: "Jérôme", text: "Call me on •••", quick_reply: null, masked: true, sent_at: "2026-12-12T17:00:00+00:00", read_at: "2026-12-12T17:01:00+00:00" },
             { id: 2, from: "driver", sender_name: "Patrick", text: "I'm outside", quick_reply: "outside", masked: false, sent_at: "2026-12-12T17:02:00+00:00", read_at: null },
           ],
+          restaurant_messages: [
+            { id: 7, thread: "driver", from: "restaurant", sender_name: "Burger Lab", text: "Ready in 5", quick_reply: null, masked: false, sent_at: "2026-12-12T16:50:00+00:00", read_at: null },
+            { id: 8, thread: "customer", from: "restaurant", sender_name: "Burger Lab", text: "Chips instead of fries?", quick_reply: null, masked: false, sent_at: "2026-12-12T16:40:00+00:00", read_at: null },
+          ],
           retention_days: 30,
         },
       },
@@ -54,6 +58,8 @@ describe("an order's chat", () => {
     assert.match(text, /Number hidden/);
     assert.match(text, /Not read/);
     assert.match(text, /deleted after 30 days/);
+    assert.match(text, /Chat between restaurant and driverBurger Lab \(restaurant\)[^]*Ready in 5/);
+    assert.match(text, /Messages from the restaurant to the customerBurger Lab \(restaurant\)[^]*Chips instead of fries\?/);
   });
 
   it("says when there are none, in French", async () => {

@@ -4089,5 +4089,8 @@
   "risk.moreActions": "More actions",
   "cities.edit": "Edit city",
   "cities.editTitle": "Edit {city}",
-  "ops.saveDecision": "Save decision"
+  "ops.saveDecision": "Save decision",
+  "chat.titleRestaurantDriver": "Chat between restaurant and driver",
+  "chat.titleRestaurantCustomer": "Messages from the restaurant to the customer",
+  "calls.role.restaurant": "restaurant"
 }
