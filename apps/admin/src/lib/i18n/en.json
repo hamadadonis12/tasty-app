@@ -605,7 +605,7 @@
   "pricing.smallOrderThreshold": "Small order below (FC, optional)",
   "pricing.smallOrderFee": "Small order fee (FC, optional)",
   "pricing.bands": "Distance bands (optional, replace base and per ring)",
-  "pricing.bandsHelp": "One per line: rings, a colon, then francs. \"3: 1500\" means up to 3 rings costs 1,500 FC.",
+  "pricing.bandsHelp": "A customer pays the first band their distance fits in. Past the last band, the highest fee applies.",
   "pricing.activeLabel": "Active",
   "pricing.country": "Country code",
   "pricing.city": "City",
