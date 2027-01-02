@@ -4088,5 +4088,6 @@
   "risk.decision": "Décision",
   "risk.moreActions": "Autres actions",
   "cities.edit": "Modifier la ville",
-  "cities.editTitle": "Modifier {city}"
+  "cities.editTitle": "Modifier {city}",
+  "ops.saveDecision": "Enregistrer la décision"
 }

@@ -4088,5 +4088,6 @@
   "risk.decision": "Mokano",
   "risk.moreActions": "Misala mosusu",
   "cities.edit": "Kobongisa engumba",
-  "cities.editTitle": "Kobongisa {city}"
+  "cities.editTitle": "Kobongisa {city}",
+  "ops.saveDecision": "Bomba mokano"
 }

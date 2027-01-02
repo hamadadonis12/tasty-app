@@ -4088,5 +4088,6 @@
   "risk.decision": "Uamuzi",
   "risk.moreActions": "Hatua zaidi",
   "cities.edit": "Hariri mji",
-  "cities.editTitle": "Hariri {city}"
+  "cities.editTitle": "Hariri {city}",
+  "ops.saveDecision": "Hifadhi uamuzi"
 }
