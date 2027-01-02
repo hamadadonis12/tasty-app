@@ -605,7 +605,7 @@
   "pricing.smallOrderThreshold": "Commande mukese kuinshi kua (FC, bu udi musue)",
   "pricing.smallOrderFee": "Frais a commande mukese (FC, bu udi musue)",
   "pricing.bands": "Ma bande a bule (bu udi musue, adi angata muaba wa ntuadijilu ne cercle)",
-  "pricing.bandsHelp": "Umue ku mulongo umue: ma cercle, deux-points, pashishe francs. \"3: 1500\" udi umvuija ne too ne ma cercle 3 bidi bia 1 500 FC.",
+  "pricing.bandsHelp": "A customer pays the first band their distance fits in. Further than the last band, they pay the last band’s fee.",
   "pricing.activeLabel": "Bidi bienza",
   "pricing.country": "Code wa ditunga",
   "pricing.city": "Tshimenga",

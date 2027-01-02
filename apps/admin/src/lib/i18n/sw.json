@@ -605,7 +605,7 @@
   "pricing.smallOrderThreshold": "Oda ndogo chini ya (FC, si lazima)",
   "pricing.smallOrderFee": "Ada ya oda ndogo (FC, si lazima)",
   "pricing.bands": "Bendi za umbali (si lazima, zinachukua nafasi ya msingi na pete)",
-  "pricing.bandsHelp": "Moja kwa kila mstari: pete, nukta mbili, kisha faranga. \"3: 1500\" inamaanisha hadi pete 3 inagharimu FC 1,500.",
+  "pricing.bandsHelp": "A customer pays the first band their distance fits in. Further than the last band, they pay the last band’s fee.",
   "pricing.activeLabel": "Hai",
   "pricing.country": "Msimbo wa nchi",
   "pricing.city": "Mji",

@@ -605,7 +605,7 @@
   "pricing.smallOrderThreshold": "Petite commande en dessous de (FC, facultatif)",
   "pricing.smallOrderFee": "Frais de petite commande (FC, facultatif)",
   "pricing.bands": "Tranches de distance (facultatif, remplacent base et anneau)",
-  "pricing.bandsHelp": "Une par ligne : anneaux, deux-points, puis francs. « 3: 1500 » signifie jusqu'à 3 anneaux pour 1 500 FC.",
+  "pricing.bandsHelp": "Le client paie la première tranche où entre sa distance. Au-delà de la dernière, il paie les frais de la dernière tranche.",
   "pricing.activeLabel": "Active",
   "pricing.country": "Code pays",
   "pricing.city": "Ville",
