@@ -1584,5 +1584,6 @@
   "integrations.state": "Status",
   "integrations.unknown": "Could not check",
   "integrations.byBranchHint": "Each branch has its own till connection. Choose a branch at the top to set up its connection.",
-  "menu.editorParts": "Parts of the dish"
+  "menu.editorParts": "Parts of the dish",
+  "listing.saveAll": "Save listing"
 }

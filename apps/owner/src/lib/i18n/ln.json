@@ -1584,5 +1584,6 @@
   "integrations.state": "Ezalela",
   "integrations.unknown": "Ekokaki kotala te",
   "integrations.byBranchHint": "Branche moko na moko ezali na connexion na yango. Pona branche likolo mpo na kobongisa yango.",
-  "menu.editorParts": "Biteni ya bilei"
+  "menu.editorParts": "Biteni ya bilei",
+  "listing.saveAll": "Bomba lisolo ya restora"
 }

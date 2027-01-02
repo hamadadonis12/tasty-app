@@ -4,15 +4,7 @@ import { DraftPictureInput, ListingDraftProvider, ListingPreview, StatusLookChoi
 import type { FormResult } from "@/lib/catalogue-actions";
 import { Card, ErrorPanel, PageHeader } from "@/components/ui";
 import { ApiError, api, apiPage } from "@/lib/api";
-import {
-  removeBranchCover,
-  removeRestaurantPicture,
-  saveDistrict,
-  saveListing,
-  saveStatusLook,
-  uploadBranchCover,
-  uploadRestaurantPicture,
-} from "@/lib/catalogue-actions";
+import { removeBranchCover, removeRestaurantPicture, saveListingPage, uploadBranchCover, uploadRestaurantPicture } from "@/lib/catalogue-actions";
 import type { Profile, RestaurantPictures } from "@/lib/catalogue-types";
 import { getT } from "@/lib/i18n/server";
 import type { Offer } from "@/lib/portal-types";
@@ -147,31 +139,28 @@ export default async function ListingPage() {
         )}
       </Card>
 
-      <Card title={t("listing.howListed")}>
-        <ActionForm action={saveListing} submitLabel={t("common.save")} className="space-y-4 text-sm">
-          <input type="hidden" name="restaurant" value={restaurant.id} />
-          <LimitedChoices draft="cuisines" name="cuisines" legend={t("listing.cuisines", { max: profile.limits.cuisines })} max={profile.limits.cuisines} options={profile.cuisines} />
-          <LimitedChoices draft="tags" name="tags" tone="info" legend={t("listing.tags", { max: profile.limits.tags })} max={profile.limits.tags} options={profile.tags} />
-        </ActionForm>
-      </Card>
+      <ActionForm action={saveListingPage} submitLabel={t("listing.saveAll")} className="space-y-4 text-sm">
+        <input type="hidden" name="restaurant" value={restaurant.id} />
+        <Card title={t("listing.howListed")}>
+          <div className="space-y-4">
+            <LimitedChoices draft="cuisines" name="cuisines" legend={t("listing.cuisines", { max: profile.limits.cuisines })} max={profile.limits.cuisines} options={profile.cuisines} />
+            <LimitedChoices draft="tags" name="tags" tone="info" legend={t("listing.tags", { max: profile.limits.tags })} max={profile.limits.tags} options={profile.tags} />
+          </div>
+        </Card>
 
-      <Card title={t("listing.statusLook")}>
-        <p className="mb-4 text-sm text-ink-muted">{t("listing.statusLookNote")}</p>
-        <ActionForm action={saveStatusLook} submitLabel={t("common.save")} className="space-y-4 text-sm">
-          <input type="hidden" name="restaurant" value={restaurant.id} />
+        <Card title={t("listing.statusLook")}>
+          <p className="mb-4 text-sm text-ink-muted">{t("listing.statusLookNote")}</p>
           <StatusLookChoices saved={live.look} />
-        </ActionForm>
-      </Card>
+        </Card>
 
-      <Card title={t("listing.districts")}>
-        <p className="mb-3 text-sm text-ink-muted">{t("listing.districtsNote", { city: profile.city?.name ?? "" })}</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {profile.branches.map((b) => (
-            <ActionForm key={b.id} action={saveDistrict} submitLabel={t("common.save")} quiet>
-              <input type="hidden" name="branch" value={b.id} />
-              <label className="flex flex-col">
+        <Card title={t("listing.districts")}>
+          <p className="mb-3 text-sm text-ink-muted">{t("listing.districtsNote", { city: profile.city?.name ?? "" })}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {profile.branches.map((b) => (
+              <label key={b.id} className="flex flex-col gap-1">
+                <input type="hidden" name="branch" value={b.id} />
                 <span className="text-sm font-semibold text-ink">{b.name}</span>
-                <select name="district" defaultValue={b.district_id ?? ""} className="min-h-10 rounded-control border border-line-strong bg-surface px-3">
+                <select name={`district_${b.id}`} defaultValue={b.district_id ?? ""} className="min-h-10 rounded-control border border-line-strong bg-surface px-3">
                   <option value="">{t("listing.noDistrict")}</option>
                   {profile.districts.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -180,10 +169,10 @@ export default async function ListingPage() {
                   ))}
                 </select>
               </label>
-            </ActionForm>
-          ))}
-        </div>
-      </Card>
+            ))}
+          </div>
+        </Card>
+      </ActionForm>
 
       </div>
 

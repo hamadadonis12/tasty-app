@@ -1584,5 +1584,6 @@
   "integrations.state": "État",
   "integrations.unknown": "Vérification impossible",
   "integrations.byBranchHint": "Chaque branche a sa propre connexion de caisse. Choisissez une branche en haut pour la configurer.",
-  "menu.editorParts": "Parties du plat"
+  "menu.editorParts": "Parties du plat",
+  "listing.saveAll": "Enregistrer la fiche"
 }
