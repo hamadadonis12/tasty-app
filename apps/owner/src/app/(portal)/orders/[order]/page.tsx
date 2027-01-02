@@ -77,6 +77,11 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
   const late = readyBy && !order.ready_at && order.status !== "cancelled" ? Math.floor((now - new Date(readyBy).getTime()) / 60000) : 0;
   const etaMinutes = driver?.pickup_eta_at ? Math.max(0, Math.round((new Date(driver.pickup_eta_at).getTime() - now) / 60000)) : null;
   const reached = new Map((detail?.timeline ?? []).map((e) => [e.status, e]));
+  // The order's own times fill any step the event list lacks, so the card
+  // never shows "–" for a step the kitchen ticket prints a time for.
+  for (const [step, at] of [["placed", order.placed_at], ["accepted", order.accepted_at], ["ready", order.ready_at], ["delivered", order.delivered_at]] as const) {
+    if (at && !reached.get(step)?.at) reached.set(step, { status: step, at, by: reached.get(step)?.by ?? null });
+  }
   const steps = isPickup ? STEPS.filter((s) => s !== "picked_up") : STEPS;
   const currentIndex = steps.findIndex((s) => s === order.status);
   const support = detail?.support;

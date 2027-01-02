@@ -142,6 +142,8 @@ export default async function DashboardPage() {
   // The kitchen over two weeks, with today's refusals.
   const kitchen = (trend as unknown as { kitchen?: KitchenFigures } | null)?.kitchen ?? null;
   const kitchenToday = (today as unknown as { kitchen?: KitchenFigures } | null)?.kitchen ?? null;
+  // One rating on the page: the same all-time figure the reviews card and
+  // the Reviews page show. The 14-day figure said "0 ratings" next to "1 review".
   const rating = trend?.current?.average_rating ?? null;
   const ratings = trend?.current?.ratings ?? 0;
 
@@ -213,7 +215,11 @@ export default async function DashboardPage() {
         />
         <Kpi label={t("today.orders")} value={String(ordersToday)} note={t("today.openNow", { count: openNow })} />
         <Kpi label={t("today.averageOrder")} value={averageToday === null ? "—" : money(averageToday)} note={itemsPerOrder === null ? null : t("today.itemsAverage", { count: itemsPerOrder })} />
-        <Kpi label={t("today.rating")} value={rating === null ? "—" : `${Number(rating).toFixed(1)} ★`} note={t("today.fromRatings", { count: ratings })} />
+        <Kpi
+          label={t("today.rating")}
+          value={(summary?.average ?? rating) == null ? "—" : `${Number(summary?.average ?? rating).toFixed(1)} ★`}
+          note={t("today.fromRatings", { count: summary?.count ?? ratings })}
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] [&>*]:min-w-0">
