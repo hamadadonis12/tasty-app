@@ -705,6 +705,11 @@ final class DemoSeeder extends Seeder
             $this->driver('+243900000012', 'Nadine Kalala', KycStatus::Approved, 'offline', [-4.3550, 15.3250], VehicleType::Moto, 'KN 6620'),
         ];
 
+        // Approved riders carry approved papers, like the other demo drivers.
+        foreach ($riders as $rider) {
+            $this->approvedPapers($rider);
+        }
+
         $tz = (string) ($city->getAttribute('timezone') ?? 'Africa/Kinshasa');
         $evening = CarbonImmutable::now($tz)->startOfDay()->setTime(18, 0);
         foreach ($riders as $rider) {
@@ -798,20 +803,26 @@ final class DemoSeeder extends Seeder
         // "Approved" while the logistics portal said "Papers: Missing" for the
         // same driver. One paper is close to its end date so "renew" shows.
         foreach ([$online, $second, $offline] as $i => $approved) {
-            foreach (['id_card', 'licence', 'insurance', 'photo'] as $type) {
-                DriverDocument::updateOrCreate(
-                    ['driver_id' => $approved->id, 'type' => $type],
-                    [
-                        'file_path' => "demo/kyc/{$type}-placeholder.jpg",
-                        'status' => 'approved',
-                        'reviewed_at' => now()->subDays(30),
-                        'expires_on' => $type === 'photo' ? null : ($i === 0 && $type === 'licence' ? now()->addDays(12)->toDateString() : now()->addYears(2)->toDateString()),
-                    ],
-                );
-            }
+            $this->approvedPapers($approved, $i === 0 ? 12 : null);
         }
 
         return compact('online', 'second', 'offline', 'pending');
+    }
+
+    /** The four papers of an approved driver; the licence ends in $licenceDays when given. */
+    private function approvedPapers(Driver $driver, ?int $licenceDays = null): void
+    {
+        foreach (['id_card', 'licence', 'insurance', 'photo'] as $type) {
+            DriverDocument::updateOrCreate(
+                ['driver_id' => $driver->id, 'type' => $type],
+                [
+                    'file_path' => "demo/kyc/{$type}-placeholder.jpg",
+                    'status' => 'approved',
+                    'reviewed_at' => now()->subDays(30),
+                    'expires_on' => $type === 'photo' ? null : ($type === 'licence' && $licenceDays !== null ? now()->addDays($licenceDays)->toDateString() : now()->addYears(2)->toDateString()),
+                ],
+            );
+        }
     }
 
     private function driver(

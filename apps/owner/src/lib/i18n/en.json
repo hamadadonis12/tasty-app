@@ -1542,7 +1542,7 @@
   "listing.withChanges": "With your changes",
   "listing.notSavedYet": "Not saved yet: customers still see “Live now”.",
   "listing.upToDate": "Customers see this now.",
-  "listing.previewSaveHint": "Press Save in each part to publish it. The delivery time and fee depend on each customer's address.",
+  "listing.previewSaveHint": "Press Save listing to publish your changes. The delivery time and fee depend on each customer's address.",
   "listing.previewMenu": "Menu",
   "listing.previewInfo": "Info",
   "listing.previewNoDishes": "Dishes you add to the menu show here.",

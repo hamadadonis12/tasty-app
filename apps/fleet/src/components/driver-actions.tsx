@@ -297,7 +297,7 @@ export function DriverQuickActions({ driverId, name, phone, paused }: { driverId
       <button type="button" className="btn-quiet h40" onClick={() => setSheet("message")}>
         {t("live.messageOne")}
       </button>
-      <button type="button" className="btn-quiet h40" onClick={() => setSheet("paper")}>
+      <button type="button" className="btn-quiet h40 !h-auto min-h-10 whitespace-normal py-2 leading-tight" onClick={() => setSheet("paper")}>
         {t("drivers.uploadRenewed")}
       </button>
       {paused ? (
@@ -313,7 +313,7 @@ export function DriverQuickActions({ driverId, name, phone, paused }: { driverId
           {t("drivers.resume")}
         </button>
       ) : (
-        <button type="button" className="btn-quiet h40" onClick={() => setSheet("pause")}>
+        <button type="button" className="btn-red-line" onClick={() => setSheet("pause")}>
           {t("drivers.pauseDriver")}
         </button>
       )}

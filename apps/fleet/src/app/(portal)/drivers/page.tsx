@@ -66,6 +66,8 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
   const rows = list.drivers.filter((row) => matches(row, filter));
   const chosenId = params.driver && /^[0-9a-f-]{36}$/i.test(params.driver) ? params.driver : (rows[0]?.driver_id ?? null);
   const profile = chosenId ? await api<DriverProfile>(`/fleet/drivers/${chosenId}`).catch(() => null) : null;
+  // The side panel repeats the table's 7-day figures, so the two never disagree.
+  const chosenRow = profile ? list.drivers.find((row) => row.driver_id === profile.driver_id) : undefined;
   const count = (f: Filter) => list.drivers.filter((row) => matches(row, f)).length;
   const renew = list.drivers.filter((row) => row.papers === "expiring" || row.papers === "expired").length;
 
@@ -170,7 +172,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
               <div className="flex items-start gap-3">
                 <Avatar name={profile.name} size={46} />
                 <div className="min-w-0 flex-1">
-                  <Link href={`/drivers/${profile.driver_id}`} className="block truncate text-[17px] font-extrabold text-[var(--strong)] no-underline hover:underline">
+                  <Link href={`/drivers/${profile.driver_id}`} className="block text-[17px] font-extrabold leading-tight text-[var(--strong)] no-underline hover:underline">
                     {profile.name}
                   </Link>
                   <div className="text-[12px] text-[var(--kit-muted)]">
@@ -185,7 +187,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <Mini label={t("drivers.col7Days")} value={String(profile.last_7_days.reduce((sum, d) => sum + d.deliveries, 0))} />
-                <Mini label={t("drivers.colOnTime")} value={profile.on_time_percent === null ? "–" : `${profile.on_time_percent}%`} />
+                <Mini label={t("drivers.colOnTime")} value={(chosenRow ? chosenRow.on_time_percent : profile.on_time_percent) == null ? "–" : `${chosenRow ? chosenRow.on_time_percent : profile.on_time_percent}%`} />
                 <Mini label={t("drivers.colRating")} value={profile.rating === null ? "–" : profile.rating.toFixed(1)} />
               </div>
               <div>

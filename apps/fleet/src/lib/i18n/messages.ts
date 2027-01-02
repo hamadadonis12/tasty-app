@@ -402,7 +402,7 @@ export const en = {
   "drivers.endsOn": "Ends {date} · {count} days",
   "drivers.okUntil": "OK until {date}",
   "drivers.renewalSent": "Renewal sent",
-  "drivers.uploadRenewed": "Upload renewed paper",
+  "drivers.uploadRenewed": "Renewed paper",
   "drivers.pauseDriver": "Pause driver",
   "drivers.stepInvite": "Invite",
   "drivers.firstName": "First name",

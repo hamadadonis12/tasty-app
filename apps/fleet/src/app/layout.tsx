@@ -7,7 +7,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "TastyLife Fleet", template: "%s · TastyLife Fleet" },
+  title: { default: "TastyLife Logistics", template: "%s · TastyLife Logistics" },
   description: "The portal for TastyLife's logistics partners.",
   robots: { index: false, follow: false },
 };
