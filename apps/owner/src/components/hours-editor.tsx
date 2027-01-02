@@ -99,13 +99,13 @@ export function HoursEditor({
       <p className="text-xs text-ink-muted" suppressHydrationWarning>
         {t("hours.timezoneNow", { now })}
       </p>
-      <ul className="space-y-3">
+      <ul className="divide-y divide-line rounded-xl border border-line">
         {WEEKDAYS.map((_, weekday) => {
           const day = shifts.filter((s) => s.weekday === weekday);
 
           return (
-            <li key={weekday} className="flex flex-wrap items-start gap-2">
-              <span className="w-24 pt-3 text-sm">{dayName(weekday)}</span>
+            <li key={weekday} className="grid items-start gap-2 px-4 py-3 sm:grid-cols-[120px_minmax(0,1fr)]">
+              <span className="pt-2.5 text-sm font-semibold text-ink">{dayName(weekday)}</span>
               <div className="flex flex-col gap-2">
                 {day.length === 0 && <span className="pt-3 text-xs text-black/60">{t("hours.closed")}</span>}
                 {day.map((shift) => (
@@ -127,7 +127,7 @@ export function HoursEditor({
                     <button
                       type="button"
                       onClick={() => remove(shift.key)}
-                      className="min-h-11 rounded-xl border border-black/15 px-3 text-sm"
+                      className="min-h-9 rounded-lg px-2 text-xs font-semibold text-ink-muted hover:bg-black/5 hover:text-[#b3261e]"
                     >
                       {t("hours.removeShift")}
                     </button>
@@ -136,9 +136,9 @@ export function HoursEditor({
                 <button
                   type="button"
                   onClick={() => add(weekday)}
-                  className="min-h-11 self-start rounded-xl border border-dashed border-black/25 px-3 text-sm"
+                  className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold text-primary hover:bg-black/5"
                 >
-                  {t("hours.addShift")}
+                  + {t("hours.addShift")}
                 </button>
               </div>
             </li>
