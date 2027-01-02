@@ -1268,6 +1268,12 @@ final class DemoSeeder extends Seeder
 
     private function auditExamples(User $admin, Restaurant $restaurant, Driver $pendingDriver): void
     {
+        // Once: each staging deploy re-runs the seed, and the audit log
+        // filled up with the same two example lines every time.
+        if (\App\Models\AuditLog::query()->where('action', 'driver.kyc.pending')->where('subject_id', $pendingDriver->getKey())->exists()) {
+            return;
+        }
+
         $audit = app(AuditLogger::class);
 
         $audit->record(

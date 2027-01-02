@@ -129,11 +129,11 @@ export default async function AuditPage({
                 <td className="py-2 pr-3">
                   {entry.actor ?? "—"}
                   {entry.actor_role && (
-                    <span className="block text-xs text-black/65">{entry.actor_role}</span>
+                    <span className="block text-xs text-black/65">{codeLabel(t, "role", entry.actor_role)}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/60">
-                  {entry.subject_type ?? "—"}
+                  {entry.subject_type ? codeLabel(t, "auditSubject", entry.subject_type.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase()) : "—"}
                   {entry.subject_label && <span className="block font-medium text-black/80">{entry.subject_label}</span>}
                   {(entry.before || entry.after) && (
                     <details className="mt-1 text-xs">
